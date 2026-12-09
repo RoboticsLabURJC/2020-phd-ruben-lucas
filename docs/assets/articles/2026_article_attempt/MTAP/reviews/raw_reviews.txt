@@ -1,0 +1,117 @@
+Reviewer #1:
+Clearly distinguish the scientific novelty of the benchmarking framework from existing DRL comparisons for autonomous lane-following.
+Provide stronger justification and sensitivity analysis for the manually designed reward-function components and their weighting/scaling.
+Clarify the statistical analysis across the 48 training runs and 30 evaluation executions, including confidence intervals or significance testing where appropriate.
+Explain more rigorously how the "best agent" checkpoint selection may affect the fairness of comparisons among PPO, DDPG, TD3, and SAC.
+Strengthen the training-variety ablation by reporting quantitative effects and statistical variability for each individual variety component.
+Provide sufficient details of the YOLOP fine-tuning dataset generation, train/test separation, and preprocessing to ensure reproducibility and avoid potential simulator-data leakage.
+Reconcile the relatively low lane-line IoU of 31.28% with the strong claims regarding highly accurate perception and robust lane-following performance.
+Report complete failure cases and clarify how excluding unmarked intersections and unsuccessful/collided episodes from trajectory metrics affects the reported results.
+Avoid broad real-world deployment or sim-to-real claims because the validation remains entirely within CARLA simulation.
+Compare the proposed framework with relevant classical controllers and recent vision-based/DRL lane-following approaches to establish its practical significance.
+Add more references like - https://eur02.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdoi.org%2F10.1007%2Fs13177-024-00428-x&data=05%7C02%7Cr.lucasz%40alumnos.urjc.es%7Ccf45779b55b8489b43bb08df51a4a618%7C5f84c4ea370d4b9e830c756f8bf1b51f%7C1%7C0%7C639319440100302653%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=FUMqTXhsqOSl%2BJMBtGM0Ax4ypbMj94QDrxFJ%2FmTRFHU%3D&reserved=0 and specific to traffic problem.
+
+
+
+Reviewer #2: Please, add more details to the motivation and technical approach.
+
+Please, add more details to the results analysis.
+
+Please, add more details to the comparative results analysis. Please, while doing the comparative results analysis, focus to show why the proposed methods are superior when being compared to the SOTA.
+
+Please, add the key results to the abstract and the conclusion.
+
+====
+
+The authors may also check the following papers for images analysis and classification:
+
+Camera Coach: Activity Recognition and Assessment Using Thermal and RGB Videos, International Joint Conference on Neural Networks 2023 (IJCNN 2023), Gold Coast, Australia, 18-23 June 2023, pp. 1-8. https://eur02.safelinks.protection.outlook.com/?url=https%3A%2F%2Fieeexplore.ieee.org%2Fdocument%2F10191379&data=05%7C02%7Cr.lucasz%40alumnos.urjc.es%7Ccf45779b55b8489b43bb08df51a4a618%7C5f84c4ea370d4b9e830c756f8bf1b51f%7C1%7C0%7C639319440100323468%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=fErNCdGyXysJ6djDg%2FueK3Va8NbOGL1rQFEeuag%2BUas%3D&reserved=0
+
+Amina: an Arabic multi-purpose integral news articles dataset, Springer Neural Computing and Applications, doi:10.1007/s00521-024-10277-0
+https://eur02.safelinks.protection.outlook.com/?url=https%3A%2F%2Flink.springer.com%2Fcontent%2Fpdf%2F10.1007%2Fs00521-024-10277-0.pdf&data=05%7C02%7Cr.lucasz%40alumnos.urjc.es%7Ccf45779b55b8489b43bb08df51a4a618%7C5f84c4ea370d4b9e830c756f8bf1b51f%7C1%7C0%7C639319440100343870%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=5WzxUv45CHhM6c3WpIGOgWCrOptigPdLxMG7HHcppLA%3D&reserved=0
+
+
+Reviewer #3: The abstract reports peaks of 90 km/h without lane departures, but SAC reaches 75.96 km/h with ground truth and 39.60 km/h with vision in Table 6. The vision agent also records lane invasions and failures in Town06, so "high-speed" and "without lane departures" are not justified.
+
+Ground-truth SAC results differ substantially between Tables 4 and 6 (for example, 55.46 vs. 20.40 km/h in Town06). Figures 14 and 15 appear to match Table 4 for ground truth and differ from Table 6 for vision. These discrepancies undermine the reported 9.5% speed reduction and the main perception conclusion.
+
+The best checkpoints are selected on Town02, Town06, and Town10, which are then presented as unseen test environments. Model selection should be repeated on separate validation scenarios, followed by a fresh evaluation. The test towns are also deliberately similar to the training towns, which limits the out-of-distribution claim.
+
+The manuscript is contradictory about whether the vision policy was trained on ground truth or YOLOP observations. It also never defines how v_goal is computed. Without these details, the claimed isolation of perception noise and the learned-risk-aversion explanation cannot be assessed.
+
+The paper argues that DRL is preferable to PID, Pure Pursuit, and MPC but does not compare against them. Because the task provides centerline waypoints, these baselines are essential to show that DRL offers a real advantage.
+
+Reported sample sizes are inconsistent: 30 runs are stated, while the tables imply about 24, 23, 10, or 9. Repeated episodes from the same policies are treated as independent, and an omnibus Kruskal-Wallis test cannot establish that SAC differs from each competitor. Seed-level analysis, pairwise corrected tests, effect sizes, and confidence intervals are needed.
+
+A run can count as successful with 24.9 lane invasions, while deviation and speed are computed only on successful runs. SAC is also the slowest agent in Town02 and Town06, so its safety advantage may simply reflect lower speed. Strict success rates, all-run analysis, speed-matched comparisons, and smoothness metrics are required.
+
+Removing abrupt-curve exposure yields lower average success and more collisions than removing initial position variety, contradicting the claim that the latter is unequivocally most important. Some removals even improve certain metrics, and the design does not test interactions or separate geometry from experience distribution.
+
+
+
+
+Reviewer #4: The manuscript presents a strong and well-executed benchmark of DRL algorithms (PPO, DDPG, TD3, and SAC) for autonomous lane following using YOLOP perception and the CARLA simulator. The experimental design is comprehensive, including statistical validation, ablation studies, latency analysis, and perception-to-control evaluation.
+
+The results clearly demonstrate the superiority of SAC and provide valuable insights into training diversity and robust autonomous driving control. The benchmark analyses are well supported by experimental evidence.
+
+The main limitation is that validation is restricted to simulation environments without dynamic traffic or real-world experiments. These limitations should be discussed more explicitly.
+
+
+Reviewer #5: This manuscript presents a well-motivated modular benchmarking study of model-free DRL algorithms (PPO, DDPG, TD3, and SAC) for continuous lane-following control in CARLA, alongside a useful ablation on training scenario variety and a realistic ROS-based evaluation of YOLOP perception integration. However, several major methodological, analytical, and reporting inconsistencies must be resolved before the paper can be considered for publication. First, there are critical numerical contradictions across the manuscript: the Abstract claims that the best-performing SAC agent reaches peaks of 90 km/h without lane departures, whereas Table 6 reports a maximum speed of 39.60 km/h for yolop_sac and non-zero lane invasions and collisions in Town06 (93.3% success rate). Similarly, the gt_sac metrics in Table 6 (e.g., 20.40 km/h average speed in Town06) directly contradict both Table 4 (55.46 km/h) and Figure 15, and the training step units in Table 1 and Figure 4 (e.g.,
+2,500 steps for SAC) conflict with Section 3.3.6, which states that checkpoints are evaluated every 10,000 training steps. Second, there is a validation leakage issue: Section 3.4 describes Town02, Town06, and Town10HD as "completely unseen inference circuits," yet Section 3.3.6 states that best-agent checkpoint selection was performed using validation episodes inside those exact three towns. Third, the training protocol for yolop_sac is ambiguous—Sections 1 and 3.2 imply that ground-truth-trained policies are deployed directly on YOLOP outputs, whereas Section 4.3.1 states that the agent was trained using realistic YOLOP perception. The authors must reconcile all numerical discrepancies, clarify the exact training-versus-inference pipeline for Phase 2, and address the validation-test overlap.   To further strengthen the scientific rigor and presentation of the study, the authors should include a classical control baseline (e.g., Pure Pursuit or PID) operating on the
+identical 2D waypoint observation space to contextualize the practical value of DRL in obstacle-free lane following, and report standard deviations alongside means in Tables 4, 5, and 6. In Table 2, the authors should also acknowledge and explain the drop in real-world TuLane Global mIoU (from 34.72% to 29.18%) rather than highlighting only the Lane Line IoU gain, and resolve the naming inconsistency between YOLOP (main text) and YOLOPv2 (Table 3). Finally, several presentation issues should be cleaned up—including replacing the raw auto-generated plot titles in Figures 10 and 11 (e.g., "Experiment speed histograms Histogram")—and the authors are strongly encouraged to release their custom training configurations, YOLOP fine-tuning weights, and evaluation scripts in a public repository to ensure reproducibility.
+
+
+Reviewer #6: The manuscript benchmarks four deep reinforcement learning algorithms—PPO, DDPG, TD3, and SAC—for continuous lane-following control in the CARLA simulator. It investigates the effect of training-scenario diversity and evaluates how replacing ideal ground-truth observations with lane information extracted using a fine-tuned YOLOP perception model affects control performance. The authors report that SAC provides the best overall balance of lane-following accuracy and safety, while training diversity improves generalization to unseen simulated environments. The paper addresses a relevant research problem and presents a reasonably comprehensive experimental framework. However, the following questions and issues are there which need to be addressed:
+
+1. Explain why lane-line IoU improves while overall mIoU decreases after YOLOP fine-tuning.
+2. Resolve inconsistencies between the abstract, experimental tables, and reported performance claims.
+3. Provide complete statistical test results, including sample sizes, p-values, and variability measures.
+4. Justify the hyperparameters and training budgets used for comparing the four algorithms.
+5. Clarify the number of training runs, random seeds, evaluation episodes, and checkpoint-selection criteria.
+6. Evaluate robustness under challenging conditions, such as missing lane markings, illumination changes, and severe perception errors.
+7. Validate the reported effects of training-scenario diversity through experiments across multiple random seeds as ablation study.
+8. Clarify YOLOP model versions, inference configurations, filtering procedures, and their interactions with the control system.
+
+
+Reviewer #7: The manuscript addresses a relevant research problem by benchmarking four deep reinforcement learning algorithms (PPO, DDPG, TD3, and SAC) for vision-based continuous lane following in the CARLA simulator. The investigation of scenario diversity, perception uncertainty, and generalization across different simulated environments is potentially valuable. However, several methodological, experimental, and reporting issues need to be addressed to strengthen the reliability of the findings and the validity of the conclusions.
+
+Major Comments
+
+1. Experimental design and sample sizes: The manuscript provides inconsistent descriptions of the training and evaluation procedures across Sections 3.3.6, 3.4, and 4.1. Please reconcile these descriptions and clearly report the number of independent runs, episodes, and observations for each algorithm, evaluation circuit, and experiment.
+
+2. Statistical analysis: The statistical comparisons, including the Kruskal-Wallis tests, require more complete reporting. Please provide test statistics, degrees of freedom, exact sample sizes, p-values, effect sizes, and appropriate post-hoc comparisons. Confidence intervals and corrections for multiple comparisons should also be considered. Furthermore, excluding failed episodes from trajectory-based metrics may introduce survivorship bias; failure rates should therefore be reported alongside these metrics.
+
+3. Fairness of algorithm comparisons: Please clarify how comparable training budgets, environment interactions, gradient updates, hyperparameter tuning, and computational resources were ensured across PPO, DDPG, TD3, and SAC. Algorithm-specific settings, exploration strategies, and model-selection procedures should also be sufficiently documented.
+
+4. Perception performance and generalization: Table 2 indicates that although fine-tuning substantially improves segmentation performance in CARLA, global mIoU on the real-world TuLane dataset decreases from 34.72% to 29.18%. This discrepancy requires explanation, particularly regarding class-level performance and generalization. Claims concerning improved real-world perception should be appropriately qualified.
+
+5. Waypoint estimation accuracy: The reported waypoint localization error of approximately 20 pixels in 95% of images does not directly establish acceptable physical positioning accuracy. Please explain the relationship between pixel-level errors and lateral displacement, considering camera geometry and perspective, and provide further validation if possible.
+
+6. Scenario-diversity ablation: The substantial performance reductions observed when initial-position variety or abrupt-curve exposure is removed are interesting. However, please clarify the number of independent runs and the statistical reliability of these results. Potential interactions between scenario-design factors should also be discussed.
+
+7. Real-time performance: The reported average processing latency of 88 ms per frame is close to the 100 ms simulation time step. Please provide latency variability, including median and high-percentile values, and report whether any deadlines were missed. It should also be clarified whether the measurement includes the complete perception-to-action pipeline and communication overhead.
+
+8. Ground-truth versus vision-based control: The degradation observed with YOLOP-based perception, particularly the increase in lateral deviation and reduction in speed, requires further discussion. Please clarify whether the policies were trained using ground-truth observations, vision-based observations, or both, and explain the corresponding training and evaluation procedures.
+
+9. Reward design and generalization: Please justify the reward-function coefficients and discuss how the selected reward formulation may influence the relative ranking of the algorithms. Moreover, since the experiments are conducted in CARLA without realistic dynamic traffic participants, claims concerning real-world deployment, safety, and robustness should be moderated.
+
+10. Reproducibility and data availability: The statement that implementation details and datasets are available upon request is insufficient for independent verification. The authors are encouraged to provide the implementation, CARLA configurations, scenario-generation procedures, random seeds, trained model checkpoints, YOLOP weights, and evaluation scripts in a publicly accessible repository.
+
+Minor and Editorial Comments
+
+11. Please clarify how the convergence steps reported in Table 1 are defined and how they relate to the training curves in Figure 4.
+
+12. The peak speed of 90 km/h reported in the abstract should be distinguished from the maximum speed achieved by the vision-based controller (39.60 km/h).
+
+13. Please improve the explanation and interpretation of Tables 2-6, particularly the real-world segmentation results, latency measurements, evaluation percentages, sample sizes, and lateral-deviation results. Exact counts and denominators should accompany the reported percentages.
+
+14. The Introduction and Related Work sections could be more focused. Please strengthen the identification of the research gap and clarify the contribution of this benchmark relative to existing continuous-control and autonomous lane-following studies.
+
+15. Please clarify the observation dimensions, coordinate normalization, waypoint-buffer representation, reward components and units, and exploration strategies used by each algorithm.
+
+
+Overall Assessment
+
+Overall, the manuscript addresses a relevant research topic and presents an experimental investigation with potential value. However, important issues concerning the consistency of experimental reporting, statistical analysis, fairness of algorithm comparisons, perception validation, and reproducibility need to be adequately addressed. These issues currently limit the reliability and strength of the conclusions. Substantial revisions, particularly to the experimental methodology and interpretation of results, are therefore necessary before the manuscript can be considered for publication.
+
