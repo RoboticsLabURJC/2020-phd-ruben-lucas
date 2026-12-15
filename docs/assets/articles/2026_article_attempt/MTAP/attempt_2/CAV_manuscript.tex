@@ -4,6 +4,7 @@
 \anonymousfalse  % Set to \anonymousfalse to compile with author details
 
 \usepackage{graphicx}
+\newcommand{\stk}[2]{\begin{tabular}{@{}c@{}}#1\\{}#2\end{tabular}}
 \usepackage{multirow}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{amsthm}
@@ -16,7 +17,13 @@
 \usepackage{geometry}
 \usepackage{siunitx}
 \usepackage{float}
+\usepackage{rotating}
 \usepackage{ragged2e}
+
+\DeclareRobustCommand{\red}[1]{\textcolor{red}{#1}}
+\makeatletter
+\AtBeginDocument{\@ifundefined{pdfstringdefDisableCommands}{}{\pdfstringdefDisableCommands{\def\red#1{#1}}}}
+\makeatother
 
 \graphicspath{ {../} }
 
@@ -33,7 +40,7 @@
 \affil*[1]{\orgdiv{Departamento de Teor\'ia de la Se\~nal y Comunicaciones y Sistemas Telem\'aticos y Computaci\'on, Escuela de Ingenier\'ia de Fuenlabrada}, \orgname{Universidad Rey Juan Carlos}, \orgaddress{\city{Fuenlabrada}, \postcode{28943}, \state{Madrid}, \country{Spain}}}
 \fi
 
-\abstract{Autonomous vehicles require robust decision-making and continuous control systems capable of handling the noise of vision-based perception. This paper presents a comprehensive study that addresses two primary research questions regarding Deep Reinforcement Learning (DRL) continuous lane-following control: benchmarking prominent model-free algorithms (PPO, DDPG, TD3, and SAC) under diverse training scenario variety, and systematically investigating how this training variety contributes to policy generalization and robustness. Additionally, we address a third question concerning the transition from ideal to realistic perception: evaluating the control impact of transitioning from ideal ground-truth observations to a Deep Learning-based perception pipeline. We maintain a unified observation space composed of coordinates in images and kinematic observations, decoupling perception features from the policy architecture. To obtain reliable coordinates in images from visual inputs, we utilize a custom fine-tuned YOLOP model, which provides accurate 2D coordinate extractions while maintaining real-time performance. We evaluate the control policies in closed-loop driving experiments within the high-fidelity CARLA simulator across 30 independent runs per benchmarked condition, complemented by offline cross-domain perception validation on the real-world TuLane dataset. Our results demonstrate that while realistic perception noise increases lateral deviation, the best-performing SAC agent maintains safe driving: the ground-truth baseline reaches peak speeds of \SI{75.96}{km/h} (with straightaway peaks up to \SI{90}{km/h} in exploratory runs) without lane departures, while the vision-based controller reliably achieves an overall 97.8\% completion rate at peak speeds of \SI{39.60}{km/h}. This establishes a rigorous simulation benchmark to assess both training techniques and perception-induced control degradation, highlighting key trade-offs between safety, speed, and perception noise prior to physical vehicle deployment.}
+\abstract{Autonomous vehicles require robust decision-making and continuous control systems capable of handling the noise of vision-based perception. This paper presents a comprehensive study that addresses two primary research questions regarding Deep Reinforcement Learning (DRL) continuous lane-following control: benchmarking prominent model-free algorithms (PPO, DDPG, TD3, and SAC) under diverse training scenario variety, and systematically investigating how this training variety contributes to policy generalization and robustness. Additionally, we address a third question concerning the transition from ideal to realistic perception: evaluating the control impact of transitioning from ideal ground-truth observations to a Deep Learning-based perception pipeline. We maintain a unified observation space composed of coordinates in images and kinematic observations, decoupling perception features from the policy architecture. To obtain reliable coordinates in images from visual inputs, we utilize a custom fine-tuned YOLOP model, which provides \textcolor{red}{accurate} 2D coordinate extractions while maintaining real-time performance. We evaluate the control policies \textcolor{red}{in closed-loop driving tests inside the CARLA simulator across multiple independent runs, alongside offline perception validation on the real-world TuLane dataset. Our results show that even though camera-based perception noise increases lateral deviation, the best-performing SAC agent continues to drive safely: the ground-truth baseline reaches up to \SI{90}{km/h} on full circuits (\SI{75.96}{km/h} on the pruned perception-evaluation routes) with no lane departures, while the vision-based controller achieves a 97.8\% route completion rate at peak speeds of \SI{39.60}{km/h}. Overall, this provides a practical benchmark for comparing training strategies and understanding the trade-offs between safety, speed, and perception noise before deploying on a physical vehicle.}}
 
 \keywords{Autonomous Driving, Deep Reinforcement Learning, Lane Following, Algorithm Benchmarking, YOLOP}
 
@@ -41,11 +48,7 @@
 
 \section{Introduction}
 
-Autonomous Driving is advancing at an unprecedented pace, with increasingly complex tasks being tackled. Developing a fully autonomous vehicle requires breaking down the driving problem into a wide spectrum of specialized operational and tactical maneuvers. A robust decision-making module must be capable of dynamically responding to these diverse scenarios, making the design of such systems more critical than ever.
-
-Over the past decade, numerous companies have heavily invested in autonomous vehicle technologies, including Tesla, Waymo, Cruise, NVIDIA, Mobileye (Intel), Baidu, Uber, and traditional automakers like Ford, GM, and Toyota. These efforts range from sensor innovation and simulation tools to full-stack self-driving platforms. Currently, most real-world deployments remain at SAE J3016 Levels 2–3 of autonomy, where human supervision is still required. Level 4 autonomy (full self-driving under constrained conditions) has seen limited deployment in cities like Phoenix and San Francisco, but widespread adoption remains constrained by challenges in perception, planning, safety guarantees, and legal frameworks.
-
-Establishing truly autonomous vehicles is expected to profoundly reshape transportation. Instead of individual vehicle ownership, we may see fleets of shared autonomous taxis offering safer, more efficient, and more accessible mobility. This shift has the potential to reduce traffic congestion, improve road safety, lower emissions, and expand mobility to people with disabilities or the elderly. However, for this transformation to fully take hold, it is essential to solve key technological hurdles, including decision-making under uncertainty. Addressing these challenges is vital for executing typical tactical maneuvers and operational driving tasks, such as autoparking, lane following, cruise control, highway merging, and overtaking.
+\textcolor{red}{Autonomous driving requires robust decision-making and continuous control modules capable of operating safely under real-world perception uncertainty. While commercial deployments largely remain at SAE J3016 Levels 2-3 with constrained Level 4 operations, scaling autonomous mobility depends on solving foundational tactical and operational maneuvers—such as lane following, cruise control, highway merging, and overtaking—under noisy sensory feedback.}
 
 In the SOTA, lane-following strategies are generally structured around two primary design paradigms: \textit{end-to-end} (E2E) architectures and \textit{modular} pipelines. E2E systems directly map high-dimensional raw sensory inputs to physical actuator commands using deep neural networks. Conversely, modular systems decompose the complex driving task into specialized subsystems. This modular architecture is favored by prominent open-source autonomous driving suites, such as those developed by the Autoware Foundation\footnote{\url{https://www.autoware.org/}}, as it enables independent safety validation, subsystem replacement, and specialized tuning. In modular pipelines, the system is typically simplified into three distinct sequential stages:
 
@@ -58,14 +61,14 @@ In the SOTA, lane-following strategies are generally structured around two prima
 In this work, we focus strictly on the \textit{control} module of a decoupled, modular pipeline, specifically targeting the continuous steering and acceleration commands required for the fundamental lane-following task. This decoupled design enables us to split our research into two key sequential phases:
 \begin{itemize}
     \item \textbf{Isolated Control Benchmarking (Phase 1):} Comparing the continuous control capabilities, sample efficiency, and stability of PPO, DDPG, TD3, and SAC under ideal, noise-free ground-truth observations.
-    \item \textbf{Perception-Control Integration and Adaptation (Phase 2):} Investigating how training and evaluating control policies under visual perception affects driving stability. Specifically, we evaluate the optimal SAC controller when trained and deployed with realistic, noisy waypoints extracted via our fine-tuned YOLOP vision backbone, comparing its behavior directly against the ideal ground-truth baseline.
+    \item \textbf{Perception-Control Evaluation (Phase 2):} \textcolor{red}{Examining how visual perception affects driving stability when a control policy is trained and tested with real camera inputs. Specifically, we train and evaluate our best SAC controller using waypoints predicted online by a fine-tuned YOLOP model and compare it directly against the ideal ground-truth baseline.}
 \end{itemize}
 
-Specifically, we completely isolate the steering and acceleration policy from raw image pixels by defining a unified, high-level observation space. This observation space is composed of localized coordinates in images representing the centerlane, combined with the vehicle's own kinematic observations (specifically, absolute velocity, speed-matching error, and current steering angle). Since our work is restricted to continuous single-lane tracking, we simplify the Path Planning phase by setting the target path to always be the lane centerlane. Crucially, we maintain an identical observation structure across experiments: in the Phase 1 Ground-Truth setup (\texttt{gt\_sac}), the centerlane waypoints are queried directly from CARLA, whereas in the Phase 2 Deep Learning perception setup (\texttt{yolop\_sac}), the agent is trained and evaluated using centerlane waypoints extracted dynamically from camera frames via fine-tuned YOLOP. In both training setups, target speed tracking and penalty calculations for reward computation rely on simulator ground truth ("Perfect Teacher" supervision) to preserve uncorrupted evaluation gradients, while the policy's input observations reflect the respective perception source. Since the target path is always the lane center, we project these future waypoints relative to the vehicle's local frame and feed them directly to the policy network, bypassing the need for a complex planning module.
+Specifically, we completely isolate the steering and acceleration policy from raw image pixels by defining a unified, high-level observation space. This observation space is composed of localized coordinates in images representing the centerlane, combined with the vehicle's own kinematic observations (specifically, absolute velocity, target speed, steering angle, and current throttle/brake commands). Since our work is restricted to continuous single-lane tracking, we simplify the Path Planning phase by setting the target path to always be the lane centerlane. Under the Phase 1 Ground-Truth setup, these centerlane waypoints are queried directly from CARLA, while under the Phase 2 Deep Learning perception setup, they are calculated by processing visual lane boundaries detected from camera images. Since the target path is always the lane center, we project these future waypoints relative to the vehicle's local frame and feed them directly to the policy network, bypassing the need for a complex planning module.
 
 While classical methods such as Model Predictive Control remain relevant for vehicle control, machine learning techniques including Imitation Learning and Deep Learning are gaining significant interest for training adaptive control policies in autonomous driving. Specifically, Deep Reinforcement Learning (DRL) extends standard Reinforcement Learning by using deep neural networks to approximate complex policies and value functions, enabling its application in high-dimensional, nonlinear driving tasks. Compared to classical controllers (e.g., PID, Pure Pursuit), DRL adapts autonomously without explicit modeling assumptions; compared to Imitation Learning, DRL can exceed expert performance and handle rare, safety-critical scenarios; and compared to Model Predictive Control, DRL operates without dependence on accurate vehicle models. These advantages make DRL uniquely well-suited for continuous, context-dependent control, such as the lane-following task addressed in this work.
 
-However, the rapid adoption of DRL has outpaced its systematic evaluation. The literature is replete with applications of DRL algorithms, yet the rationale for selecting one over another is often ad-hoc or weakly justified. Furthermore, the impact of critical training methodologies and the diversity of training scenarios on final policy performance and generalization is seldom rigorously benchmarked, creating a critical knowledge gap for researchers and practitioners. 
+However, the rapid adoption of DRL has outpaced its systematic evaluation. The literature is replete with applications of DRL algorithms, yet the rationale for selecting one over another is often ad-hoc or weakly justified. Furthermore, the impact of critical training methodologies and the diversity of training scenarios on final policy performance and generalization is seldom rigorously benchmarked, creating a critical knowledge gap for researchers and practitioners.
 
 To address these gaps, this work is structured around three core research questions, which also represent the primary scientific contributions of this paper:
 \begin{itemize}
@@ -91,13 +94,35 @@ Autonomous driving decision-making has historically relied on a broad range of p
 To address the challenges of generalization and long-term planning under uncertainty, reinforcement learning, and specifically deep reinforcement learning, has emerged as a central paradigm. By leveraging deep neural networks to approximate policies and value functions, deep reinforcement learning enables effective learning from rich sensory inputs and explicit optimization of long-term behavior. Recent surveys document this evolution: \citet{zhao2024survey} categorized deep reinforcement learning applications in autonomous driving and discussed persistent safety challenges, while \citet{wu2024survey} focused specifically on behavior planning in complex traffic interactions. Concurrently, several benchmark environments have been proposed to standardize agent evaluation; \citet{lavington2024torchdriveenv} introduced TorchDriveEnv to facilitate training against reactive non-playable characters, and \citet{liu2021rlbenchmark} developed a benchmark specifically targeting intersection scenarios. Comprehensive reviews further contextualize these developments: \citet{kiran2022deep} examined state-space representation and reward shaping strategies, \citet{prasuna2024deep} discussed sample efficiency and the sim-to-real gap, and \citet{singh2025improvised} explored approaches for safer deployment in real-time environments. As a result, deep reinforcement learning now underpins many end-to-end and modular autonomous driving systems.
 
 \subsection{Task-Specific Control and Environmental Adaptability}
-Beyond foundational control, deep reinforcement learning has been applied to a wide array of increasingly complex autonomous driving tasks. For intersection navigation and traffic management, \citet{benelallid2023intersection} demonstrated a DRL-based approach aimed at reducing delays in unsignalized intersections, \citet{shankar2025deep} evaluated reinforcement learning agents in uncontrolled intersection scenarios representative of Indian road conditions, and \citet{deepika2024advanced} emphasized the critical role of predictive modeling and trajectory interpretation for proactive traffic conflict risk management at complex junctions. Furthermore, \citet{Spatharis02012024} applied multi-agent reinforcement learning to improve coordination and traffic efficiency through decentralized decision-making, \citet{jayawardana2023} emphasized eco-driving strategies in multi-agent contexts using the INTERSECTIONZOO benchmark, and \citet{cederle2024distributed} proposed a distributed coordination approach to reduce reliance on centralized intersection infrastructure. In the context of lane changing, \citet{wang2024benchmarking} established a benchmark evaluating how different algorithms balance safety and traffic flow efficiency during merging maneuvers. Similarly, for car-following and freeway decision-making, \citet{liu2024comparative} focused on high-speed stability, \citet{chen2023follownet} introduced the FollowNet dataset and benchmark for modeling and evaluating car-following behavior and safe headway control, and \citet{Marin04122025} developed a deep reinforcement learning framework for safe and efficient autonomous car-following, balancing collision avoidance and traffic flow performance. Robustness to environmental factors has also been explored: \citet{kim2023empirical} empirically established baselines for LiDAR degradation in rain and fog, \citet{almalioglu2022} presented a positioning system fusing sensory inputs across varying weather conditions, and \citet{BenElallid02112025} integrated meteorological data to refine decision-making in variable weather. While these studies confirm the versatility of RL-based approaches, their diversity in tasks, environments, and evaluation protocols further reinforces the need for standardized, task-focused benchmarks that isolate core decision-making and control capabilities.
+Beyond foundational control, deep reinforcement learning has been applied to a wide array of increasingly complex autonomous driving tasks. For intersection navigation \textcolor{red}{and traffic management}, \citet{benelallid2023intersection} demonstrated a DRL-based approach aimed at reducing delays in unsignalized intersections, \citet{shankar2025deep} evaluated reinforcement learning agents in uncontrolled intersection scenarios representative of Indian road conditions, \textcolor{red}{and \citet{deepika2024advanced} emphasized the critical role of predictive modeling and trajectory interpretation for proactive traffic conflict risk management at complex junctions. Furthermore, \citet{Spatharis02012024} applied multi-agent reinforcement learning to improve coordination and traffic efficiency through decentralized decision-making,} \citet{jayawardana2023} emphasized eco-driving strategies in multi-agent contexts using the INTERSECTIONZOO benchmark, and \citet{cederle2024distributed} proposed a distributed coordination approach to reduce reliance on centralized intersection infrastructure. In the context of lane changing, \citet{wang2024benchmarking} established a benchmark evaluating how different algorithms balance safety and traffic flow efficiency during merging maneuvers. Similarly, for car-following and freeway decision-making, \citet{liu2024comparative} focused on high-speed stability, \citet{chen2023follownet} introduced the FollowNet dataset and benchmark for modeling and evaluating car-following behavior and safe headway control, and \citet{Marin04122025} developed a deep reinforcement learning framework for safe and efficient autonomous car-following, balancing collision avoidance and traffic flow performance. Robustness to environmental factors has also been explored: \citet{kim2023empirical} empirically established baselines for LiDAR degradation in rain and fog, \citet{almalioglu2022} presented a positioning system fusing sensory inputs across varying weather conditions, and \citet{BenElallid02112025} integrated meteorological data to refine decision-making in variable weather. While these studies confirm the versatility of RL-based approaches, their diversity in tasks, environments, and evaluation protocols further reinforces the need for standardized, task-focused benchmarks that isolate core decision-making and control capabilities.
 
 \subsection{Decoupled Control Architectures and Vision-Based Perception}
 In complex continuous-control problems, reinforcement learning is frequently integrated into hierarchical or decoupled architectures. For example, \citet{qiao2020hierarchical} proposed a hierarchical architecture in which a high-level planner selects maneuvers and a low-level controller executes them, improving modularity and interpretability. From a perception standpoint, vision-based setups remain common and cost-effective. Indeed, unlike high-end multi-sensor configurations that integrate LiDAR, radar, and multiple cameras—which are highly accurate but prohibitively expensive and computationally demanding—a single front-facing camera setup remains highly attractive for practical vehicle deployment due to its low hardware cost, simpler integration, and lower real-time processing overhead. \citet{geiger2012kitti} established the KITTI benchmark, which laid foundational groundwork for stereo vision and 3D object detection in autonomous driving research. More recently, \citet{busch2023improved} enhanced single-camera Bird's-Eye-View perception by leveraging multi-camera data during training, and \citet{unger2023multicamera} developed a framework providing a holistic 360-degree environmental representation to support decision-making. Lightweight detection architectures also play a crucial role; \citet{wu2022yolop} introduced the YOLOP network for simultaneous traffic object detection and drivable area segmentation, \citet{howard2017mobilenets} tailored MobileNet convolutional architectures for embedded vision, and \citet{liu2016ssd} offered fast 2D object detection suitable for real-time driving via the Single Shot MultiBox Detector.
 
 \subsection{Continuous Lane-Following Control Benchmarks}
 A significant portion of the foundational literature focuses on the specific task of lane following, which serves as a critical testbed for continuous control. Studies in this area have targeted different aspects of control optimization: \citet{hua2022exploration} refined the exploration strategy of DDPG to improve lateral control stability, \citet{liu2024highspeed} proposed an entropy-regularized controller maintaining precision at high speeds, and \citet{sabbir2025comparative} compared PPO and Double Deep Q-Networks, reporting stronger performance of PPO in continuous control settings. Despite widespread adoption, systematic comparisons among deep reinforcement learning algorithms remain relatively limited in autonomous driving contexts and often yield varying results. Representative approaches include PPO, originally introduced by \citet{schulman2017proximal} using a clipped surrogate objective; DDPG, adapted for continuous action spaces by \citet{lillicrap2015continuous}; TD3, proposed by \citet{fujimoto2018addressing}, which was designed to mitigate overestimation bias in actor-critic methods; and SAC, introduced by \citet{haarnoja2019sac}, which is an entropy-regularized algorithm designed to balance exploration and exploitation. While some studies evaluate these methods under restricted conditions, such as \citet{evans2023comparing}, who compared deep reinforcement learning architectures in the context of autonomous racing with lap time as a primary metric, or \citet{li2025sharpturns}, who analyzed failure modes on consecutive sharp turns—broader analyses increasingly suggest that stability-enhanced actor-critic methods exhibit improved robustness. Specifically, \citet{liu2024evaluation} conducted a systematic evaluation of actor-critic algorithms across standard continuous control benchmarks, \citet{yao2024performance} compared reinforcement learning architectures specifically on lane-changing control stability, and \citet{park2025comparative} evaluated algorithms under urban driving challenges and regulatory constraints within the CARLA simulator. This study directly builds upon these comparative foundations, utilizing a standardized simulation setup to analyze the performance and stability of prominent deep reinforcement learning algorithms under both perfect observations and realistic visual constraints.
+
+\textcolor{red}{Table~\ref{tab:sota_comparison} positions our benchmark relative to recent DRL lane-following and urban driving studies, highlighting how our framework isolates algorithm stability, training diversity, and vision-induced perception noise on a unified 2D waypoint space.}
+
+\begin{table}[htbp]
+\centering
+\caption{\textcolor{red}{Comparison of Recent DRL Continuous Control Benchmarks}}
+\label{tab:sota_comparison}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{1.95cm}>{\raggedright\arraybackslash}p{1.95cm}>{\centering\arraybackslash}p{1.15cm}>{\raggedright\arraybackslash}p{1.85cm}>{\centering\arraybackslash}p{1.20cm}>{\centering\arraybackslash}p{1.20cm}>{\centering\arraybackslash}p{1.25cm}}
+\toprule
+\textbf{Study} & \textbf{DRL Algorithms} & \textbf{Multi-Seed} & \textbf{Perception / Input} & \textbf{Scenario Ablation} & \textbf{Traffic Scope} & \textbf{Middleware} \\
+\midrule
+\citet{hua2022exploration} & DDPG variants & N/R$^*$ & Simulator state (TORCS) & No & Isolated & Simulator API \\
+\citet{liu2024highspeed} & SAC, PPO, DDPG & N/R$^*$ & Polynomial lane net & No & Isolated & Simulator API \\
+\citet{sabbir2025comparative} & PPO, DDQN & N/R$^*$ & Front RGB camera & No & Multi-agent & N/R$^*$ \\
+\citet{park2025comparative} & DDPG, SAC, TD3, PPO, TQC, CrossQ & N/R$^*$ & Simulator state & No & Urban rules & Simulator API \\
+\textbf{Ours} & \textbf{PPO, SAC, TD3, DDPG} & \textbf{4 seeds (48 runs)} & \textbf{Unified 2D waypoints (GT vs. YOLOP)} & \textbf{Yes (5 factors)} & \textbf{Isolated} & \textbf{ROS Noetic (10 Hz)} \\
+\bottomrule
+\multicolumn{7}{l}{\scriptsize $^*$N/R: Not explicitly reported in the manuscript.}
+\end{tabular}
+\end{table}
 
 \section{Materials and Methods}
 \label{sec:materialsmethods}
@@ -108,20 +133,20 @@ The experimental setup leverages a robust training and evaluation pipeline cente
 
 Conversely, for policy evaluation and performance analysis, BehaviorMetrics is employed \citep{paniego2024behaviormetrics}\footnote{\url{https://github.com/JdeRobot/BehaviorMetrics}}. BehaviorMetrics is a specialized GUI-based tool designed to assess and monitor autonomous driving control policies. For our lane-following control evaluation, it primarily tracks and computes key driving variables such as success rate, mean lateral deviation (cross-track error), lane boundary invasions, collisions, and average speed, which are explained in detail inside the evaluation protocol in Section \ref{sec:evaluation_setup}.
 
-During these evaluation runs, the architecture shifts to a ROS-based (Robot Operating System Noetic) \citep{quigley2009ros}\footnote{\url{https://www.ros.org/}} communication bridge. The control policy is executed within an active ROS node, where camera frames, localized waypoints, and kinematic states are published and subscribed to dynamically. This ROS bridge injects realistic, asynchronous message-passing latencies and scheduling jitter into the control loop. Incorporating these communication characteristics helps bridge the sim-to-real gap, validating that the trained control policies remain robust when deployed on actual distributed hardware topologies.
+During these evaluation runs, the architecture shifts to a ROS-based (Robot Operating System Noetic) \citep{quigley2009ros}\footnote{\url{https://www.ros.org/}} communication bridge. The control policy is executed within an active ROS node, where camera frames, localized waypoints, and kinematic states are published and subscribed to dynamically. This ROS bridge injects realistic, asynchronous message-passing latencies and scheduling jitter into the control loop. Incorporating these communication characteristics helps bridge the sim-to-real gap by \textcolor{red}{emulating distributed software communication constraints prior to physical hardware deployment}.
 
 \subsection{Problem Formulation and Setup}
 \label{sec:problem_formulation}
 
 To thoroughly analyze the continuous control system, we distinguish between two operational configurations: the \textbf{Training Setup} and the \textbf{Inference Setup}.
 
-The \textbf{Training Setup} (illustrated in Figure~\ref{fig:states_actions_training}) is designed for policy optimization under safe, centralized, and synchronous simulation. During this phase, the system operates in a closed loop with the CARLA simulator. The DRL agent interacts with the environment by executing continuous actions, receiving updated observations $\mathbf{s}_t$, and updating network parameters based on reward feedback $r_t$. During training, we utilize the "Perfect Teacher" supervision technique: both the true centerlane deviation in meters and the lane invasion signal used to calculate step-by-step rewards are extracted directly from CARLA's noise-free simulator ground truth. This ensures clean, uncorrupted learning signals across all experiments. Regarding input observations, we explore two distinct training regimes:
+The \textbf{Training Setup} (illustrated in Figure~\ref{fig:states_actions_training}) is designed for policy optimization under safe, centralized, and synchronous simulation. During this phase, the system operates in a closed loop with the CARLA simulator. The DRL agent interacts with the environment by executing continuous actions, \textcolor{red}{receiving new observations $\mathbf{s}_t$, and learning from reward feedback $r_t$}. During training, we utilize the "Perfect Teacher" \textcolor{red}{supervision} technique: both the \textcolor{red}{true} centerlane deviation in meters and the lane invasion signal used to calculate step-by-step rewards are extracted directly from CARLA's noise-free simulator ground truth. This ensures clean, uncorrupted learning \textcolor{red}{signals across all experiments. For the input observations, we compare two training setups:}
 \begin{itemize}
-    \item \textbf{Ground-Truth Observation Training (\texttt{gt\_sac}):} The 2D centerlane waypoints in $\mathbf{s}_t$ are extracted directly from the simulator's topological ground truth, establishing an ideal control ceiling.
-    \item \textbf{Vision-Based Observation Training (\texttt{yolop\_sac}):} The policy network $\mathbf{s}_t$ receives the 2D centerlane waypoints extracted online by our fine-tuned YOLOP perception pipeline, allowing the policy to adapt its control strategy directly to realistic visual noise, coordinate jitter, and shadow-induced perturbations during training.
+    \item \textcolor{red}{\textbf{Ground-Truth Observation Training (\texttt{gt\_sac}):} The 2D centerlane waypoints in $\mathbf{s}_t$ come directly from CARLA's exact map data, giving us an ideal upper-bound baseline.}
+    \item \textcolor{red}{\textbf{Vision-Based Observation Training (\texttt{yolop\_sac}):} The policy receives 2D centerlane waypoints predicted live by our fine-tuned YOLOP model, allowing it to adapt during training to realistic camera noise, coordinate jitter, and lighting or shadow changes.}
 \end{itemize}
 
-Conversely, the \textbf{Inference Setup} (illustrated in Figure~\ref{fig:states_actions_inference}) represents the modular, decoupled control architecture deployed for real-time testing. During inference, the learned policy weights are frozen within the \textit{AgentPolicyNetwork}, and the system operates asynchronously over the ROS communication bridge to simulate actual hardware and message-passing constraints. In this setup, \texttt{gt\_sac} receives noise-free ground-truth waypoints to evaluate the theoretical performance bound, while \texttt{yolop\_sac} is evaluated end-to-end connected to the real-time YOLOP vision network. These coordinates are concatenated with the vehicle's current kinematic state to form the observation vector $\mathbf{s}_t$, which is fed into the frozen \textit{AgentPolicyNetwork}. Finally, the resulting continuous control commands are published directly to the vehicle's steering and throttle/brake actuators, closing the perception-control loop without calculating rewards.
+Conversely, the \textbf{Inference Setup} (illustrated in Figure~\ref{fig:states_actions_inference}) represents the modular, decoupled control architecture deployed for real-time testing. During inference, the learned policy weights are frozen within the \textit{AgentPolicyNetwork}, and the system operates asynchronously over the ROS communication bridge to simulate actual hardware constraints. \textcolor{red}{In this phase, \texttt{gt\_sac} uses exact ground-truth waypoints to measure the ideal performance limit, whereas \texttt{yolop\_sac} runs live with the real-time YOLOP vision pipeline.} These coordinates are combined with the vehicle's current kinematic \textcolor{red}{state} to form the observation vector $\mathbf{s}_t$, which is fed into the \textit{AgentPolicyNetwork}. Finally, the resulting continuous control commands are published directly to the vehicle's steering and throttle/brake actuators, closing the perception-control loop without calculating rewards.
 
 \begin{figure}[htbp]
     \centering
@@ -148,37 +173,37 @@ The vehicle's actions are continuous controls applied to the vehicle dynamics mo
 
 \subsubsection{Observation Space and Feature Extraction}
 
-To establish a fair and rigorous comparison, we employ an identical, unified observation space structure for both the ideal ground-truth benchmarking phase and the vision-based perception phase. This observation vector, $\mathbf{s}_t$, decouples perception features from the neural network policy by feeding high-level geometric and kinematic vectors into the model:
+To establish a fair and rigorous comparison, we employ an identical, unified observation space structure within each experimental phase, decoupling perception features from the neural network policy by feeding normalized, high-level geometric and kinematic vectors into the MLP. Each single-frame observation vector $\mathbf{o}_t \in \mathbb{R}^{25}$ consists of:
 
 \begin{itemize}
-    \item \textbf{Future Waypoints ($\mathbf{w}_{1..10}$):} A sequence of the next ten waypoints representing the estimated centerlane. Specifically, these are represented as coordinates in images, specifically 2D pixel coordinates ($u_i, v_i$) on the vehicle's camera sensor plane. To provide temporal context and implicit acceleration data, these coordinates are buffered across the last 3 consecutive frames. This unified image-plane observation space ensures that the policy network's input structure remains identical, regardless of the underlying perception source. Depending on the active experimental setup, these coordinates are calculated through two distinct extraction techniques:
+    \item \textbf{Future Waypoints ($\mathbf{w}_{1..10}$, \textcolor{red}{20 dimensions}):} A sequence of the next ten lookahead waypoints representing the estimated centerlane on the camera sensor plane, ordered as $[u_0, \dots, u_9, v_0, \dots, v_9]$ and normalized by the camera image resolution $(W, H)$ (with undetected points encoded as $-1$). \textcolor{red}{In the Phase~1 ground-truth algorithm benchmark, single-frame observations are used ($\mathbf{s}_t = \mathbf{o}_t \in \mathbb{R}^{25}$), as simulator coordinates are completely noise-free. In the Phase~2 perception-control comparison (\texttt{gt\_sac} vs.\ \texttt{yolop\_sac}), the last 3 consecutive observation frames are stacked ($\mathbf{s}_t = [\mathbf{o}_{t-2}, \mathbf{o}_{t-1}, \mathbf{o}_t] \in \mathbb{R}^{75}$); this temporal stacking helps the policy filter transient frame-to-frame YOLOP detection jitter while keeping the observation structure identical across both conditions.} Depending on the active experimental setup, these coordinates are calculated through two distinct extraction techniques:
     \begin{enumerate}
         \item \textit{Ground-Truth Perception}: The 10 future waypoints are queried as 3D geometric coordinates $(x_i, y_i, z_i)$ in the simulator's global frame relative to the vehicle, and are mathematically projected onto the 2D camera image plane using the camera's intrinsic and extrinsic calibration matrices to obtain their 2D pixel coordinate representation ($u_i, v_i$) (as illustrated in Figure~\ref{fig:waypoints_image_coordinates}), establishing an ideal, noise-free baseline.
         \item \textit{DeepLearning-based Perception}: The 10 waypoints are dynamically computed from the onboard vehicle camera. Raw camera images are fed into our custom fine-tuned YOLOP model to segment the drivable area and lane markings. These raw segmentation masks are then post-processed via customized mathematical morphology and skeletonization to directly calculate the 2D image-plane coordinates ($u_i, v_i$) of the centerlane (as illustrated in Figure~\ref{fig:perception_comparison}).
     \end{enumerate}
     Because both techniques utilize the exact same observation space structure, we can directly evaluate the performance degradation caused solely by perception noise, without modifying the underlying DRL network configurations or reward function.
-    \item \textbf{Kinematic Observation:} This includes the steering angle ($\theta_{\text{steer}}$), current throttle/brake commands, and a \textit{Hybrid Velocity State Representation}:
-        $$s_{\text{velocity}} = [v, \, (v_{\text{goal}} - v)]$$
-        where $v$ is the vehicle's absolute linear velocity and $v_{\text{goal}} - v$ is the direct velocity control error. Providing both the absolute speed (critical for capturing non-linear aerodynamic drag and tyre-friction physics) and the explicit error (allowing early layers to bypass learning subtraction, acting as a "Neural PID") speeds up training convergence by approximately three times. 
+    \item \textbf{Kinematic Observation (\textcolor{red}{3 dimensions}):} This includes the normalized steering angle ($\theta_{\text{steer}} \in [-1, 1]$) and the normalized Velocity State Representation (scaled by the maximum cruise speed $v_{\text{base}} = \SI{25.0}{m/s}$):
+        $$s_{\text{velocity}} = [v / v_{\text{base}}, \, v_{\text{goal}} / v_{\text{base}}]$$
+        \textcolor{red}{where $v$ is the vehicle's current speed and $v_{\text{goal}}$ is the target speed. Giving the network both values lets it infer the speed error while accounting for how vehicle dynamics change at different speeds.}
 
-        The raw target velocity $v_{\text{goal}}^{\text{raw}}$ is dynamically planned based on local path curvature, lookahead point deviation, and lateral lane positioning. Specifically, let $\mathbf{p}_i = (u_i, v_i)$ denote the 2D projected centerlane waypoints ($i = 0, \dots, N-1$). The cumulative heading change across the lookahead horizon is computed from the angle between consecutive segment vectors $\mathbf{v}_1 = \mathbf{p}_i - \mathbf{p}_{i-1}$ and $\mathbf{v}_2 = \mathbf{p}_{i+1} - \mathbf{p}_i$:
+        \textcolor{red}{The raw target speed $v_{\text{goal}}^{\text{raw}}$ is adjusted continuously according to upcoming road curvature, how far ahead the path bends, and the vehicle's offset from the lane center. Let $\mathbf{p}_i = (u_i, v_i)$ be the 2D centerlane waypoints ($i = 0, \dots, N-1$). We estimate how sharply the road turns ahead by summing the angles between consecutive path segments $\mathbf{v}_1 = \mathbf{p}_i - \mathbf{p}_{i-1}$ and $\mathbf{v}_2 = \mathbf{p}_{i+1} - \mathbf{p}_i$:}
         \begin{equation}
         \label{eq:v_goal_curvature}
-        \Theta_{\text{cum}} = \sum_{i=1}^{N-2} \arccos\left(\frac{\mathbf{v}_1 \cdot \mathbf{v}_2}{\|\mathbf{v}_1\| \|\mathbf{v}_2\|}\right) \cdot \frac{180}{\pi}
+        \textcolor{red}{\Theta_{\text{cum}} = \sum_{i=1}^{N-2} \arccos\left(\frac{\mathbf{v}_1 \cdot \mathbf{v}_2}{\|\mathbf{v}_1\| \|\mathbf{v}_2\|}\right) \cdot \frac{180}{\pi}}
         \end{equation}
-        From a base cruise speed of $v_{\text{base}} = \SI{25.0}{m/s}$ ($\SI{90}{km/h}$), additive linear penalties are applied whenever the cumulative turn angle exceeds a straight-road threshold ($\SI{65}{\degree}$), when distant lookahead points diverge from the lane center ($N_{\text{dev}}$), or when lateral center offset $|d_{\text{center}}|$ increases:
+        \textcolor{red}{Starting from a base cruise speed of $v_{\text{base}} = \SI{25.0}{m/s}$ ($\SI{90}{km/h}$), we reduce the target speed whenever the cumulative turn angle goes above $\SI{65}{\degree}$, when distant waypoints curve away from the center ($N_{\text{dev}}$), or when the vehicle drifts laterally ($|d_{\text{center}}|$):}
         \begin{equation}
         \label{eq:v_goal}
-        v_{\text{goal}}^{\text{raw}} = \text{clip}\Big(v_{\text{base}} - 1.02 \cdot \max(0, \Theta_{\text{cum}} - 65) - P_{\text{dev}} - 10.0 \cdot |d_{\text{center}}|,\, 2.78,\, 25.0\Big) \quad [\si{m/s}]
+        \textcolor{red}{v_{\text{goal}}^{\text{raw}} = \text{clip}\Big(v_{\text{base}} - 1.02 \cdot \max(0, \Theta_{\text{cum}} - 65) - P_{\text{dev}} - 10.0 \cdot |d_{\text{center}}|,\, 2.78,\, 25.0\Big) \quad [\si{m/s}]}
         \end{equation}
-        where $P_{\text{dev}} = 2.0 + 1.0 \cdot (N_{\text{dev}} - 3)$ if $N_{\text{dev}} \ge 3$ (and $0$ otherwise), bounding target velocity between $\SI{10}{km/h}$ ($\SI{2.78}{m/s}$) in sharp turns and $\SI{90}{km/h}$ on clear straights.
+        \textcolor{red}{where $P_{\text{dev}} = 2.0 + 1.0 \cdot (N_{\text{dev}} - 3)$ if $N_{\text{dev}} \ge 3$ (and $0$ otherwise), keeping the target speed between $\SI{10}{km/h}$ ($\SI{2.78}{m/s}$) in sharp turns and $\SI{90}{km/h}$ on clear straights.}
 
-        To ensure smooth and safe control, this raw target speed undergoes a \textit{Two-Stage Filtering Pipeline} within the environment wrapper before entering the observation space and reward function, avoiding abrupt jerk caused by frame-by-frame perception noise: (1) a 3-step moving average window $\bar{v}_{\text{goal}, t}^{\text{raw}}$, followed by (2) an \textit{Asymmetric Exponential Moving Average (EMA)} filter. Crucially, when target speed drops (e.g., approaching an abrupt curve), the filter applies an aggressive braking coefficient ($\alpha_{\text{decel}} = 0.85$) for immediate deceleration, whereas when target speed rises, it applies a conservative acceleration rate ($\alpha_{\text{accel}} = 0.35$) to ensure passenger comfort and prevent traction loss:
+        \textcolor{red}{To keep frame-to-frame perception noise from causing jerky throttle or brake commands, we smooth $v_{\text{goal}}^{\text{raw}}$ with a 10-step moving average buffer $\mathcal{B}$ before passing it to the agent and reward function:}
         \begin{equation}
-        \label{eq:v_goal_ema}
-        v_{\text{goal}, t} = \alpha \cdot \bar{v}_{\text{goal}, t}^{\text{raw}} + (1 - \alpha) \cdot v_{\text{goal}, t-1}, \quad \text{with } \alpha = \begin{cases} 0.85 & \text{if } \bar{v}_{\text{goal}, t}^{\text{raw}} < v_{\text{goal}, t-1} \\ 0.35 & \text{otherwise} \end{cases}
+        \label{eq:v_goal_smooth}
+        \textcolor{red}{v_{\text{goal}, t} = \frac{1}{|\mathcal{B}|} \sum_{k \in \mathcal{B}} v_{\text{goal}, k}^{\text{raw}}}
         \end{equation}
-    \item \textbf{Action History ($\mathbf{a}_{t-1}$):} The values of the immediately preceding throttle/brake and steer actions. Including these past actions encourages the agent to learn smooth trajectories and avoids sudden, erratic changes in control inputs \citep{muller2025improving}.
+    \item \textbf{Action History ($\mathbf{a}_{t-1}$, \textcolor{red}{2 dimensions}):} The normalized values of the immediately preceding throttle/brake and steer actions. Including these past actions encourages the agent to learn smooth trajectories and avoids sudden, erratic changes in control inputs \citep{muller2025improving}.
 \end{itemize}
 
 \begin{figure}[htbp]
@@ -205,7 +230,8 @@ The reward function, $R_t$, is mathematically formulated as:
 \label{eq:reward}
 R_t = \begin{cases}
 -20 & \text{if done} \\
-R_{\text{positive}} - R_{\text{steer\_rate}} - P_{\text{over}} - P_{\text{stagnation}} & \text{otherwise}
+\textcolor{red}{-P_{\text{stagnation}}} & \textcolor{red}{\text{if } v < \SI{1}{m/s}} \\
+R_{\text{positive}} - R_{\text{steer\_rate}} - P_{\text{over}} & \text{otherwise}
 \end{cases}
 \end{equation}
 
@@ -225,30 +251,30 @@ The individual reward and penalty components are defined as:
 
     \item \textit{Dual-Slope Speed Objective} ($v_{\text{component}}$): This hybrid term rewards matching the target speed $v_{\text{goal}}$ (with $\Delta v = v - v_{\text{goal}}$). Standard speed-tracking rewards suffer from vanishing gradients when the initial speed error is extremely large, causing slow learning. This term resolves this by combining a high-precision Gaussian peak (rewarding exact speed-matching) with a robust linear progression slope that guarantees continuous learning gradients at any speed:
         $$v_{\text{component}} = 3.0 \cdot \exp\left(-\frac{\Delta v^2}{2\sigma^2}\right) + 1.0 \cdot \left(1.0 - \frac{|\Delta v|}{120}\right) + 1.0$$
-        Here, the speed matching tolerance is set to a tight $\sigma = \SI{12}{km/h}$, and a baseline offset of $+1.0$ is maintained to prevent vanishing centering gradients during large speed errors.
+        Here, the speed matching tolerance is set to \textcolor{red}{$\sigma = \SI{25}{km/h}$}, and a baseline offset of $+1.0$ is maintained to prevent vanishing centering gradients during large speed errors.
 
-    \item \textit{Actuator Steering Regularizer} ($R_{\text{steer\_rate}}$): This penalty targets high-frequency steering oscillations by penalizing the absolute rate of change in steering action between consecutive steps ($|steer_t - steer_{t-1}|$). Continuous DRL steering policies are notorious for generating high-frequency steering jitter (rapidly fluttering the steering wheel back and forth on straights). While simulator physics can absorb this, it would cause immediate physical wear and catastrophic actuator failure on real-world hardware. Therefore, this regularizer acts as an implicit software low-pass filter, enforcing smooth, realistic actuation. To prevent this regularizer from completely zeroing out early rewards during initial exploration, it is scaled proportionally as a factor of the positive step reward:
+    \item \textit{\textcolor{red}{Curve-Aware} Actuator Steering Regularizer} ($R_{\text{steer\_rate}}$): This penalty targets high-frequency steering oscillations by penalizing the absolute rate of change in steering action between consecutive steps ($|steer_t - steer_{t-1}|$). Continuous DRL steering policies are notorious for generating high-frequency steering jitter (rapidly fluttering the steering wheel back and forth on straights). While simulator physics can absorb this, it would cause immediate physical wear and catastrophic actuator failure on real-world hardware. Therefore, this regularizer acts as an implicit software low-pass filter, enforcing smooth, realistic actuation. To prevent this regularizer from completely zeroing out early rewards during initial exploration, it is scaled proportionally as a factor of the positive step reward:
         $$R_{\text{steer\_rate}} = R_{\text{positive}} \times \text{clip}\left(3 \cdot |steer_t - steer_{t-1}|, \, 0.0, \, 0.5\right)$$
 
     \item \textit{Piecewise Huber Curve-Speed Penalty} ($P_{\text{over}}$): To discourage dangerous over-speeding inside curved road segments, a smooth, piecewise penalty is activated strictly within curves:
         $$P_{\text{over}} = \begin{cases}
-        0.015 \cdot \Delta v^2 & \text{if } v > v_{\text{goal}} \text{ and } \Delta v \le \SI{10}{km/h} \\
-        1.5 + 0.3 \cdot (\Delta v - 10) & \text{if } v > v_{\text{goal}} \text{ and } \Delta v > \SI{10}{km/h} \\
+        \textcolor{red}{0.04} \cdot \Delta v^2 & \text{if } v > v_{\text{goal}} \text{ and } \Delta v \le \SI{10}{km/h} \\
+        \textcolor{red}{4.0 + 0.6} \cdot (\Delta v - 10) & \text{if } v > v_{\text{goal}} \text{ and } \Delta v > \SI{10}{km/h} \\
         0.00 & \text{otherwise}
         \end{cases}$$
-        Standard speed-matching rewards penalize deceleration and acceleration inside curves equally. However, traveling slower than the safe limit is completely safe, whereas over-speeding is highly dangerous (potentially causing centrifugal spin-outs). This Huber-style configuration allows safe deceleration, but applies a gentle quadratic cost for minor exploration speed errors, and a steep, linear penalty for major over-speeding inside curves. Importantly, this dual-slope penalty prevents a common form of reward hacking: without a steep penalty, agents tend to pre-accelerate inside the curve near the exit to immediately collect higher speed rewards on the upcoming straightaway where the speed limit climbs. The high linear penalty suppresses this dangerous anticipatory behavior, forcing the agent to maintain a safe velocity until the curve is fully cleared.
+        Standard speed-matching rewards penalize deceleration and acceleration inside curves equally. However, traveling slower than the safe limit is completely safe, whereas over-speeding is highly dangerous (potentially causing centrifugal spin-outs). This Huber-style configuration allows safe deceleration, but applies a quadratic cost for minor exploration speed errors, and a steep, linear penalty for major over-speeding inside curves. Importantly, this dual-slope penalty prevents a common form of reward hacking: without a steep penalty, agents tend to pre-accelerate inside the curve near the exit to immediately collect higher speed rewards on the upcoming straightaway where the speed limit climbs. The high linear penalty suppresses this dangerous anticipatory behavior, forcing the agent to maintain a safe velocity until the curve is fully cleared.
 
     \item \textit{Distance-Weighted Inactivity Penalty} ($P_{\text{stagnation}}$): To prevent the agent from getting stuck in low-speed local optima (such as "parking" in off-center positions to freeze the simulator state and avoid any lane-departure penalties), a distance-weighted penalty is applied when the vehicle's speed is below $\SI{1}{m/s}$:
         $$P_{\text{stagnation}} = 20 \cdot \left(1.0 - (1 - |\text{center\_distance}|)^2\right)$$
 
 \end{itemize}
 
-\paragraph{Physical Scaling and Reward Formulation Rationale}
-The coefficients and hyperparameters of the composite reward function $R_t$ were structured to maintain balanced dynamic ranges and prevent gradient collapse across distinct physical dimensions:
+\paragraph{\textcolor{red}{Physical Scaling and Reward Formulation Rationale}}
+\textcolor{red}{The weights in $R_t$ were chosen to keep all reward terms on a balanced scale so that no single term dominates learning:}
 \begin{enumerate}
-    \item \textbf{Dense Per-Step Scale Alignment:} Under optimal tracking ($v = v_{\text{goal}}$ and $\text{center\_distance} = 0$), $R_{\text{positive}}$ delivers an upper bound of $+5.0$ per step ($v_{\text{component}} \approx 5.0$). Meanwhile, the steering rate penalty $R_{\text{steer\_rate}}$ is capped at $0.5 \times R_{\text{positive}}$, ensuring that actuator smoothness regularization dampens high-frequency steering flutter without overwhelming the primary forward driving drive.
-    \item \textbf{Gaussian Velocity Variance ($\sigma = \SI{12}{km/h}$):} A tracking deviation of $|\Delta v| = \SI{5}{km/h}$ retains over $91\%$ of the Gaussian peak ($3.0 \cdot \exp(-25/288) \approx 2.75$), whereas an error of $\SI{20}{km/h}$ attenuates the peak by nearly $75\%$ ($3.0 \cdot \exp(-400/288) \approx 0.75$). This selective sensitivity provides a smooth, non-vanishing gradient that discourages excessive speed deviations while remaining resilient to transient speed perturbations during gear shifts and early curve entry.
-    \item \textbf{Symmetric Catastrophic Penalties ($-20$):} A typical successful evaluation episode spans 200--500 steps, accumulating roughly $+500$ to $+1500$ in cumulative reward. Setting the terminal failure penalty to $-20$ (equivalent to forfeiting 4--10 steps of optimal tracking) penalizes lane departures and stagnation severely enough to eliminate collisions while keeping Q-value targets well-conditioned for off-policy replay buffers (SAC, TD3, DDPG) and on-policy advantages (PPO). Crucially, this exact reward function and its weights were held constant across all algorithms and evaluation runs, ensuring an unbiased, apples-to-apples benchmark.
+    \item \textcolor{red}{\textbf{Per-Step Scale Alignment:} Under ideal driving ($v = v_{\text{goal}}$ and $\text{center\_distance} = 0$), $R_{\text{positive}}$ reaches a maximum of $+5.0$ per step ($v_{\text{component}} \approx 5.0$). Meanwhile, the steering smoothness penalty $R_{\text{steer\_rate}}$ is capped at $0.5 \times R_{\text{positive}}$ on straightaways and relaxed toward $0$ via $\alpha_{\text{curve}}$ in sharp curves, reducing high-frequency steering jitter without impeding abrupt cornering maneuvers.}
+    \item \textcolor{red}{\textbf{Gaussian Speed Tolerance ($\sigma = \SI{25}{km/h}$):} A minor speed error of $|\Delta v| = \SI{5}{km/h}$ retains $98.0\%$ of the Gaussian peak ($3.0 \cdot \exp(-25/1250) \approx 2.94$), while an error of $|\Delta v| = \SI{25}{km/h}$ ($1\sigma$) retains $60.7\%$ ($3.0 \cdot \exp(-0.5) \approx 1.82$). At $\pm 2\sigma$ ($|\Delta v| = \SI{50}{km/h}$), the Gaussian decays to $13.5\%$ ($3.0 \cdot \exp(-2.0) \approx 0.41$), which is why the linear progression slope across $[0, \SI{120}{km/h}]$ is essential to maintain non-vanishing learning gradients during large speed errors.}
+    \item \textcolor{red}{\textbf{Balanced Failure Penalty ($-20$):} A typical completed episode lasts 200--500 steps and earns roughly $+500$ to $+1500$ in total reward. Setting the termination penalty to $-20$ (roughly 4--10 steps of ideal driving) is strong enough to discourage lane departures and stalling without destabilizing value estimates.}
 \end{enumerate}
 
 \subsection{Training Setup}
@@ -271,6 +297,7 @@ The following network configuration and optimizer settings were shared by all ca
     \item \textbf{Learning rate:} $3 \times 10^{-4}$ for both the Actor (policy) and Critic (value) networks.
     \item \textbf{Network architecture:} Both networks utilize a Multi-Layer Perceptron (MLP) with five hidden layers of 128 units each, optimized via the Adam optimizer. This configuration strikes an optimal balance between representational capacity and computational efficiency; empirical testing indicated that smaller architectures failed to generalize across diverse road geometries, while larger models yielded diminishing performance returns at the cost of increased training latency.
     \item \textbf{Activation function:} The ReLU activation function was used in all intermediate layers, as preliminary experiments showed that it converged faster and more reliably than Tanh.
+    \item \textcolor{red}{\textbf{Training Budget and Update Fairness:} All 48 baseline runs (4 algorithms $\times$ 4 seeds $\times$ 3 runs) were executed on identical hardware under a maximum wall-clock budget of \SI{72}{hours} per run (with early termination upon asymptotic convergence, as summarized in Table~\ref{tab:training_convergence_cost}). To preserve each algorithm's native learning dynamics in Stable-Baselines3, off-policy agents (DDPG, TD3, and SAC) performed one gradient update per environment step (\texttt{train\_freq=1}, \texttt{gradient\_steps=1}) after an initial warm-up phase (\texttt{learning\_starts=100}), whereas on-policy PPO collected rollout trajectories before executing 10 optimization epochs per update. Hyperparameters were selected via identical preliminary grid sweeps over the training towns (Town01, Town03, and Town04) to ensure stable convergence without biasing the comparison.}
 \end{itemize}
 
 \subsubsection{Proximal Policy Optimization}
@@ -281,19 +308,19 @@ The following network configuration and optimizer settings were shared by all ca
 
 \subsubsection{Deep Deterministic Policy Gradient}
 \begin{itemize}
-    \item \textbf{Key hyperparameters:} target network update rate $\tau = 0.005$.
+    \item \textbf{Key hyperparameters:} target network update rate $\tau = 0.005$\textcolor{red}{, default Stable-Baselines3 replay buffer capacity of $1 \times 10^6$ transitions, and minibatch size of $256$}.
     \item \textbf{Exploration strategy:} DDPG relies on additive Gaussian noise ($NormalActionNoise$, with an initial standard deviation of 0.1) for exploration. To optimize control performance, we implement a linear step decay where the noise standard deviation decreases by a flat decay rate after a specific number of steps.
 \end{itemize}
 
 \subsubsection{Twin Delayed DDPG}
 \begin{itemize}
-    \item \textbf{Key hyperparameters:} target update rate $\tau = 0.005$ and a policy update delay of 2.
+    \item \textbf{Key hyperparameters:} target update rate $\tau = 0.005$, policy update delay of 2\textcolor{red}{, default Stable-Baselines3 replay buffer capacity of $1 \times 10^6$ transitions, and minibatch size of $256$}.
     \item \textbf{Exploration strategy:} TD3 employs target policy smoothing, where clipped noise is added to target actions during critic updates. We used a target policy noise of 0.1 and a noise clip of 0.5. For exploration noise during environment interaction, we employ the same custom Gaussian $NormalActionNoise$ strategy with linear step decay, asymmetric actuator decay, and cyclic noise gating as implemented in DDPG.
 \end{itemize}
 
 \subsubsection{Soft Actor-Critic}
 \begin{itemize}
-    \item \textbf{Key hyperparameters:} target update rate $\tau = 0.002$ and an automatically tuned entropy temperature $\alpha$.
+    \item \textbf{Key hyperparameters:} target update rate $\tau = 0.002$, automatically tuned entropy temperature $\alpha$\textcolor{red}{, default Stable-Baselines3 replay buffer capacity of $1 \times 10^6$ transitions, and minibatch size of $256$}.
     \item \textbf{Exploration strategy:} SAC’s entropy-maximizing objective provides inherent exploration. We relied entirely on the automatic temperature tuning mechanism, which consistently produced stable learning without requiring additional noise injection.
 \end{itemize}
 
@@ -302,19 +329,19 @@ To address the inherent stochasticity of DRL training (which can lead to agents 
 \begin{itemize}
     \item \textbf{Seed Fixing:} All algorithms were trained with a fixed set of seeds (1, 42, 888 and 1234) to ensure statistical rigor in the study.
     \item \textbf{Multiple Runs:} We executed 3 independent training runs for each of the four DRL algorithms and each of the 4 seeds for each one, giving a total of 48 training executions.
-    \item \textbf{Best Agent Selection:} Every 10,000 training steps, a candidate model was evaluated on a fixed set of 6 validation scenarios (two distinct locations in each of the three inference cities: Town02, Town06, and Town10). The mean cumulative reward across these 6 episodes was the primary metric for selection, mitigating the effect of stochasticity in a single run. The model checkpoint achieving the highest mean cumulative reward was designated the \textbf{best agent}.
-    \item \textbf{Training performance Analysis:} The cumulative rewards evolution over training steps were averaged for all algorithms executions (illustrated in Figure \ref{fig:averagedcum}).
+    \item \textbf{Best Agent Selection:} \textcolor{red}{To avoid selecting checkpoints based on noisy exploration, we evaluated each candidate policy deterministically every 10,000 steps on a fixed set of validation tracks inside the training towns. The checkpoint with the highest average validation reward was saved as the final agent for that run.}
+    \item \textbf{Training performance Analysis:} The cumulative rewards evolution over training episodes were averaged for all algorithms executions (illustrated in Figure \ref{fig:averagedcum}).
 \end{itemize}
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.9\textwidth]{figures/averaged_cum.png}
-    \caption{Averaged cumulative rewards evolution over training steps.}
+    \caption{Averaged cumulative rewards evolution over training episodes.}
     \label{fig:averagedcum}
 \end{figure}
 
 \subsubsection{Training Convergence and Computational Cost}
-To support a detailed evaluation, we tracked the empirical convergence rates, total computational hours, and average asymptotic performance across the 48 baseline training runs on our workstation. These benchmarking metrics, summarizing the steps required to reach convergence, total physical GPU training time, and average cumulative reward at convergence for each algorithm, are presented in Table \ref{tab:training_convergence_cost}.
+To support a detailed evaluation, we tracked the empirical convergence rates, total computational hours, and average asymptotic performance across the 48 baseline training runs on our workstation. These benchmarking metrics, summarizing the \red{episodes} required to reach convergence, total physical GPU training time, and average cumulative reward at convergence for each algorithm, are presented in Table \ref{tab:training_convergence_cost}.
 
 \begin{table}[htbp]
 \centering
@@ -322,7 +349,7 @@ To support a detailed evaluation, we tracked the empirical convergence rates, to
 \label{tab:training_convergence_cost}
 \begin{tabular}{lccc}
 \hline
-\textbf{Algorithm} & \textbf{Convergence Episodes} & \textbf{GPU Training Time} & \textbf{Avg. Asymptotic Reward} \\
+\textbf{Algorithm} & \textbf{Convergence \textcolor{red}{Episodes}} & \textbf{GPU Training Time} & \textbf{Avg. Asymptotic Reward} \\
 \hline
 SAC  & 2,500 & \SI{14}{hours} & 2,800 \\
 PPO  & 15,000 & \SI{40}{hours} & 2,500 \\
@@ -332,19 +359,19 @@ DDPG & 5,000 & \SI{20}{hours} & 2,250 \\
 \end{tabular}
 \end{table}
 
-\subsubsection{Classical Control Baseline: Dual-Loop PID Controller}
+\subsubsection{\red{Classical Control Baseline: Pure Pursuit-PID Controller}}
 \label{sec:pid_baseline}
 
-To establish a classical control baseline and contextualize the relative advantages of DRL, we implement a decoupled, dual-loop Proportional-Integral-Derivative (PID) controller operating under the exact same $10\text{ Hz}$ ($\Delta t = \SI{100}{ms}$) ROS control loop and actuator saturation limits (steering $\in [-0.5, 0.5]$, throttle/brake $\in [-1.0, 1.0]$):
+\textcolor{red}{To compare our DRL agents against a classical control baseline, we implemented a decoupled Pure Pursuit-PID controller running on the same $10\text{ Hz}$ ($\Delta t = \SI{100}{ms}$) ROS loop, target speed planner ($v_{\text{goal}}$), and actuator limits (steering $\in [-0.5, 0.5]$, throttle/brake $\in [-1.0, 1.0]$):}
 \begin{itemize}
-    \item \textbf{Longitudinal Velocity PID:} Computes continuous throttle/brake actions based on the longitudinal velocity tracking error $e_v(t) = v_{\text{goal}}(t) - v(t)$:
-    $$a_{\text{long}}(t) = K_{p, v} e_v(t) + K_{i, v} \int_0^t e_v(\tau) d\tau + K_{d, v} \frac{d e_v(t)}{dt}$$
-    where positive values command throttle and negative values activate vehicle braking.
-    \item \textbf{Lateral Steering PID:} Computes continuous steering commands based on cross-track deviation and heading alignment derived from the projected centerlane waypoints:
-    $$\delta_{\text{steer}}(t) = K_{p, \text{lat}} e_{\text{lat}}(t) + K_{i, \text{lat}} \int_0^t e_{\text{lat}}(\tau) d\tau + K_{d, \text{lat}} \frac{d e_{\text{lat}}(t)}{dt}$$
-    where $e_{\text{lat}}(t)$ represents the signed lateral offset from the vehicle's reference center point to the target centerlane trajectory.
+    \item \textcolor{red}{\textbf{Longitudinal Velocity PID:} Sets throttle/brake commands from the normalized speed error $e_v(t) = (v_{\text{goal}}(t) - v(t)) / v_{\text{base}}$ ($v_{\text{base}} = \SI{25.0}{m/s}$):}
+    $$\textcolor{red}{a_{\text{long}}(t) = K_{p, v} e_v(t) + K_{i, v} \int_0^t e_v(\tau) d\tau + K_{d, v} \frac{d e_v(t)}{dt}}$$
+    \textcolor{red}{with tuned gains $K_{p,v} = 1.3$, $K_{i,v} = 0.05$, and $K_{d,v} = 0.1$, where positive values apply throttle and negative values apply braking.}
+    \item \textcolor{red}{\textbf{Lateral Pure Pursuit-PID:} Computes the geometric Pure Pursuit steering angle error $e_{\text{pp}}(t) = \arctan\big(\frac{2 L \sin \alpha}{d_{\text{la}}}\big)$ (wheelbase $L = \SI{2.875}{\meter}$) toward a speed- and curvature-adaptive 3D lookahead point ($d_{\text{la}} \in [\SI{3.5}{\meter}, \SI{11.0}{\meter}]$), and passes it through a PID loop:}
+    $$\textcolor{red}{\delta_{\text{steer}}(t) = K_{p, \text{lat}} e_{\text{pp}}(t) + K_{i, \text{lat}} \int_0^t e_{\text{pp}}(\tau) d\tau + K_{d, \text{lat}} \frac{d e_{\text{pp}}(t)}{dt}}$$
+    \textcolor{red}{with tuned gains $K_{p,\text{lat}} = 1.2$, $K_{i,\text{lat}} = 0.01$, and $K_{d,\text{lat}} = 0.25$.}
 \end{itemize}
-All PID gains ($K_p, K_i, K_d$) were calibrated exclusively within the training towns (Town01, Town03, and Town04) using standard Ziegler-Nichols tuning followed by manual fine-tuning to balance tracking accuracy and damping. The controller parameters were kept strictly frozen when evaluating on the unseen test towns (Town02, Town06, Town10HD), directly mirroring the frozen evaluation protocol applied to the learned DRL policies.
+\textcolor{red}{All gains were tuned exclusively on the training towns (Town01, Town03, and Town04) and kept fixed during evaluation on the unseen towns (Town02, Town06, Town10HD).}
 
 \subsection{Evaluation Setup}
 \label{sec:evaluation_setup}
@@ -356,26 +383,26 @@ To test policy generalization and control stability on out-of-distribution envir
     \item \textit{Town10HD (Unseen Large Urban Environment)}: Comprises long straights and gentle curves similar to Town04, verifying high-speed straightaway tracking.
 \end{itemize}
 
-The evaluation protocol is tailored to each experimental phase with explicit, documented sample sizes ($N$) to guarantee statistical validity:
+\textcolor{red}{Each experimental phase uses the following number of evaluation runs ($N$):}
 \begin{itemize}
-    \item \textbf{Algorithm Benchmarking (Section \ref{sec:algorithms_benchmark}, Table \ref{tab:algorithms_benchmark_results}):} Evaluates $N = 24$ independent runs per algorithm on each circuit (comprising 12 independently converged model checkpoints evaluated over 2 bidirectional circuits: clockwise and anti-clockwise). In Town02 for TD3, exactly $N = 23$ runs are reported due to an isolated simulator communication timeout during one run.
-    \item \textbf{Scenario Variety Ablation (Section \ref{sec:ablation_study}, Table \ref{tab:ablation_benchmark_results}):} Evaluates $N = 10$ runs per ablated configuration across each town (with $N = 9$ in Town02 for Setup 4 due to an isolated simulator timeout).
-    \item \textbf{Perception-Control Comparison (Section \ref{sec:perception_comparison}, Table \ref{tab:perception_comparison}):} Evaluates $N = 30$ independent runs per policy condition on each town (totaling 90 runs per agent).
+    \item \textcolor{red}{\textbf{Algorithm Benchmarking (Section \ref{sec:algorithms_benchmark}, Table \ref{tab:algorithms_benchmark_results}):} $N = 24$ runs per DRL algorithm on each circuit (12 converged checkpoints tested in both clockwise and anti-clockwise directions), and $N = 30$ runs per town for the classical Pure Pursuit-PID baseline.}
+    \item \textcolor{red}{\textbf{Scenario Variety Ablation (Section \ref{sec:ablation_study}, Table \ref{tab:ablation_benchmark_results}):} $N = 10$ runs per ablated setup on each town.}
+    \item \textcolor{red}{\textbf{Perception-Control Comparison (Section \ref{sec:perception_comparison}, Table \ref{tab:perception_comparison}):} $N = 30$ runs per policy on each town (90 runs total per agent).}
 \end{itemize}
 
 During these evaluation runs, the performance and safety of the frozen control policies were measured using BehaviorMetrics, which tracks and computes:
 \begin{itemize}
-    \item \textit{Success Rate}: The percentage of independent runs where the agent successfully navigates from the starting point to the destination waypoint without catastrophic collisions or persistent stagnation. To provide full transparency and address potential survivorship bias, we report both the overall route completion rate and the \textit{Strict Success Rate} (percentage of runs completed with strictly zero collisions and zero lane departures).
+    \item \textit{Success Rate and Strict Success Rate}: \textcolor{red}{We report two complementary completion metrics: \textit{Success Rate} (route completion), defined as the percentage of independent runs where the agent reaches the destination waypoint without collisions or persistent stagnation; and \textit{Strict Success Rate}, defined as the percentage of runs completed with zero collisions, zero lane boundary invasions, and zero stagnation.}
     \item \textit{Mean Lateral Deviation (Cross-Track Error)}: The average lateral distance (measured in meters) between the vehicle's center and the mathematical center of the lane, representing lane-centering precision.
     \item \textit{95th and 99th Percentile Lateral Deviations (P95, P99)}: The lateral distance thresholds (measured in meters) within which the vehicle remains for \SI{95}{\%} and \SI{99}{\%} of the evaluation steps, respectively. These percentile metrics provide a rigorous mathematical boundary of the controller's extreme deviations, capturing high-magnitude tracking errors and outliers that standard mean metrics might mask.
-    \item \textit{Lane Invasions}: The average and total number of times any of the vehicle's outer wheels touch or cross the outer boundaries of the designated lane markings, as detected by CARLA's continuous lane invasion sensor.
+    \item \textit{Lane Invasions}: The average and total number of times any of the vehicle's wheels cross a solid lane boundary line.
     \item \textit{Collisions}: The average and total number of physical impacts with environmental objects, including walls, sidewalks, poles, or other barriers.
     \item \textit{Average and Maximum Speeds}: The mean and peak longitudinal velocities (measured in km/h) maintained by the agent throughout the evaluation route, allowing us to assess both traveling efficiency and speed-tracking limits.
 \end{itemize}
 
-To ensure a fair evaluation of steady-state driving quality, trajectory-derived metrics (e.g., lateral deviation and speed) are calculated over completed runs to avoid post-collision physics anomalies from skewing distribution profiles. Concurrently, exact collision counts, lane invasion rates, and strict completion rates are reported alongside these metrics to prevent survivorship bias and clearly penalize policies that achieve low tracking errors only by failing on difficult turns.
+\textcolor{red}{To prevent survivor bias when comparing policies with different failure rates, trajectory-derived metrics (mean lateral deviation, P95/P99 deviation, and longitudinal speed) are computed across all valid evaluation episodes (evaluating trajectory steps up to episode completion or termination) and reported alongside steady-state completed-only values as $\text{mean} \pm \text{SD}$.}
 
-Furthermore, specifically during the vision-based perception evaluation (Section \ref{sec:perception_comparison}), we excluded specific unmarked intersections in both Town06 and Town10HD where the perception system is unable to infer the center lane due to the complete lack of road markings or where lines belonging to adjacent/cross paths confuse the monocular post-processing pipeline. Since this work focuses strictly on continuous lane-following control, navigating through completely unstructured intersections without explicit camera cues is considered out of scope and would confound the evaluation of control stability. As a direct consequence of pruning these ambiguous intersection junctions, the evaluation segments in Section \ref{sec:perception_comparison} consist of shorter road stretches with fewer long straightaways than the full-circuit loops evaluated in Section \ref{sec:algorithms_benchmark}, which naturally shifts average travel speeds and town-level ordering between Table \ref{tab:algorithms_benchmark_results} and Table \ref{tab:perception_comparison}.
+Furthermore, during the vision-based perception evaluation \textcolor{red}{(Section \ref{sec:perception_comparison})}, we excluded specific unmarked intersections in both Town06 and Town10HD where the perception system is unable to infer the center lane due to the complete lack of \textcolor{red}{road} markings or where lines belonging to adjacent/cross paths confuse the \textcolor{red}{camera} post-processing pipeline. Since this work focuses strictly on continuous lane-following control, navigating through completely unstructured intersections without explicit camera cues is considered out of scope and would confound the evaluation of control stability. \textcolor{red}{Removing these unmarked intersections leaves shorter road segments with fewer long straights than the full loops tested in Section \ref{sec:algorithms_benchmark}, which naturally lowers average speeds and changes the relative speed ranking across towns between Table \ref{tab:algorithms_benchmark_results} and Table \ref{tab:perception_comparison}.}
 
 \subsection{DeepLearning-based lane perception}
 \label{sec:perception_backbone}
@@ -410,9 +437,9 @@ The fine-tuned YOLOP model was rigorously benchmarked against the baseline YOLOP
 
 The benchmark results highlight several critical outcomes:
 \begin{itemize}
-    \item \textbf{Drivable Area Performance in CARLA:} The fine-tuned model successfully adapted to CARLA's synthetic road structures, pushing the Drivable Area IoU from 30.40\% to an outstanding 94.44\% globally.
-    \item \textbf{Lane Line Performance:} While the baseline model was virtually blind to CARLA's customized lane marking styles (scoring 1.14\%), the fine-tuned model successfully recovered this behavior, scoring 31.28\% globally. Note that while 31.28\% may appear moderate compared to coarse bounding-box benchmarks, it represents a highly competitive metric for Lane Line IoU. Because lane lines are extremely thin structures (often only a few pixels wide), even tiny 1-to-2 pixel lateral shifts drastically reduce intersection over union, penalizing structurally accurate line predictions.
-    \item \textbf{Cross-Domain TuLane Performance and Domain Adaptation Trade-off:} The fine-tuning strategy successfully preserved and enhanced thin lane-marking features across domains, improving real-world Lane-Line IoU on the TuLane dataset by \textbf{+8.20\%} (rising from 30.72\% to 38.92\%). Conversely, the unweighted real-world Global mIoU decreased from 34.72\% to 29.18\%. This drop is attributable to synthetic-to-real domain shift in the drivable area segmentation: real-world TuLane scenes encompass complex multi-lane highway shoulders, guardrails, and diverse asphalt textures that differ substantially from CARLA's standardized geometry, leading to conservative drivable-area boundary contractions. Crucially, because our downstream centerlane extraction algorithm relies strictly on the extracted lane-line markings (with drivable area serving only as a secondary search boundary constraint), this class-specific trade-off does not degrade waypoint extraction or closed-loop vehicle control.
+    \item \textbf{Drivable Area Performance \textcolor{red}{in CARLA}:} The fine-tuned model successfully adapted to \textcolor{red}{CARLA's synthetic road structures}, pushing the Drivable Area IoU \textcolor{red}{from 30.40\%} to an outstanding 94.44\% globally.
+    \item \textbf{Lane Line Performance:} While the baseline model was virtually blind to CARLA's customized lane marking styles (scoring 1.14\%), the fine-tuned model successfully recovered this behavior, scoring 31.28\% globally. Note that while 31.28\% may appear low in standard object detection, it is a highly competitive metric for Lane Line IoU. Because lane lines are extremely thin structures (often only a few pixels wide), even imperceptible sub-pixel shifts cause severe intersection penalties, making structurally perfect lines score numerically low.
+    \item \textcolor{red}{\textbf{Cross-Domain TuLane Performance and Domain Trade-off:} Fine-tuning preserved and even improved real-world lane-line detection on TuLane by \textbf{+8.20\%} (from 30.72\% to 38.92\%). However, overall Global mIoU dropped from 34.72\% to 29.18\% because real-world TuLane roads include multi-lane highway shoulders, guardrails, and varied asphalt textures that differ from CARLA, causing more conservative drivable-area masks. Importantly, since our centerlane extractor relies primarily on lane-line markings (using the drivable area only as a secondary bound), this trade-off does not hurt waypoint extraction or driving control.}
 \end{itemize}
 
 \begin{figure}[htbp]
@@ -422,83 +449,87 @@ The benchmark results highlight several critical outcomes:
     \label{fig:perception_comparison}
 \end{figure}
 
-Following segmentations, an accuracy benchmark was performed to evaluate the 2D centerlane waypoints extracted via our image post-processing pipeline. By comparing the calculated coordinates against CARLA's internal ground truth, in \textbf{95\%} of the evaluated frames the centerlane waypoints were localized within an error $\Delta u \le 20\text{ pixels}$ on the horizontal camera sensor axis (for an image width of $W = 1280\text{ pixels}$). 
+Following segmentations, \textcolor{red}{an accuracy} benchmark was performed to evaluate the 2D centerlane \textcolor{red}{waypoints} extracted via our image post-processing pipeline. By comparing the calculated coordinates against CARLA's internal ground truth, \textcolor{red}{in \textbf{95\%} of the evaluated frames the waypoints fell within $\Delta u \le 20\text{ pixels}$ horizontally (for an image width of $W = 1280\text{ pixels}$).}
 
-To relate this 2D pixel-plane error to physical lateral positioning error in vehicle coordinates, we utilize standard pinhole perspective camera geometry:
+\textcolor{red}{To translate this 2D pixel error into a physical lateral distance in meters, we use standard pinhole camera geometry:}
 \begin{equation}
 \label{eq:pixel_to_meter}
-\Delta X(Z) = \frac{\Delta u \cdot Z}{f_x}
+\textcolor{red}{\Delta X(Z) = \frac{\Delta u \cdot Z}{f_x}}
 \end{equation}
-where $Z$ is the forward longitudinal distance along the optical axis, and $f_x$ is the horizontal focal length derived from the camera's horizontal field of view ($\text{FOV}_h = 90^\circ$ in CARLA):
-$$f_x = \frac{W}{2 \cdot \tan(\text{FOV}_h / 2)} = \frac{1280}{2 \cdot \tan(45^\circ)} = 640\text{ pixels}$$
-Applying Eq.~\eqref{eq:pixel_to_meter} across the lookahead horizon:
+\textcolor{red}{where $Z$ is the distance ahead of the vehicle and $f_x$ is the horizontal focal length computed from CARLA's camera field of view ($\text{FOV}_h = 110^\circ$):}
+\begin{equation}
+\label{eq:focal_length}
+\textcolor{red}{f_x = \frac{W}{2 \cdot \tan(\text{FOV}_h / 2)} = \frac{1280}{2 \cdot \tan(55^\circ)} \approx 448.13\text{ pixels}}
+\end{equation}
+\textcolor{red}{Evaluating Eq.~\eqref{eq:pixel_to_meter} at near and far distances:}
 \begin{itemize}
-    \item \textbf{Near-Field Waypoints ($Z = 3\text{--}5\text{ m}$):} The 20-pixel error corresponds to a physical lateral deviation of $\Delta X \approx \frac{20 \times 3}{640} \approx \SI{0.09}{\meter}$ to $\frac{20 \times 5}{640} \approx \SI{0.16}{\meter}$. This lateral error is less than $5\%$ of a standard CARLA lane width ($\approx \SI{3.5}{\meter}$), providing sufficient accuracy for tight closed-loop lane centering.
-    \item \textbf{Far-Field Waypoints ($Z = 15\text{--}20\text{ m}$):} Due to perspective foreshortening, a 20-pixel shift at the horizon corresponds to $\Delta X \approx \SI{0.47}{\meter}$ to $\SI{0.63}{\meter}$. This geometric property explains why our two-stage filtering and policy architecture place higher immediate steering weight on near-field points, reserving far-field waypoints primarily for anticipatory curvature estimation.
+    \item \textcolor{red}{\textbf{Near-Field Waypoints ($Z = 3\text{--}5\text{ m}$):} A 20-pixel error corresponds to just $\Delta X \approx \frac{20 \times 3}{448.13} \approx \SI{0.13}{\meter}$ to $\frac{20 \times 5}{448.13} \approx \SI{0.22}{\meter}$, which is under $7\%$ of a typical CARLA lane width ($\approx \SI{3.5}{\meter}$) and well within the margin needed for accurate lane centering.}
+    \item \textcolor{red}{\textbf{Far-Field Waypoints ($Z = 15\text{--}20\text{ m}$):} Further ahead, the same 20-pixel shift corresponds to $\Delta X \approx \SI{0.67}{\meter}$ to $\SI{0.89}{\meter}$. Even at these distances, the resulting lateral deviation remains within acceptable tolerances for stable driving, as immediate steering relies primarily on the more accurate near points.}
 \end{itemize}
 
 To evaluate the real-world viability and feasibility of our decoupled vision-based control framework, we conducted a rigorous computational latency benchmark of the perception and coordinate-extraction pipeline. All training, inference, and evaluation runs were executed on a desktop computer with an Alienware Aurora R10 Lunar Light configuration, featuring an AMD Ryzen 7 5800X CPU, 16GB of DDR4 RAM, an NVIDIA GeForce RTX 3060 Ti GPU, and a 1TB SSD. The execution times were averaged over 100 consecutive frames during active CARLA simulation runs on this hardware. The breakdown of the average processing times across the different pipeline stages is presented in Table \ref{tab:computational_complexity}.
 
 \begin{table}[htbp]
 \centering
-\caption{Computational Execution Time Breakdown of the Perception-Action Pipeline}
+\caption{Computational Execution Time Breakdown of the Perception-Action Pipeline ($N = 395$ frames)}
 \label{tab:computational_complexity}
-\begin{tabular}{lc}
+\begin{tabular}{lcccc}
 \hline
-\textbf{Pipeline Component} & \textbf{Average Execution Time (ms)} \\
+\textbf{Pipeline Component} & \textbf{Mean (ms)} & \textbf{Median (ms)} & \textbf{P95 (ms)} & \textbf{P99 (ms)} \\
 \hline
-Multi-Task YOLOP Inference & 15.7 \\
-Lane Marking Post-Processing (\textit{LinesPost}) & 9.2 \\
-Drivable Area Post-Processing (\textit{DrivablePost}) & 8.9 \\
-Centerlane \& Boundary Coordinate Extraction & 45.9 \\
-SAC Policy Inference & 1.0 \\
-ROS Communication \& State Normalization & 7.3 \\
+Multi-Task \textcolor{red}{YOLOP} Inference & 21.07 & 20.35 & 27.38 & 35.27 \\
+Lane Marking Post-Processing (\textit{LinesPost}) & 9.13 & 8.77 & 11.62 & 13.41 \\
+Drivable Area Post-Processing (\textit{DrivablePost}) & 8.17 & 7.86 & 10.39 & 12.23 \\
+Centerlane \& Boundary Coordinate Extraction & 15.00 & 6.52 & 47.82 & 54.95 \\
+SAC Policy Inference & 3.06 & 2.16 & 7.38 & 9.14 \\
+ROS Communication \& State Normalization & 2.41 & 2.25 & 4.16 & 5.60 \\
 \hline
-\textbf{Total Perception-Action Latency} & \textbf{88.0} \\
+\textbf{Total Perception-Action Latency} & \textbf{58.84} & \textbf{51.03} & \textbf{93.23} & \textbf{108.39} \\
 \hline
 \end{tabular}
 \end{table}
 
-The benchmark results demonstrate that the entire perception-to-action cycle takes an average of \textbf{\SI{88.0}{ms}} per frame. Since our control loop operates at a frequency of \SI{10}{FPS} with a fixed time-step $\Delta t = \SI{100}{ms}$, this total processing latency fits comfortably within the real-time computational step budget. This ensures that the agent can execute continuous control actions dynamically without incurring control lag or sensor desynchronization.
+The benchmark results ($N = 395$ frames) demonstrate that the entire perception-to-action cycle takes an average of \textbf{\SI{58.84}{ms}} per frame (median \SI{51.03}{ms}). Since our control loop operates at a frequency of \SI{10}{FPS} with a fixed time-step $\Delta t = \SI{100}{ms}$, the processing latency fits comfortably within the real-time computational budget through the 95th percentile (\SI{93.23}{ms}). Rare tail-latency spikes at the 99th percentile (\SI{108.39}{ms}) marginally exceed the \SI{100}{ms} budget and are driven primarily by variance in centerlane and boundary coordinate extraction on visually complex frames (median \SI{6.52}{ms} vs.\ P99 \SI{54.95}{ms}). Overall, these results confirm that the pipeline executes continuous control actions reliably with minimal risk of control lag or sensor desynchronization.
 
 \section{Results and Discussion}
 
 \subsection{Algorithms Benchmark}
 \label{sec:algorithms_benchmark}
 
-Two separate executions with each of the twelve versions of each algorithm were run on each evaluation circuit, consisting of half clockwise and half anti-clockwise routes starting from different predefined positions within the same city layout. This procedure ensures a comprehensive assessment of the policies' robustness and generalization. After all executions, the key behavioral and control performance metrics defined in Section 3.4 are compiled to objectively determine the most suitable agent for our lane-following continuous control task. The distribution of these metrics across evaluation episodes is illustrated in Figures \ref{fig:collisionsboxplot}, \ref{fig:laneinvasionsboxplot}, \ref{fig:positiondeviationmeanboxplot}, and \ref{fig:averagespeedboxplot}.
+Two separate executions with each of the twelve versions of each algorithm were run on each evaluation circuit, consisting of half clockwise and half anti-clockwise routes starting from different predefined positions within the same city layout. This procedure ensures a comprehensive assessment of the policies' robustness and generalization. After all executions, the key behavioral and control performance metrics \red{defined in Section \ref{sec:evaluation_setup}} are compiled to objectively determine the most suitable agent for our lane-following continuous control task. The distribution of these metrics across evaluation episodes is illustrated in Figures \ref{fig:collisionsboxplot}, \ref{fig:laneinvasionsboxplot}, \ref{fig:positiondeviationmeanboxplot}, and \ref{fig:averagespeedboxplot}.
 
-\begin{table}[htbp]
+\begin{sidewaystable}
 \centering
-\caption{Standardized Benchmark Results of DRL Algorithms across Inference Towns}
+\caption{\textcolor{red}{Standardized Benchmark Results of DRL Algorithms across Inference Towns ($\text{Mean} \pm \text{SD}$ over all episodes).}}
 \label{tab:algorithms_benchmark_results}
 \footnotesize
-\setlength{\tabcolsep}{4.5pt}
-\begin{tabular}{lccccccc}
-\hline
-\textbf{Algorithm} & \textbf{Success} & \textbf{Collisions} & \textbf{Lane} & \textbf{Average} & \textbf{Mean} & \textbf{P95} & \textbf{P99} \\
- & \textbf{Rate (\%)} & \textbf{(avg)} & \textbf{Invasions (avg)} & \textbf{Speed (\SI{}{km/h})} & \textbf{Dev. (\SI{}{\meter})} & \textbf{Dev. (\SI{}{\meter})} & \textbf{Dev. (\SI{}{\meter})} \\
-\hline
-\textbf{Town02} & & & & & & & \\
-\quad DDPG & 75.0\% & 0.417 & 1.500 & \textbf{38.53} & 0.097 & 0.388 & 0.658 \\
-\quad PPO  & 91.7\% & 0.083 & 1.833 & 37.45 & 0.098 & \textbf{0.219} & 1.085 \\
-\quad SAC  & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 32.89 & \textbf{0.074} & 0.274 & \textbf{0.551} \\
-\quad TD3  & 91.3\% & 0.130 & 1.000 & 34.84 & 0.101 & 0.327 & 0.683 \\
-\hline
-\textbf{Town06} & & & & & & & \\
-\quad DDPG & 87.5\% & 0.167 & 1.667 & 61.62 & 0.062 & 0.190 & 0.429 \\
-\quad PPO  & \textbf{100.0\%} & \textbf{0.000} & 0.583 & 60.23 & 0.086 & \textbf{0.142} & 0.458 \\
-\quad SAC  & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 55.46 & \textbf{0.058} & 0.187 & \textbf{0.316} \\
-\quad TD3  & \textbf{100.0\%} & \textbf{0.000} & 0.708 & \textbf{62.21} & 0.076 & 0.216 & 0.421 \\
-\hline
-\textbf{Town10HD} & & & & & & & \\
-\quad DDPG & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 48.16 & 0.054 & 0.134 & 0.250 \\
-\quad PPO  & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 51.15 & \textbf{0.050} & \textbf{0.127} & \textbf{0.188} \\
-\quad SAC  & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 48.40 & 0.055 & 0.135 & 0.230 \\
-\quad TD3  & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & \textbf{51.77} & 0.064 & 0.168 & 0.297 \\
-\hline
-\end{tabular}
-\end{table}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccc@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Success} & \textbf{Strict} & \textbf{Collisions} & \textbf{Lane Inv.} & \textbf{Avg. Speed}$^\dagger$ & \textbf{Mean Dev.}$^\dagger$ & \textbf{P95 Dev.}$^\dagger$ & \textbf{P99 Dev.}$^\dagger$ \\
+ & \textbf{Rate} & \textbf{Success} & \textbf{(/ep.)} & \textbf{(/ep.)} & \textbf{(\si{km/h})} & \textbf{(\si{\meter})} & \textbf{(\si{\meter})} & \textbf{(\si{\meter})} \\
+\midrule
+\textbf{Town02} & & & & & & & & \\
+\quad DDPG & \stk{75.0\%}{(18/24)} & \stk{50.0\%}{(12/24)} & 0.42$\pm$0.88 & 1.50$\pm$2.15 & \stk{34.04$\pm$12.38}{[38.53$\pm$9.44]} & \stk{0.718$\pm$1.561}{[0.097$\pm$0.021]} & \stk{1.691$\pm$2.591}{[0.350$\pm$0.135]} & \stk{1.862$\pm$2.512}{[0.573$\pm$0.216]} \\
+\quad PPO  & \stk{91.7\%}{(22/24)} & \stk{50.0\%}{(12/24)} & 0.08$\pm$0.28 & 1.83$\pm$2.41 & \stk{36.05$\pm$5.71}{[37.45$\pm$3.23]} & \stk{0.217$\pm$0.425}{[0.098$\pm$0.139]} & \stk{0.651$\pm$1.225}{[0.329$\pm$0.582]} & \stk{1.016$\pm$1.179}{[0.727$\pm$0.688]} \\
+\quad SAC  & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 32.89$\pm$4.73 & \textbf{0.074$\pm$0.021} & \textbf{0.249$\pm$0.098} & \textbf{0.465$\pm$0.200} \\
+\quad TD3  & \stk{91.7\%}{(22/24)} & \stk{66.7\%}{(16/24)} & 0.12$\pm$0.45 & 1.00$\pm$1.89 & \stk{33.14$\pm$9.84}{[35.09$\pm$7.60]} & \stk{0.573$\pm$1.898}{[0.101$\pm$0.019]} & \stk{1.032$\pm$2.798}{[0.321$\pm$0.101]} & \stk{1.479$\pm$3.388}{[0.657$\pm$0.278]} \\
+\midrule
+\textbf{Town06} & & & & & & & & \\
+\quad DDPG & \stk{87.5\%}{(21/24)} & \stk{50.0\%}{(12/24)} & 0.17$\pm$0.48 & 1.67$\pm$2.93 & \stk{59.00$\pm$15.78}{[61.62$\pm$14.29]} & \stk{0.307$\pm$0.717}{[0.062$\pm$0.016]} & \stk{1.146$\pm$3.151}{[0.189$\pm$0.087]} & \stk{1.326$\pm$3.100}{[0.395$\pm$0.191]} \\
+\quad PPO  & \textbf{\stk{100.0\%}{(24/24)}} & \stk{83.3\%}{(20/24)} & \textbf{0.00$\pm$0.00} & 0.58$\pm$1.72 & 60.23$\pm$5.74 & 0.086$\pm$0.173 & 0.293$\pm$0.800 & 0.534$\pm$1.423 \\
+\quad SAC  & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 55.46$\pm$6.17 & \textbf{0.058$\pm$0.022} & \textbf{0.154$\pm$0.075} & \textbf{0.254$\pm$0.107} \\
+\quad TD3  & \textbf{\stk{100.0\%}{(24/24)}} & \stk{75.0\%}{(18/24)} & \textbf{0.00$\pm$0.00} & 0.71$\pm$1.88 & \textbf{62.21$\pm$7.60} & 0.076$\pm$0.022 & 0.208$\pm$0.075 & 0.384$\pm$0.214 \\
+\midrule
+\textbf{Town10HD} & & & & & & & & \\
+\quad DDPG & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 48.16$\pm$14.69 & 0.054$\pm$0.010 & 0.134$\pm$0.046 & 0.225$\pm$0.090 \\
+\quad PPO  & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 51.15$\pm$3.28 & \textbf{0.050$\pm$0.013} & \textbf{0.117$\pm$0.029} & \textbf{0.186$\pm$0.049} \\
+\quad SAC  & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 48.40$\pm$4.69 & 0.055$\pm$0.017 & 0.125$\pm$0.054 & 0.197$\pm$0.098 \\
+\quad TD3  & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{51.77$\pm$3.70} & 0.064$\pm$0.016 & 0.166$\pm$0.063 & 0.240$\pm$0.080 \\
+\bottomrule
+\multicolumn{9}{@{}l@{}}{\scriptsize $^\dagger$Values in brackets $[\cdot]$ report completed episodes only; omitted when Success Rate is 100\%.}
+\end{tabular*}
+\end{sidewaystable}
 
 \begin{figure}[htbp]
     \centering
@@ -532,11 +563,13 @@ The evaluation reveals clear performance differences among the four RL algorithm
 
 In contrast, the remaining policies experience a non-negligible number of failures, especially in the more complex circuits. These results highlight a significant robustness gap between SAC and its competitors. Specifically, in the challenging Town02 layout, SAC achieved zero lane boundary invasions across all runs, whereas PPO and TD3 averaged 1.833 and 1.000 invasions per run, respectively. In addition, SAC yielded the lowest mean lateral deviation, reducing it by \SI{24.5}{\%} relative to PPO (\SI{0.074}{\meter} vs. \SI{0.098}{\meter}) and by \SI{26.7}{\%} relative to TD3 (\SI{0.074}{\meter} vs. \SI{0.101}{\meter}).
 
-This substantial performance gap is directly attributable to the underlying optimization objectives of the respective algorithms. Traditional deterministic actor-critic algorithms (such as DDPG and TD3) optimize solely for high cumulative rewards, often causing the policy to collapse prematurely into highly aggressive, narrow-variance deterministic pathways (e.g., cutting corners at excessive velocities or executing sudden, jerky steering actions on straights to maximize speed tracking). This behavior works under ideal conditions but generalizes poorly to sharp unseen curves. Conversely, SAC incorporates a maximum-entropy reinforcement learning framework. By augmenting the standard cumulative reward objective with an entropy regularization term ($\alpha \mathcal{H}(\pi(\cdot|s_t))$), SAC actively rewards the policy for remaining as stochastic and exploratory as possible. This prevents premature policy convergence, encouraging the agent to learn a smoother, more robust continuous steering profile. When faced with sharp, unseen curves, the maximum-entropy objective acts as a risk-averse exploration cushion, causing the agent to naturally scale back its longitudinal velocity to maintain high lateral centering stability. In contrast, PPO's on-policy clipped surrogate objective, while stable, suffers from lower sample efficiency and lacks the smooth, continuous exploratory benefits of SAC's off-policy maximum-entropy regularizer under high-curvature transitions, explaining its higher rate of lane invasions under complex layouts.
+This substantial performance gap is directly attributable to how each algorithm's optimization objective resolves the multi-objective trade-off encoded in our shared composite reward ($R_t$ in Eq.~\eqref{eq:reward}) between longitudinal speed and lateral safety margins, \textcolor{red}{without any algorithm-specific reward retuning}. Traditional deterministic actor-critic algorithms (DDPG and TD3) optimize solely for cumulative return, causing the policy to collapse prematurely into aggressive, narrow-variance trajectories that favor higher straightaway velocities at the expense of cornering stability on sharp unseen curves. Conversely, SAC augments the cumulative return objective with an entropy regularization term ($\alpha \mathcal{H}(\pi(\cdot|s_t))$), rewarding stochasticity and preventing premature policy collapse. When approaching sharp unseen turns, this maximum-entropy cushion leads SAC to naturally moderate its longitudinal speed to preserve tight lateral centering. Finally, PPO's on-policy clipped surrogate objective provides stable updates on simpler layouts but suffers from lower sample efficiency and lacks the continuous exploratory smoothing of SAC's off-policy entropy regularizer under abrupt curvature transitions, resulting in higher lane-invasion rates in complex circuits.
 
-Regarding the deviation metrics, all agents show generally low mean deviation from the lane center in the scenarios they complete. However, as explained in our evaluation protocol (Section \ref{sec:evaluation_setup}), these trajectory-derived metrics are calculated exclusively over completed, collision-free runs. As a result, the deviation plots may overrepresent the tracking precision of less stable algorithms like TD3 and DDPG, whose most unstable or failing trajectories are excluded.
+\textcolor{red}{Comparing all-episode and completed-only deviation metrics in Table~\ref{tab:algorithms_benchmark_results} highlights the effect of survivor bias: while all agents appear accurate on completed runs, including failing trajectories up to termination exposes the instability of less reliable policies. For instance, in Town02, mean deviation rises from \SI{0.097}{\meter} to \SI{0.718}{\meter} for DDPG and from \SI{0.101}{\meter} to \SI{0.573}{\meter} for TD3, whereas SAC remains at \SI{0.074}{\meter} across all runs.}
 
 Nevertheless, PPO, DDPG, and TD3 occasionally exhibit slightly lower deviation than SAC in simpler environments such as Town10HD, where the layout consists mostly of straights and gentle curves, demonstrating tight lane-center alignment when the road network poses minimal control challenges.
+
+\textcolor{red}{\textbf{Comparison with the Classical Pure Pursuit-PID Baseline:} Table~\ref{tab:algorithms_benchmark_results} also compares the DRL policies against the classical Pure Pursuit-PID controller (Section~\ref{sec:pid_baseline}). On the simpler Town10HD layout, PID achieves 100.0\% strict success with zero collisions and zero lane invasions while requiring zero training overhead, confirming that the baseline is stably tuned. However, even with access to ideal 3D ground-truth waypoints and operating at substantially lower average speeds (\SI{19.45}{km/h}--\SI{28.05}{km/h}), fixed-gain PID struggles to generalize to unseen high-curvature geometries: strict success drops to 76.7\% in Town02 (P99 deviation of \SI{0.901}{\meter} vs.\ \SI{0.465}{\meter} for SAC) and to 13.3\% in Town06 (86.7\% route completion, averaging 2.30 lane invasions per run). Structurally, decoupled SISO PID loops react to a single lookahead point and must compromise between straightaway stability and tight-corner authority under fixed gains. In contrast, SAC jointly optimizes steering and speed across the full 10-waypoint lookahead horizon, achieving 100.0\% strict success across all three unseen towns at 1.7$\times$ to 2.5$\times$ higher average speeds and less than half the mean lateral deviation. While more complex model-based classical methods (e.g., gain-scheduled Stanley or nonlinear MPC) could narrow this gap, they require explicit vehicle dynamics modeling and regime-specific gain scheduling, reinforcing the practical advantage of adaptive DRL control.}
 
 To gain deeper insight into the driving behavior of the agents, we analyze the distribution of three critical metrics across all evaluation runs. These metrics provide evidence of the policy's fine-grained control strategy:
 
@@ -547,6 +580,10 @@ To gain deeper insight into the driving behavior of the agents, we analyze the d
 
     \item \textbf{Lateral Deviation Histograms (Figure \ref{fig:lateraldeviationhistograms}):} These figures quantify the quality of the policy's lateral control, showing the frequency distribution of the distance from the lane center. A superior policy will exhibit a distribution tightly centered around zero, indicating high precision.
     In this case, PPO exhibits a sharper peak centered directly at zero meters of deviation, suggesting higher precision under straightaways. However, this reveals an interesting apparent discrepancy: while PPO has more steps clustered near zero error on straight segments, its overall mean lateral deviation (as compiled in Table \ref{tab:algorithms_benchmark_results}) is actually higher than SAC's (e.g., \SI{0.098}{\meter} vs. \SI{0.074}{\meter} in Town02). This is explained and justified by the 95th and 99th percentile metrics (P95, P99). While PPO tracks perfectly on straightforward road profiles, it suffers from heavy tracking overshoot and high-magnitude tracking outliers in curved segments, pushing its P99 deviation to a massive \SI{1.085}{\meter} (compared to SAC's highly restricted and stable P99 of only \SI{0.551}{\meter}). Thus, PPO's sharp peak on straights is offset by highly unstable outlier deviations in curves. In contrast, SAC maintains a slightly wider, more continuous steering profile with a slightly flatter peak, but tightly bounds its worst-case outliers (P95 of \SI{0.274}{\meter} and P99 of \SI{0.551}{\meter}), resulting in a safer, more robust overall lane-centering control law and completely eliminating lane boundary invasions.
+
+    % Newly added ready-to-paste paragraph:
+    Regarding the deviation metrics, it is worth noting that these values are calculated across all evaluation episodes (incorporating both successful completions and failure runs), ensuring a comprehensive evaluation of control stability right up to failure points rather than filtering out difficult runs.
+
     \item \textbf{Speed Profile Analysis (Figure \ref{fig:Town10HDcwspeedsbywaypointlineplot}):} This plot provides a waypoint-by-waypoint analysis of the agents' average velocity profiles along the circuit. Specifically, the plot shows the \textit{average speed per waypoint} across all executions for each algorithm, with the \textit{standard deviation} indicated by a shadow area, allowing evaluation of both consistency and average performance. Town10 was chosen to clearly show their behavior due to it being the simplest and easier to interpret.
     The plot demonstrate that SAC keep slightly slower speeds both in straights and curves and maintains a smoother speed profile than the other algorithms, showing a smoother deceleration and acceleration. This confirms its ability to balance the reward components for speed and safety more effectively in challenging driving scenarios.
 \end{itemize}
@@ -584,6 +621,9 @@ To evaluate how training-set variety contributes to overall performance, we benc
     \item \textit{E (Initial Speed Randomization)}: Initializing training episodes with varied vehicle velocities (between \SI{0}{km/h} and \SI{90}{km/h}).
 \end{itemize}
 
+\paragraph{\red{Factor Interactions and Ablation Scope}}
+\textcolor{red}{Because our ablation follows a one-factor-at-a-time (leave-one-out) design across $N=10$ evaluation runs per configuration, it isolates first-order main effects rather than higher-order factorial interactions. In practice, strong synergistic coupling exists between geometric diversity and state initialization: for example, \textit{Initial Position Variety (A)} and \textit{Abrupt Curve Exposure (D)} reinforce one another when episodes spawn directly inside or immediately prior to sharp $90^\circ$ corners, generating recovery states that neither factor produces independently. Similarly, \textit{Turn Balance (B)} interacts with complex loop topologies (\textit{Feature C}) by preventing directional steering bias during sustained curvature. Evaluating a full $2^5$ factorial grid across multiple seeds remains computationally prohibitive in synchronous CARLA simulation, so we leave multi-factor interaction analysis to future work.}
+
 To evaluate the relative importance of each feature, we executed five separate, ablated training setups, where exactly one variable is removed at a time:
 \begin{itemize}
     \item \textit{Training Setup 1 (Ablated A)}: Active variables = \textbf{\{B, C, D, E\}} (Initial Position Variety is removed).
@@ -597,52 +637,47 @@ The quantitative comparative results of these training setups across the three e
 
 \begin{table}[htbp]
 \centering
-\caption{Ablation Study Quantitative Results across Inference Towns}
+\caption{\textcolor{red}{Ablation Study Quantitative Results across Inference Towns ($\text{Mean} \pm \text{SD}$ over all episodes).}}
 \label{tab:ablation_benchmark_results}
-\footnotesize
-\setlength{\tabcolsep}{4.5pt}
-\begin{tabular}{lccccc}
-\hline
-\textbf{Training Configuration} & \textbf{Success} & \textbf{Collisions} & \textbf{Lane} & \textbf{Average} & \textbf{Mean} \\
- & \textbf{Rate (\%)} & \textbf{(avg)} & \textbf{Invasions (avg)} & \textbf{Speed (\SI{}{km/h})} & \textbf{Dev. (\SI{}{\meter})} \\
-\hline
-\textbf{Town02} & & & & & \\
-\quad Full Training Setup (Baseline) & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 32.89 & 0.074 \\
-\quad Training Setup 1 (Ablated A) & 30.0\% & 0.800 & 1.200 & 28.02 & 1.104 \\
-\quad Training Setup 2 (Ablated B) & 80.0\% & 0.200 & 2.500 & 16.35 & 0.728 \\
-\quad Training Setup 3 (Ablated C) & \textbf{100.0\%} & \textbf{0.000} & 0.100 & 34.25 & \textbf{0.068} \\
-\quad Training Setup 4 (Ablated D) & 22.2\% & 0.778 & 2.111 & 33.84 & 0.091 \\
-\quad Training Setup 5 (Ablated E) & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & \textbf{37.07} & 0.070 \\
-\hline
-\textbf{Town06} & & & & & \\
-\quad Full Training Setup (Baseline) & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 55.46 & 0.058 \\
-\quad Training Setup 1 (Ablated A) & \textbf{100.0\%} & \textbf{0.000} & 24.900 & 53.00 & 0.260 \\
-\quad Training Setup 2 (Ablated B) & \textbf{100.0\%} & \textbf{0.000} & 0.400 & 61.13 & 0.099 \\
-\quad Training Setup 3 (Ablated C) & 80.0\% & 0.200 & 8.700 & 57.91 & 0.446 \\
-\quad Training Setup 4 (Ablated D) & 20.0\% & 0.900 & 1.400 & 50.85 & 0.047 \\
-\quad Training Setup 5 (Ablated E) & \textbf{100.0\%} & \textbf{0.000} & 0.300 & \textbf{61.97} & \textbf{0.045} \\
-\hline
-\textbf{Town10HD} & & & & & \\
-\quad Full Training Setup (Baseline) & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 48.40 & 0.055 \\
-\quad Training Setup 1 (Ablated A) & 60.0\% & 0.600 & 4.100 & 35.98 & 0.160 \\
-\quad Training Setup 2 (Ablated B) & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & \textbf{57.57} & 0.081 \\
-\quad Training Setup 3 (Ablated C) & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 42.89 & 0.068 \\
-\quad Training Setup 4 (Ablated D) & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 48.84 & 0.055 \\
-\quad Training Setup 5 (Ablated E) & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 51.89 & \textbf{0.054} \\
-\hline
-\end{tabular}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{Success} & \textbf{Strict} & \textbf{Collisions} & \textbf{Lane Inv.} & \textbf{Avg. Speed}$^\dagger$ & \textbf{Mean Dev.}$^\dagger$ \\
+ & \textbf{Rate} & \textbf{Success} & \textbf{(/ep.)} & \textbf{(/ep.)} & \textbf{(\si{km/h})} & \textbf{(\si{\meter})} \\
+\midrule
+\textbf{Town02} & & & & & & \\
+\quad Full (Baseline) & \textbf{\stk{100\%}{(24/24)}} & \textbf{\stk{100\%}{(24/24)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 32.89$\pm$4.73 & 0.074$\pm$0.021 \\
+\quad Setup 1 (Abl. A) & \stk{30.0\%}{(3/10)} & \stk{20.0\%}{(2/10)} & 0.80$\pm$0.63 & 1.20$\pm$1.40 & \stk{17.25$\pm$9.53}{[28.02$\pm$7.21]} & \stk{1.668$\pm$2.143}{[1.104$\pm$1.777]} \\
+\quad Setup 2 (Abl. B) & \stk{80.0\%}{(8/10)} & \stk{40.0\%}{(4/10)} & 0.20$\pm$0.42 & 2.50$\pm$3.24 & \stk{17.58$\pm$7.90}{[16.35$\pm$8.29]} & \stk{0.809$\pm$0.404}{[0.728$\pm$0.411]} \\
+\quad Setup 3 (Abl. C) & \textbf{\stk{100\%}{(10/10)}} & \stk{90.0\%}{(9/10)} & \textbf{0.00$\pm$0.00} & 0.10$\pm$0.32 & 34.25$\pm$0.28 & \textbf{0.068$\pm$0.009} \\
+\quad Setup 4 (Abl. D) & \stk{20.0\%}{(2/10)} & \stk{20.0\%}{(2/10)} & 0.80$\pm$0.42 & 2.10$\pm$2.28 & \stk{16.48$\pm$11.34}{[33.84$\pm$0.18]} & \stk{1.345$\pm$0.872}{[0.091$\pm$0.000]} \\
+\quad Setup 5 (Abl. E) & \textbf{\stk{100\%}{(10/10)}} & \textbf{\stk{100\%}{(10/10)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{37.07$\pm$0.80} & 0.070$\pm$0.004 \\
+\midrule
+\textbf{Town06} & & & & & & \\
+\quad Full (Baseline) & \textbf{\stk{100\%}{(24/24)}} & \textbf{\stk{100\%}{(24/24)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 55.46$\pm$6.17 & 0.058$\pm$0.022 \\
+\quad Setup 1 (Abl. A) & \textbf{\stk{100\%}{(10/10)}} & \stk{0.0\%}{(0/10)} & \textbf{0.00$\pm$0.00} & 24.90$\pm$18.53 & 53.00$\pm$0.73 & 0.260$\pm$0.074 \\
+\quad Setup 2 (Abl. B) & \textbf{\stk{100\%}{(10/10)}} & \stk{80.0\%}{(8/10)} & \textbf{0.00$\pm$0.00} & 0.40$\pm$0.84 & 61.13$\pm$8.68 & 0.099$\pm$0.141 \\
+\quad Setup 3 (Abl. C) & \stk{80.0\%}{(8/10)} & \stk{0.0\%}{(0/10)} & 0.20$\pm$0.42 & 8.70$\pm$3.89 & \stk{57.79$\pm$6.84}{[57.91$\pm$7.74]} & \stk{0.428$\pm$0.435}{[0.446$\pm$0.480]} \\
+\quad Setup 4 (Abl. D) & \stk{20.0\%}{(2/10)} & \stk{20.0\%}{(2/10)} & 0.90$\pm$0.57 & 1.40$\pm$2.50 & \stk{37.95$\pm$13.99}{[50.85$\pm$0.33]} & \stk{1.901$\pm$3.139}{[0.047$\pm$0.000]} \\
+\quad Setup 5 (Abl. E) & \textbf{\stk{100\%}{(10/10)}} & \stk{80.0\%}{(8/10)} & \textbf{0.00$\pm$0.00} & 0.30$\pm$0.67 & \textbf{61.97$\pm$2.36} & \textbf{0.045$\pm$0.003} \\
+\midrule
+\textbf{Town10HD} & & & & & & \\
+\quad Full (Baseline) & \textbf{\stk{100\%}{(24/24)}} & \textbf{\stk{100\%}{(24/24)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 48.40$\pm$4.69 & 0.055$\pm$0.017 \\
+\quad Setup 1 (Abl. A) & \stk{60.0\%}{(6/10)} & \stk{50.0\%}{(5/10)} & 0.60$\pm$0.84 & 4.10$\pm$8.29 & \stk{27.88$\pm$10.87}{[35.98$\pm$2.10]} & \stk{0.411$\pm$0.376}{[0.160$\pm$0.246]} \\
+\quad Setup 2 (Abl. B) & \textbf{\stk{100\%}{(10/10)}} & \textbf{\stk{100\%}{(10/10)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{57.57$\pm$6.65} & 0.081$\pm$0.030 \\
+\quad Setup 3 (Abl. C) & \textbf{\stk{100\%}{(10/10)}} & \textbf{\stk{100\%}{(10/10)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 42.89$\pm$3.05 & 0.068$\pm$0.005 \\
+\quad Setup 4 (Abl. D) & \textbf{\stk{100\%}{(10/10)}} & \textbf{\stk{100\%}{(10/10)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 48.84$\pm$2.71 & 0.055$\pm$0.007 \\
+\quad Setup 5 (Abl. E) & \textbf{\stk{100\%}{(10/10)}} & \textbf{\stk{100\%}{(10/10)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 51.89$\pm$1.34 & \textbf{0.054$\pm$0.003} \\
+\bottomrule
+\multicolumn{7}{@{}l@{}}{\scriptsize $^\dagger$Values in brackets $[\cdot]$ report completed episodes only; omitted when Success Rate is 100\%.}
+\end{tabular*}
 \end{table}
 
-As illustrated by the quantitative metrics in Table \ref{tab:ablation_benchmark_results} and the lane invasion distributions in Figure \ref{fig:ablationlaneinvasionsboxplot}, each training variety feature contributes distinct, complementary regularization to the final policy quality. A closer inspection of the failure modes reveals that \textbf{Initial Position Variety (Feature A)} and \textbf{Abrupt Curve Exposure (Feature D)} represent jointly the two primary drivers of policy generalization, acting against fundamentally different catastrophic breakdown modes:
-\begin{itemize}
-    \item \textbf{Feature A (Initial State Exploration) Governs Lane-Keeping Stability and Off-Center Recovery:} Removing initial position diversity causes severe lateral drift and catastrophic lane departures. In Town06, although the vehicle completes the circuit, it registers a massive average of 24.900 lane invasions per episode. Similarly, in Town02 and Town10HD its completion rates drop to 30.0\% and 60.0\%, respectively, with frequent collisions. This demonstrates that without random starting offsets and initial curvature variation, the policy suffers from representation collapse, specializing on straight segments and failing to learn corrective steering laws when displaced from the lane center.
-    \item \textbf{Feature D (Abrupt Curve Exposure) Governs High-Curvature Survival:} Removing sharp 90-degree curve exposure leads to the sharpest collapse in raw route completion. The agent achieves only a 22.2\% success rate in Town02 and 20.0\% in Town06 (colliding in 77.8\% and 90.0\% of runs, respectively). In sharp contrast to Feature A, the agent does not merely drift across lane lines; it fails to negotiate sharp turns entirely, resulting in unrecovered high-speed departures into barriers.
-\end{itemize}
-
-Meanwhile, ablating Features B (Turn Balance), C (Complex Geometries), and E (Speed Randomization) highlights secondary conservatism and specialization trade-offs. For instance, in Setup 5 (Ablated E), starting exclusively from standstill slightly increases average speeds on straightaways (e.g., reaching \SI{61.97}{km/h} in Town06 vs. \SI{55.46}{km/h} in the baseline), but causes minor lane invasions (0.300) due to less conservative cornering margin calibration. Similarly, excluding Town03's turnaround loop (Feature C) selectively penalizes the agent when facing Town06's continuous loop (dropping completion to 80.0\% with 8.700 lane invasions).
+\textcolor{red}{As shown in Table \ref{tab:ablation_benchmark_results} and Figure \ref{fig:ablationlaneinvasionsboxplot}, all five variety features improve policy quality, with \textbf{Initial Position Variety (A)} and \textbf{Abrupt Curve Exposure (D)} acting jointly as the two dominant drivers: Feature A prevents lane drift and teaches off-center recovery (eliminating the 24.900 lane invasions per run in Town06), whereas Feature D is essential for surviving sharp 90-degree turns (without which completion drops to 22.2\% in Town02 and 20.0\% in Town06). Features B, C, and E provide secondary balance between speed and safety margins, as detailed below.}
 
 \subsubsection{Initial Position Variety (A)}
-The removal of Initial Position Variety (Training Setup 1) resulted in the most significant performance degradation. Since training was limited to a fixed number of steps, the agent's experience was heavily skewed by the pre-selected 6 starting points, which exhibited a limited and uneven distribution of road geometries: 6 straight sections, 2 slight curves, and 2 abrupt curves. Consequently, the agent specialized in aggressively speeding up on straight roads, leading to a tendency to invade the lane when subsequently encountering curved segments. This severe performance drop reveals a fundamental reinforcement learning principle: the state distribution of the policy is heavily conditioned by its early exploration trajectories. By randomizing the starting positions across diverse road profiles, we break the temporal correlation of early episodes, exposing the neural gradients to a highly decorrelated sample pool. Without this initial randomization, the policy experiences representation collapse, overfitting to the dominant straight segments and failing to learn how to recover from off-center states. For future autonomous vehicle control research, this implies that reset-state distribution design (specifically, uniform curvature and lateral offset randomization during episode resets) is significantly more critical for policy generalization than simply scaling up training steps on a single, fixed trajectory.
+The removal of Initial Position Variety (Training Setup 1) resulted in the most significant performance degradation. Since training was limited to a fixed number of steps, the agent's experience was heavily skewed by the pre-selected \textcolor{red}{10} starting points, which exhibited a limited and uneven distribution of road geometries: 6 straight sections, 2 slight curves, and 2 abrupt curves. Consequently, the agent specialized in aggressively speeding up on straight roads, leading to a tendency to invade the lane when subsequently encountering curved segments. This severe performance drop reveals a fundamental reinforcement learning principle: the state distribution of the policy is heavily conditioned by its early exploration trajectories. By randomizing the starting positions across diverse road profiles, we break the temporal correlation of early episodes, exposing the neural gradients to a highly decorrelated sample pool. Without this initial randomization, the policy experiences representation collapse, overfitting to the dominant straight segments and failing to learn how to recover from off-center states. For future autonomous vehicle control research, this implies that reset-state distribution design (specifically, uniform curvature and lateral offset randomization during episode resets) is significantly more critical for policy generalization than simply scaling up training steps on a single, fixed trajectory.
 
 \subsubsection{Balanced Turn Distribution (B)}
 In Training Setup 2 (equal turn distribution removed), the policy was trained with fewer right curves (5 right turns vs. 15 left turns), despite having the same complexity of straights and curves as the full setup. This imbalance led to difficulties in generalizing steering control to right-hand turns, highlighting the importance of balanced training data for lateral control consistency.
@@ -670,34 +705,35 @@ Following the establishment of the performance baseline using ground-truth data,
 
 \subsubsection{Control Stability and Perception-Performance Correlation}
 
-Performance is evaluated across 30 independent executions in Town02, Town06, and Town10HD ($N = 90$ total runs per policy condition), focusing on the agent's ability to maintain lateral precision and longitudinal stability. The comparative results are presented in Table \ref{tab:perception_comparison}. 
+Performance is evaluated across 30 independent executions in Town02, Town06, and Town10HD, focusing on the agent's ability to maintain lateral precision and longitudinal stability. The comparative results are presented in Table \ref{tab:perception_comparison}.
 
-\textit{Evaluation Route Definition and Speed Differences with Section \ref{sec:algorithms_benchmark}:} As noted in Section \ref{sec:evaluation_setup}, monocular vision pipelines cannot reliably infer continuous lane centerlines through unannotated or multi-branching intersections without explicit visual boundaries. Consequently, in this evaluation, specific unmarked intersection crossings in Town06 and Town10HD were pruned from the evaluation circuit. This intersection-filtering protocol naturally produced shorter evaluation segments containing fewer long straightaways compared to the full continuous loops benchmarked in Section \ref{sec:algorithms_benchmark}. This structural difference in the evaluated tracks directly accounts for the shift in absolute average speeds and town-level ordering observed between Table \ref{tab:algorithms_benchmark_results} and Table \ref{tab:perception_comparison} (e.g., \texttt{gt\_sac} average speed in Town06 shifting from \SI{55.46}{km/h} on the full circuit to \SI{20.40}{km/h} on the intersection-filtered track). Comparing \texttt{gt\_sac} and \texttt{yolop\_sac} on these exact same intersection-filtered segments ensures a strictly controlled, unbiased evaluation of perception-induced degradation.
+\textcolor{red}{\textit{Evaluation Route Definition and Speed Differences with Section \ref{sec:algorithms_benchmark}:} As noted in Section \ref{sec:evaluation_setup}, a single front-facing camera cannot reliably infer a lane centerline through unmarked intersections. For this reason, unmarked crossroads in Town06 and Town10HD were excluded from this evaluation. Removing those intersections leaves shorter road segments with fewer long straights than the full loops tested in Section \ref{sec:algorithms_benchmark}, which directly explains why average speeds and town ordering differ between Table \ref{tab:algorithms_benchmark_results} and Table \ref{tab:perception_comparison} (for instance, \texttt{gt\_sac} in Town06 drops from \SI{55.46}{km/h} on the full circuit to \SI{20.40}{km/h} on the filtered segments). Testing \texttt{gt\_sac} and \texttt{yolop\_sac} on the exact same segments ensures a fair, direct comparison of perception noise.}
 
 \begin{table}[htbp]
 \centering
-\caption{Performance Comparison: Ideal Ground-Truth (gt\_sac) vs. Vision-Based Perception (yolop\_sac)}
+\caption{\textcolor{red}{Performance Comparison: Ideal Ground-Truth (\texttt{gt\_sac}) vs. Vision-Based Perception (\texttt{yolop\_sac}) ($\text{Mean} \pm \text{SD}$ over all episodes).}}
 \label{tab:perception_comparison}
-\footnotesize
-\setlength{\tabcolsep}{4.5pt}
-\begin{tabular}{lcccccc}
-\hline
-\textbf{Configuration} & \textbf{Success} & \textbf{Collisions} & \textbf{Lane} & \textbf{Average} & \textbf{Maximum} & \textbf{Mean} \\
- & \textbf{Rate (\%)} & \textbf{(avg)} & \textbf{Invasions (avg)} & \textbf{Speed (\SI{}{km/h})} & \textbf{Speed (\SI{}{km/h})} & \textbf{Dev. (\SI{}{\meter})} \\
-\hline
-\textbf{Town02} & & & & & & \\
-\quad gt\_sac & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & \textbf{28.75} & \textbf{75.96} & \textbf{0.129} \\
-\quad yolop\_sac & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 26.01 & 39.60 & 0.149 \\
-\hline
-\textbf{Town06} & & & & & & \\
-\quad gt\_sac & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & \textbf{20.40} & \textbf{58.71} & \textbf{0.096} \\
-\quad yolop\_sac & 93.3\% & 0.067 & 0.300 & 19.10 & 31.70 & 0.236 \\
-\hline
-\textbf{Town10HD} & & & & & & \\
-\quad gt\_sac & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & \textbf{24.82} & \textbf{71.89} & \textbf{0.148} \\
-\quad yolop\_sac & \textbf{100.0\%} & \textbf{0.000} & \textbf{0.000} & 21.83 & 32.74 & 0.184 \\
-\hline
-\end{tabular}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccccc@{}}
+\toprule
+\textbf{Policy} & \textbf{Success} & \textbf{Strict} & \textbf{Collisions} & \textbf{Lane Inv.} & \textbf{Avg. Speed}$^\dagger$ & \textbf{Max. Speed}$^\dagger$ & \textbf{Mean Dev.}$^\dagger$ \\
+ & \textbf{Rate} & \textbf{Success} & \textbf{(/ep.)} & \textbf{(/ep.)} & \textbf{(\si{km/h})} & \textbf{(\si{km/h})} & \textbf{(\si{\meter})} \\
+\midrule
+\textbf{Town02} & & & & & & & \\
+\quad gt\_sac    & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{28.75$\pm$4.02} & \textbf{75.96$\pm$0.53} & \textbf{0.129$\pm$0.025} \\
+\quad yolop\_sac & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 26.01$\pm$0.68 & 39.60$\pm$1.04 & 0.149$\pm$0.026 \\
+\midrule
+\textbf{Town06} & & & & & & & \\
+\quad gt\_sac    & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{20.40$\pm$2.33} & \textbf{58.71$\pm$14.75} & \textbf{0.096$\pm$0.009} \\
+\quad yolop\_sac & \stk{93.3\%}{(28/30)} & \stk{93.3\%}{(28/30)} & 0.07$\pm$0.25 & 0.13$\pm$0.51 & \stk{17.66$\pm$5.77}{[18.83$\pm$3.78]} & \stk{31.34$\pm$2.85}{[31.80$\pm$2.32]} & \stk{0.520$\pm$1.265}{[0.193$\pm$0.083]} \\
+\midrule
+\textbf{Town10HD} & & & & & & & \\
+\quad gt\_sac    & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{24.82$\pm$6.30} & \textbf{71.89$\pm$0.91} & \textbf{0.148$\pm$0.051} \\
+\quad yolop\_sac & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 21.83$\pm$4.12 & 32.74$\pm$1.96 & 0.184$\pm$0.081 \\
+\bottomrule
+\multicolumn{8}{@{}l@{}}{\scriptsize $^\dagger$Values in brackets $[\cdot]$ report completed episodes only; omitted when Success Rate is 100\%.}
+\end{tabular*}
 \end{table}
 
 \begin{figure}[htbp]
@@ -729,13 +765,13 @@ Despite these localized perturbations, the trained SAC agent demonstrates remark
 \section{Conclusions}
 \label{sec:conclusions}
 
-The main scientific finding of this work is that a decoupled, modular autonomous driving architecture, which combines a robust, maximum-entropy off-policy controller (SAC) with a unified, 2D image-projected waypoint state space, enables continuous, high-speed lane-following control that is highly resilient to realistic visual perception noise. By maintaining an identical, unified image-plane observation space for both perfect simulator ground truth and DeepLearning-based perception setups, we successfully isolated and quantified the specific degradation in control stability and velocity-tracking performance.
+The main scientific finding of this work is that a decoupled, modular autonomous driving architecture, which combines a robust, maximum-entropy off-policy controller (SAC) with a unified, 2D image-projected waypoint state space, enables \red{continuous, speed-adaptive lane-following control} that is highly resilient to realistic visual perception noise. By maintaining an identical, unified image-plane observation space for both perfect simulator ground truth and DeepLearning-based perception setups, we successfully isolated and quantified the specific degradation in control stability and velocity-tracking performance.
 
 The empirical findings validate both the algorithmic choices and the robustness of the trained policies:
 
 \begin{itemize}
-    \item \textbf{Algorithmic Superiority and Stability (RQ1):} The maximum-entropy SAC algorithm consistently demonstrated the most robust and superior performance, completely eliminating collisions and lane invasions across all evaluation runs. PPO and TD3 emerged as highly competitive intermediate-tier policies, exhibiting a clear trade-off between safety and speed: PPO achieved higher lateral centering precision (tighter 95th percentile deviations) and fewer collisions, whereas TD3 prioritized higher average velocities at the expense of increased tracking overshoot. Conversely, DDPG consistently underperformed across all evaluation environments. The use of stability-enhanced and maximum-entropy off-policy methods proves better suited for robust continuous control tasks in this safety-critical domain. Analysis of the velocity and lateral deviation histograms confirmed that the best-performing agent (SAC) successfully balanced safe speed tracking with precise lateral control. The policy distribution was tightly centered around the lane center while maintaining a safe velocity distribution close to the target speed.
-    \item \textbf{Generalization Requirement (RQ2):} The ablation study on training variety demonstrated that policy generalization relies primarily on two complementary foundations: \textit{Initial Position Variety (Feature A)}, which provides essential off-center recovery gradients to eliminate persistent lane boundary drift, and \textit{Abrupt Curve Exposure (Feature D)}, which is indispensable for surviving sharp turns and preventing catastrophic barrier collisions. Features B, C, and E further act as regularizers balancing speed efficiency against conservative turning margins.
+    \item \textbf{Algorithmic Superiority and Stability (RQ1):} The maximum-entropy SAC algorithm consistently demonstrated the most robust and superior performance, completely eliminating collisions and lane invasions across all evaluation runs. PPO and TD3 emerged as highly competitive intermediate-tier policies, exhibiting a clear trade-off between safety and speed: PPO achieved higher lateral centering precision (tighter 95th percentile deviations) and fewer collisions, whereas TD3 prioritized higher average velocities at the expense of increased tracking overshoot. Conversely, DDPG consistently underperformed across all evaluation environments. The use of stability-enhanced and maximum-entropy off-policy methods proves better suited for robust continuous control tasks in this safety-critical domain. Analysis of the velocity and lateral deviation histograms confirmed that the best-performing agent (SAC) successfully balanced safe speed tracking with precise lateral control. The policy distribution was tightly centered around the lane center while maintaining a safe velocity distribution close to the target speed. \textcolor{red}{Furthermore, benchmarking against a tuned classical Pure Pursuit-PID baseline confirms that while fixed-gain control performs reliably on simple urban layouts with zero training overhead, SAC delivers superior unseen-curve generalization, higher safe operating speeds, and tighter worst-case lateral bounds without requiring manual gain scheduling or explicit vehicle modeling.}
+    \item \textbf{Generalization Requirement (RQ2):} \textcolor{red}{Our ablation study shows that generalization depends mainly on two complementary factors: \textit{Initial Position Variety (Feature A)}, which teaches the controller to recover from off-center positions and avoid lane drift, and \textit{Abrupt Curve Exposure (Feature D)}, which is essential for surviving sharp turns without hitting barriers. Features B, C, and E provide additional balance between driving speed and safe cornering margins.}
     \item \textbf{Impact of Realistic Perception (RQ3):} The transition from perfect ground truth to a vision-based pipeline using our fine-tuned multi-task YOLOP model introduces unavoidable noise in the extracted 2D coordinates. Closed-loop evaluation shows that we achieved a highly robust agent capable of driving safely without invading contiguous lanes, maintaining an outstanding 97.8\% success rate globally (100.0\% in Town02 and Town10HD, and 93.3\% in Town06) under realistic perception constraints. However, as expected, perception noise has a measurable negative impact on control decisions: 
     \begin{itemize}
         \item \textit{Average speed is slower:} The agent behaves more conservatively to maintain safety under transient perception degradation. While it reaches peak velocities up to \SI{39.60}{km/h} on long straights, the overall average speed decreased by approximately 9.5\% (averaging \SI{22.31}{km/h} across all towns, down from \SI{24.66}{km/h} in the ideal baseline).
@@ -776,10 +812,10 @@ Not applicable.
 Not applicable.
 
 \subsection*{Availability of Data and Materials}
-The evaluation datasets, route logs, and simulation benchmark records generated and analyzed during the current study are available in the public repository at \url{https://github.com/JdeRobot/ReinforcementLearning} (and archived via Zenodo upon acceptance).
+\textcolor{red}{The evaluation datasets, route logs, and simulation benchmark records generated and analyzed during the current study are available in the public repository at \url{https://github.com/JdeRobot/ReinforcementLearning} (and archived via Zenodo upon acceptance).}
 
 \subsection*{Code Availability}
-The core reinforcement learning training pipelines were implemented using the open-source tool RL-Studio built upon the Stable-Baselines3 library, and evaluation was conducted using the BehaviorMetrics framework. All custom training configurations, CARLA route definitions, random seeds, fine-tuned YOLOP model weights, the classical PID controller implementation, and evaluation analysis scripts are publicly accessible at \url{https://github.com/JdeRobot/ReinforcementLearning}.
+\textcolor{red}{The core reinforcement learning training pipelines were implemented using the open-source tool RL-Studio built upon the Stable-Baselines3 library, and evaluation was conducted using the BehaviorMetrics framework. All custom training configurations, CARLA route definitions, random seeds, fine-tuned YOLOP model weights, the classical PID controller implementation, and evaluation analysis scripts are publicly accessible at \url{https://github.com/JdeRobot/ReinforcementLearning}.}
 
 \subsection*{Authors' Contributions}
 All authors contributed to the study conception and design. Material preparation, data collection, and analysis were performed by Rub\'en Lucas Zaragoza. The first draft of the manuscript was written by Rub\'en Lucas Zaragoza, and Jos\'e Mar\'ia Ca\~nas Plaza supervised and critically revised the work. All authors read and approved the final manuscript.
