@@ -17,3 +17,10 @@ src/RL-Studio/rl_studio/envs/carla/utils/yolop/weights/yolopv2.pt
 src/BehaviorMetrics/behavior_metrics/best_logs/
 
 .newEnv
+
+# Agent / AI assistant files
+.agents/
+GEMINI.md
+AGENTS.md
+src/perception_training/skills/
+*.skill
