@@ -1,0 +1,29 @@
+settings:
+  mode: inference
+  task: follow_lane_carla
+  algorithm: ppo
+  simulator: carla
+  environment_set: carla_environments
+  env: follow_lane
+  agent: auto_carla
+  actions: continuous
+  states: sp10
+  rewards: followlane_center
+  framework: baselines
+  inference_distance: 1400
+inference:
+  ppo:
+    inference_tf_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_1_algorithms_benchmark/PPO/seed42/1123_best_model.zip
+states:
+  sp10:
+    0: [275, 280, 285, 295, 320, 360, 390, 420, 450, 480]
+actions:
+  continuous:
+    v: [-1, 1]
+    w: [-0.5, 0.5]
+carla_environments:
+  follow_lane:
+    env_name: CarlaEnv-v0
+    sync: true
+    detection_mode: carla_perfect
+    fixed_delta_seconds: 0.1

@@ -1,0 +1,172 @@
+settings:
+  mode: training # training, retraining, inference
+  task: follow_lane_carla # follow_line_gazebo, follow_lane_gazebo, autoparking_gazebo
+  algorithm: td3 # qlearn, dqn, ddpg, sac
+  simulator: carla # openai, carla, gazebo, sumo
+  stage: r
+  capture_broken_imgs: False
+  save_every_n_steps: 0
+  environment_set: carla_environments # gazebo_environments, carla_environments
+  env: follow_lane # Town01, simple, nurburgring, montreal, curves, simple_laser, manual, autoparking
+  agent: auto_carla # f1, autoparkingRL, auto_carla, mountain_car, robot_mesh, cartpole, turtlebot
+  actions: slow # slow, fast
+  states: sp10 #image, sp1 (simplified perception with 1 point), sp3 (simplified perception with 3 points), spn (simplified perception with n points)
+  appended_states: 10
+  rewards: followline_center # followline_center, followline_center_v_w_linear
+  framework: baselines # TensorFlow, Pytorch
+  total_episodes: 500000
+  training_time: 72
+  models_dir: "./checkpoints"
+  recorder_carla_dir: "./recorders"
+  logs_dir: "./logs"
+  metrics_dir: "./metrics"
+  steps_to_decrease: 2000
+  decrease_substraction: 0.003
+  decrease_min: 0.003
+  entropy_factor: 0
+  initial_std_w: 0.5
+  initial_std_v: 0.5
+  use_curves_state: False
+  reward_params:
+    function: pow
+    punish_zig_zag_value: 0.5
+    punish_deviation: 10
+    deviation_importance: 3
+    punish_ineffective_vel: 1 # velocity below which reward is not calculated (0)
+    beta_1: 0
+
+hot_reload_settings:
+  enable_gui: True
+  debug_waypoints: False
+
+ros:
+  ros_master_uri: "11311"
+  gazebo_master_uri: "11345"
+
+retraining:
+  td3:
+    retrain_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/follow_lane_carla_td3_auto_carla_baselines/20250925-090236/model_660000_steps.zip
+
+inference:
+  td3:
+    retrain_model_name:
+
+algorithm:
+  td3:
+    gamma: 0.99
+    tau: 0.005
+    std_dev: 0.3 # Note this std dev is applied to normalized actions (-1, 1) and generates noise between +-2*std_dev
+    model_name: td3_Actor_conv2d32x64_Critic_conv2d32x64
+    replay_memory_size: 500000
+    memory_fraction: 0.20
+    critic_lr: 0.0003
+    actor_lr: 0.0002
+    buffer_capacity: 600180
+    batch_size: 333
+
+agents:
+  auto_carla:
+    camera_params:
+      width: 640
+      height: 480
+      center_image: 320
+      raw_image: False
+      image_resizing: 100
+      new_image_size: 32
+      num_regions: 16
+      lower_limit: 220
+
+states:
+  image:
+    0: [3]
+  sp1:
+    0: [40] #TODO
+  sp3:
+    0: [10, 50, 150]
+  sp5:
+    0: [ 270, 280, 320, 400, 460 ]
+  sp10:
+    0: [180, 190, 200, 220, 260, 290, 300, 320, 330, 340]
+  spn:
+    0: [10]
+
+actions:
+  slow:
+    v: [-1, 1]
+    w: [-0.5, 0.5]
+   # b: [0, 1]
+
+rewards:
+  followline_center:
+    from_10: 10
+    from_02: 2
+    from_01: 1
+    penal: -100
+    min_reward: 5_000
+    highest_reward: 100
+  followline_center_v_w_linear: # only for continuous actions
+    penal: 0
+    min_reward: 1_000
+    highest_reward: 100
+
+carla_environments:
+  follow_lane:
+    env_name: CarlaEnv-v0
+    town: [Town04] #Town01, Town02, Town03, Town04, Town05, Town10HD
+    car: model1
+    weather: ClearNoon #dynamic, argparse
+    traffic_pedestrians: False
+    city_lights: False
+    car_lights: False
+    estimated_steps: 3000
+    save_episodes: 5 # not used in this carla sac
+    save_every_step: 100 # not used in this carla sac
+    init_pose:
+    goal_pose:
+    filter: vehicle.*
+    generation: "2"
+    rolename: "hero" #name
+    gamma: 2.2 #for camera
+    sync: True #syncronous mode or async
+    detection_mode: yolop_v1 # yolop_v1_drivable
+    fixed_delta_seconds: 0.1
+    async_forced_delta_seconds: 0
+    reset_threshold: 0.3
+    alternate_pose: True
+    spawn_points:
+      Town04:
+        # Carril central
+        [
+           [278.050293, -368.798950, 0.357949, -2.257110, 0.095828, 16.101439], #slight to right
+           [12.93741, 157.040146, 0.09260, 0.1006703, 0.051254, -90.375160], # straight
+           [384.381470, -116.060329, 0.507339, 0.008101, 0.031453, 90.310402], # sharp to right
+           [ 334.204407, 13.815439, 0.608849, -1.299316, 1.506945, -179.198761], # long straight
+           [ -475.506342, 352.208710, 0.357793, 0.072115, 0.051254, 55.662395], #slight to left
+        ]
+      Town01:
+        [
+          [ 92.363960, 45.682278, 0.3, 0.038929, 0.146555, -87.603996], # to left from right lane, intersection
+          [ 374.528381, -1.992010, 0.510610, -0.004486, 0.401014, 0.017142], # To left intersection
+          [ 40.865658, -2.057781, 0.3, -0.161072, 0.036166, -179.905731], # to left from right lane, smooth
+          [ 1.960665, 259.266327, 0.3, 0.141889, 0.022096, 89.392151], # to left from left lane, smooth
+
+          [ 227.506790, 59.392529, 0.3, 0.007553, 0.063309, 179.985626], # To left from right lane, then right
+
+            [ 152.093750, 326.573151, 0.3, -0.080688, 0.093799, -179.874603], # To right from right, intersection
+          [ 107.057098, 55.511978, 0.3, -0.060181, 0.090930, -179.793869], # To right from right, intersection
+          [ -2.114511, 28.115679, 0.3, 0.153735, 0.173569, -85.910088], # to right from left line, smooth
+        ]
+      Town06:
+        [
+        ]
+    front_car: none # none, fixed, stopped, driving, incoming, outgoing
+    waypoints_meters: 5 #distance between waypoints in meters
+    waypoints_init: 839 # {6912} 6927 1471 For Town04. 839 For Town01
+    waypoints_target: 959 #961
+    waypoints_lane_id: -1
+    waypoints_road_id: 9
+
+carla:
+  carla_server: localhost
+  carla_client: 4013
+  manager_port: 8036

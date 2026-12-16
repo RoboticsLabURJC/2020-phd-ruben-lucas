@@ -101,3 +101,23 @@ Agent:
 - raw_image: False. It is a Boolean variable that, if True, takes as input state of the neural network, the raw image obtained by the camera sensor. If this variable is False, the image obtained will be preprocessed and converted to black and white to obtain the necessary information and then it will be reduced in size to feed the neural network.
 
 - State_space: image or sp1, sp3... gives us the distance in pixels down from line that marks the horizon of the road.
+
+---
+
+## Perception System Upgrades & Performance Tests
+
+To optimize centerline stability and prevent unrealistic pathing on curved and straight roads, the following upgrades were recently introduced in `/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/envs/carla/utils/perceptions_benchmark_automatic.py`:
+
+1. **Dynamic Overlap-Based Centerline Estimation:** Upgraded the single-line fallback centering logic to dynamically learn the lane width and perspective convergence rate using direct, real-time measurements in frames where both lines are present.
+2. **Parallel Slope Preservation:** Added a parallel shift mode for short overlaps ($< 40\text{px}$) to perfectly preserve the exact slope and curvature of the visible line without generating artificial bends or joints.
+3. **80px Boundary Margin:** Extended the boundary-touching margin from $2\text{px}$ to $80\text{px}$ to filter out noisy drivable area boundaries that expand horizontally near image borders.
+4. **Conditional Upward Extrapolation:** To test and optimize centerline slope stability, upward mathematical 2nd-degree extrapolation is now disabled when 2 lane lines are elected, but remains dynamically re-enabled when exactly 1 lane line is elected to guarantee smooth path generation all the way up to the horizon.
+
+## Real-Time Perception-Control Logging Telemetry (TensorBoard)
+
+During active training (e.g., running your stable-baselines3 SAC pipelines), this workspace is configured with a high-fidelity diagnostic callback that logs detailed, step-by-step performance metrics directly to TensorBoard:
+
+* **Location:** `agents/auto_carla/followlane/train_followlane_bs_sac_f1_carla.py` (via **`SACDiagnosticCallback`**)
+* **Steering Oscillation/Spike Metric:** **`diag/zig_zag_punish`** (records the immediate angular velocity and steering wheel spikes/oscillation penalties).
+* **Observation Noise/Deviation Metric:** **`diag/center_distance`** (records the raw center-distance tracking error of the agent at every step).
+* **How to Analyze:** Open TensorBoard, load your run under `/TensorBoard`, and plot `diag/zig_zag_punish` side-by-side with `diag/center_distance` to visually analyze and correlate how observation/perception drops trigger steering spikes in real-time during training!

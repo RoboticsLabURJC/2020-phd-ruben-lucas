@@ -35,13 +35,14 @@ from stable_baselines3.common.callbacks import CallbackList
 
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.callbacks import EvalCallback
+from stable_baselines3.common.vec_env import DummyVecEnv
 import torch
 
 # from wandb.integration.sb3 import WandbCallback
 # import wandb
 
 
-from rl_studio.algorithms.ddpg import (
+from rl_studio.envs.carla.utils.modified_tensorboard import (
     ModifiedTensorBoard,
 )
 
@@ -335,6 +336,116 @@ class EntropyCoefficientCallback(BaseCallback):
         return True
 
 
+class BestAgentSelectionCallback(BaseCallback):
+    """
+    Evaluates the model across the active training towns and their configured spawn points.
+    The mean cumulative reward is used as the primary metric to save the best model.
+    """
+    def __init__(self, eval_env, eval_freq=10000, save_path="./checkpoints", verbose=1):
+        super(BestAgentSelectionCallback, self).__init__(verbose)
+        self.eval_env = eval_env
+        self.eval_freq = eval_freq
+        self.save_path = save_path
+        self.best_mean_reward = -float('inf')
+
+    def _get_eval_scenarios(self, unwrapped_env):
+        # Extract active training towns
+        training_towns = list(unwrapped_env.config.get("town", [])) or list(unwrapped_env.towns)
+        spawn_points = unwrapped_env.config.get("spawn_points", {}) or {}
+        eval_poses = unwrapped_env.config.get("eval_poses", {}) or {}
+
+        scenarios = []
+        for town in training_towns:
+            town_key = "Town10HD" if town == "Town10" else town
+            # Count available points in spawn_points or eval_poses
+            num_points = 0
+            if town_key in spawn_points and len(spawn_points[town_key]) > 0:
+                num_points = len(spawn_points[town_key])
+            elif town_key in eval_poses and len(eval_poses[town_key]) > 0:
+                num_points = len(eval_poses[town_key])
+
+            if num_points > 0:
+                # Use all available poses up to 3 per training town for fast and robust validation
+                for idx in range(min(num_points, 3)):
+                    scenarios.append((town, idx))
+            else:
+                # Fallback to index 0
+                scenarios.append((town, 0))
+
+        if not scenarios:
+            scenarios = [(training_towns[0] if training_towns else "Town04", 0)]
+        return scenarios
+
+    def _on_step(self) -> bool:
+        if self.n_calls % self.eval_freq == 0:
+            logger.info("=" * 80)
+            logger.info(f"===> STARTING BEST AGENT VALIDATION SELECTION (Step: {self.n_calls})")
+            logger.info("=" * 80)
+
+            # Save the original state of the training environment to restore exactly after eval
+            try:
+                unwrapped_env = self.eval_env.envs[0]
+                orig_config_town = list(unwrapped_env.config.get("town", []))
+                orig_towns = list(unwrapped_env.towns)
+                orig_current_town_index = unwrapped_env.current_town_index
+                orig_use_eval_pose = getattr(unwrapped_env, "use_eval_pose", False)
+                orig_eval_spawn_point = getattr(unwrapped_env, "eval_spawn_point", None)
+                has_saved_state = True
+            except Exception as e:
+                logger.warning(f"Could not save training environment state: {e}")
+                has_saved_state = False
+
+            scenarios = self._get_eval_scenarios(unwrapped_env) if has_saved_state else [("Town04", 0)]
+
+            rewards = []
+            for town, pose_idx in scenarios:
+                logger.info(f"[EVAL] Target Training Town: {town} | Spawn Pose: {pose_idx} | Starting eval episode...")
+                try:
+                    self.eval_env.env_method("set_eval_town_and_pose", town, pose_idx)
+                except Exception as e:
+                    logger.warning(f"Could not configure eval environment: {e}")
+                
+                obs = self.eval_env.reset()
+
+                # Run deterministic episode
+                episode_reward = 0
+                done = False
+                while not done:
+                    action, _ = self.model.predict(obs, deterministic=True)
+                    obs, reward, done_seq, info = self.eval_env.step(action)
+                    episode_reward += reward[0] # VecEnv returns rewards as array
+                    done = done_seq[0]
+                
+                logger.info(f"[EVAL] Episode complete. Cumulative Reward: {episode_reward:.2f}")
+                rewards.append(episode_reward)
+            
+            mean_reward = np.mean(rewards)
+            logger.info("=" * 80)
+            logger.info(f"===> VALIDATION COMPLETE | Mean Reward across {len(scenarios)} training scenarios: {mean_reward:.2f}")
+            logger.info("=" * 80)
+            
+            # Save if it's the new best agent
+            if mean_reward > self.best_mean_reward:
+                self.best_mean_reward = mean_reward
+                os.makedirs(self.save_path, exist_ok=True)
+                self.model.save(f"{self.save_path}/best_model.zip")
+                logger.info(f"🏆 NEW BEST AGENT RECORDED! Mean Reward: {mean_reward:.2f} | Saved to: {self.save_path}/best_model.zip")
+                logger.info("=" * 80)
+
+            # Restore the original state of the training environment so training resumes on the correct maps
+            if has_saved_state:
+                try:
+                    unwrapped_env.config["town"] = orig_config_town
+                    unwrapped_env.towns = orig_towns
+                    unwrapped_env.current_town_index = orig_current_town_index
+                    unwrapped_env.use_eval_pose = orig_use_eval_pose
+                    unwrapped_env.eval_spawn_point = orig_eval_spawn_point
+                    logger.info("Successfully restored original training environment maps and pose configurations.")
+                except Exception as e:
+                    logger.warning(f"Could not restore training environment state: {e}")
+                
+        return True
+
 class CustomEvalCallback(EvalCallback):
     def __init__(self, env, tensorboard_writer, *args, **kwargs):
         super(CustomEvalCallback, self).__init__(env, *args, **kwargs)
@@ -612,10 +723,12 @@ class TrainerFollowLanePPOCarla:
             th.backends.cudnn.benchmark = False
 
     def main(self):
-        log_path = f"./logs_episode/ppo/{time.strftime('%Y%m%d-%H%M%S')}"
-        file_handler = logging.FileHandler(log_path)
-        file_handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
-        logger.addHandler(file_handler)
+        if self.global_params.enable_logs_episode:
+            log_path = f"./logs_episode/{self.global_params.env_name}/ppo/{time.strftime('%Y%m%d-%H%M%S')}.log"
+            os.makedirs(os.path.dirname(log_path), exist_ok=True)
+            file_handler = logging.FileHandler(log_path)
+            file_handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
+            logger.addHandler(file_handler)
 
         hyperparams = self.tensorboard.get_hparams(self.algoritmhs_params,
                                                    self.environment,
@@ -656,14 +769,14 @@ class TrainerFollowLanePPOCarla:
         epsilon_callback = SetClipRangeCallback(clip_range=dynamic_clip_range)
         learningCallback = SetLearningRateCallback(1e-4, verbose=1)
 
-        # wandb_callback = WandbCallback(gradient_save_freq=100, verbose=2)
-        eval_callback = CustomEvalCallback(
-            self.env,
-            tensorboard_writer=self.tensorboard,
-            best_model_save_path=f"{self.global_params.models_dir}/{time.strftime('%Y%m%d-%H%M%S')}",
-            eval_freq=20000,
-            deterministic=True,
-            render=False
+        # Construct the evaluation environment wrapper identical to training
+        eval_env = DummyVecEnv([lambda: self.env])
+
+        # Custom BestAgentSelectionCallback: evaluates across training towns/poses and saves the highest-rewarding weights
+        eval_callback = BestAgentSelectionCallback(
+            eval_env,
+            eval_freq=10000,
+            save_path=f"{self.global_params.models_dir}/{time.strftime('%Y%m%d-%H%M%S')}"
         )
 
         params = {

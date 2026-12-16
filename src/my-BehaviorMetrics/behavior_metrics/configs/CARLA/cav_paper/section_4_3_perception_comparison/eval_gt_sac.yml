@@ -1,0 +1,100 @@
+# CAV Manuscript (MTAP 2026) - Section 4.3: Perception Comparison (gt_sac, N = 30 runs/town)
+Behaviors:
+    Robot:
+        Sensors:
+            Cameras:
+                Camera_0:
+                    Name: 'camera_0'
+                    Topic: '/carla/ego_vehicle/rgb_front/image'
+                Camera_1:
+                    Name: 'camera_1'
+                    Topic: '/carla/ego_vehicle/rgb_view/image'
+            Pose3D:
+                Pose3D_0:
+                    Name: 'pose3d_0'
+                    Topic: '/carla/ego_vehicle/odometry'
+            BirdEyeView:
+                BirdEyeView_0:
+                    Name: 'bird_eye_view_0'
+                    Topic: ''
+            Speedometer:
+                Speedometer_0:
+                    Name: 'speedometer_0'
+                    Topic: '/carla/ego_vehicle/speedometer'
+            wheel:
+                wheel:
+                    Name: 'wheel'
+                    Topic: '/carla/ego_vehicle/steering_angle'
+        Actuators:
+            CARLA_Motors:
+                Motors_0:
+                    Name: 'motors_0'
+                    Topic: '/carla/ego_vehicle/vehicle_control_cmd'
+                    MaxV: 3
+                    MaxW: 0.5
+        BrainPath:
+            - 'brains/CARLA/followlane_yolop/brain_carla_sb_sac_yolop.py'
+        PilotTimeCycle: 100
+        AsyncMode: False
+        Parameters:
+            Model:
+                - '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_sac_ground_truth.zip'
+            Config:
+                - ModelPath: '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_sac_ground_truth.zip'
+                  postprocessing_strategy: 'carla_perfect'
+                  v_goal_planner: 'yolop_vgoal'
+                  GPU: True
+                  CameraTransform:
+                      Location: [1.6, 0.0, 1.7]
+                      Rotation: [-3.0, 0.0, 0.0]
+                  CameraFOV: 110
+                  FixedDeltaSeconds: 0.1
+                  VGoalSMALen: 10
+        Type: 'CARLA'
+    Experiment:
+        Name: "Section 4.3 - gt_sac"
+        Description: "CAV Paper Section 4.3 Ground-Truth SAC evaluation across Town02, Town06, Town10HD (30 reps each)"
+        SaveBEV: false
+        UseWorldTimeouts: false
+        Timeout: [1200, 1200, 1200]
+        Repetitions: 30
+    Simulation:
+        World:
+            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise_sync.launch
+            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise_sync.launch
+            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise_sync.launch
+        AlternateDirection: False
+        RandomSpawnPoint: False
+        SpawnPoints:
+            # Town02
+            - - "-7.44, 154.36, 0.5, -0.00, 0.06, -91.28"
+              - "193.68, 176.90, 0.5, 0.0, 0.0, -83.00"
+            # Town06 (intersection-filtered segments)
+            - - "10.0, -40.74, 1.0, 0.00, -23.78, -88.68"
+              - "-8.72, -47.23, 1.0, 0.00, -23.78, -88.68"
+            # Town10HD (intersection-filtered segments)
+            - - "109.41, 43.37, 2.51, -2.31, 0.00, 85.94"
+              - "-114.41, 42.37, 2.51, -2.31, 0.00, 85.91"
+    Dataset:
+        In: '/tmp/my_bag.bag'
+        Out: ''
+    Stats:
+        Out: './'
+        PerfectLap: './perfect_bags/lap-simple-circuit.bag'
+    Layout:
+        Frame_0:
+            Name: frame_0
+            Geometry: [1, 1, 1, 1]
+            Data: rgbimage
+        Frame_1:
+            Name: frame_1
+            Geometry: [0, 1, 1, 1]
+            Data: rgbimage
+        Frame_2:
+            Name: frame_2
+            Geometry: [0, 2, 1, 1]
+            Data: rgbimage
+        Frame_3:
+            Name: frame_3
+            Geometry: [1, 2, 1, 1]
+            Data: rgbimage

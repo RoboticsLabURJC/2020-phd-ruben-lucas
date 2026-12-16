@@ -1,0 +1,101 @@
+Behaviors:
+    Robot:
+        Sensors:
+            Cameras:
+                Camera_0:
+                    Name: 'camera_0'
+                    Topic: '/carla/ego_vehicle/rgb_front/image'
+                Camera_1:
+                    Name: 'camera_1'
+                    Topic: '/carla/ego_vehicle/rgb_view/image'
+                Camera_3:
+                    Name: 'camera_3'
+                    Topic: '/carla/ego_vehicle/dvs_front/image'
+            Pose3D:
+                Pose3D_0:
+                    Name: 'pose3d_0'
+                    Topic: '/carla/ego_vehicle/odometry'
+            Speedometer:
+                Speedometer_0:
+                    Name: 'speedometer_0'
+                    Topic: '/carla/ego_vehicle/speedometer'
+            wheel:
+                wheel:
+                    Name: 'wheel'
+                    Topic: '/carla/ego_vehicle/steering_angle'
+        Actuators:
+            CARLA_Motors:
+                Motors_0:
+                    Name: 'motors_0'
+                    Topic: '/carla/ego_vehicle/vehicle_control_cmd'
+                    MaxV: 3
+                    MaxW: 0.5
+        BrainPath: [
+            'brains/CARLA/followlane_yolop/brain_carla_sb_sac_yolop.py'
+            ]
+        PilotTimeCycle: 100 # Low value to allow fast perception tracking
+        AsyncMode: True # Set to True for asynchronous/real-time simulation mode
+        Parameters:
+            filename: 'brains/CARLA/followlane_yolop/config/config_inference_followlane_sb_sac_f1_carla_s2r.yaml'
+            Model: [
+                ''
+                ]
+            ImageCropped: True
+            ImageSize: [ 200,66 ]
+            ImageNormalized: True
+            PredictionsNormalized: True
+            LogLocations: True
+            GPU: True # Set to False to run neural inference (YOLOP + SAC) purely on CPU
+            UseOptimized: False
+            ImageTranform: ''
+            DetectionMode: 'yolop_v1_clean_optimized'
+            CameraTransform:
+                Location: [1.5, 0.0, 2.5]
+                Rotation: [-15.0, 0.0, 0.0]
+            CameraFOV: 110
+            v_goal_planner: '0508_extreme_conservative'
+            FixedDeltaSeconds: 0.1
+        Type: 'CARLA'
+    Experiment:
+        Name: "SAC Multi-Town S2R Evaluation (Async)"
+        Description: "Evaluating the latest best S2R trained SAC agent on Town02, Town06, and Town10HD (Async Mode)"
+        UseWorldTimeouts: False
+        Timeout: [1200, 1200, 1200] # for each world!
+#        Timeout: [1200] # for each world!
+        Repetitions: 10
+    Simulation:
+        World: [
+            configs/CARLA/CARLA_launch_files/town_02_anticlockwise.launch,
+            configs/CARLA/CARLA_launch_files/town_06_anticlockwise.launch,
+            configs/CARLA/CARLA_launch_files/town_10_anticlockwise.launch
+            ]
+        AlternateDirection: False
+        RandomSpawnPoint: False
+        SpawnPoints: [
+            [ "-7.44, 154.36, 0.5, -0.00, 0.06, -91.28" , "193.68, 176.90, 0.5, 0, 0, -83.00"],
+            [ "10, -60.74, 1, 0.00, -23.78, -88.68", "-8.72, -47.23, 1, 0.00, -23.78, -88.68" ],
+            [ "109.41, 43.37, 2.51, -2.31, 0.00, 85.94", "-114.41, 42.37, 2.51, -2.31, 0.00, 85.91" ]
+        ]
+    Dataset:
+        In: '/tmp/my_bag.bag'
+        Out: ''
+    Stats:
+        Out: './'
+        PerfectLap: './perfect_bags/lap-simple-circuit.bag'
+    Layout:
+        Frame_0:
+            Name: frame_0
+            Geometry: [1, 1, 1, 1]
+            Data: rgbimage
+        Frame_1:
+            Name: frame_1
+            Geometry: [0, 1, 1, 1]
+            Data: rgbimage
+        Frame_2:
+            Name: frame_2
+            Geometry: [0, 2, 1, 1]
+            Data: rgbimage
+        Frame_3:
+            Name: frame_3
+            Geometry: [1, 2, 1, 1]
+            Data: rgbimage

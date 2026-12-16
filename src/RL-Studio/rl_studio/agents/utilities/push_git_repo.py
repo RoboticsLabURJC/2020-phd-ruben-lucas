@@ -2,7 +2,7 @@ import subprocess
 
 def git_add_commit_push(commit_message):
     # Change this to your repository directory
-    repo_directory = "/home/ruben/Desktop/2020-phd-ruben-lucas"
+    repo_directory = "/home/ruben/Desktop/unibotics"
 
     # Change to the repository directory
     subprocess.run(["git", "add", "."], cwd=repo_directory)

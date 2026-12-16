@@ -24,6 +24,8 @@ from rl_studio.envs.carla.utils.modified_tensorboard import ModifiedTensorBoard
 from rl_studio.envs.carla.followlane.followlane_env import FollowLaneEnv
 from rl_studio.envs.carla.followlane.settings import FollowLaneCarlaConfig
 from rl_studio.envs.carla.followlane.utils import AutoCarlaUtils
+from rl_studio.envs.carla.followlane.rewards import AutoCarlaRewards
+from rl_studio.envs.carla.followlane.speed_planning import calculate_v_goal, calculate_v_goal_0707, calculate_v_goal_gt
 from PIL import Image
 from scipy.interpolate import interp1d
 from sklearn.linear_model import LinearRegression
@@ -48,18 +50,23 @@ from rl_studio.envs.carla.utils.ground_truth.camera_geometry import (
     CameraGeometry,
 )
 
-from PIL import Image, ImageTk, ImageDraw
-
 from rl_studio.envs.carla.utils.logger import logger
-from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import detect_lanes_yolop_v2_hybrid_agent
+from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import (
+    detect_lanes_yolop_clean_optimized_agent,
+    detect_lanes_openpilot_agent,
+    reset_openpilot_state,
+)
+from rl_studio.envs.carla.utils.observation_builder import CarlaObservationBuilder
 
 NO_DETECTED = 0
 
+
 def select_device(device='', batch_size=None):
-    # device = 'cpu' or '0' or '0,1,2,3'
+    # device = 'cpu' or '0' or '0,1,2,3' or 'gpu'
     cpu_request = device.lower() == 'cpu'
     if device and not cpu_request:  # if device requested other than 'cpu'
-        os.environ['CUDA_VISIBLE_DEVICES'] = device  # set environment variable
+        if device.lower() != 'gpu':
+            os.environ['CUDA_VISIBLE_DEVICES'] = device  # set environment variable
         assert torch.cuda.is_available(), 'CUDA unavailable, invalid device %s requested' % device  # check availablity
 
     cuda = False if cpu_request else torch.cuda.is_available()
@@ -161,15 +168,16 @@ def getTransformFromPoints(points):
                 z=points[2],
             ),
             carla.Rotation(
-                pitch=points[3],
-                yaw=points[4],
-                roll=points[5],
+                roll=points[3],
+                pitch=points[4],
+                yaw=points[5],
             ),
         )
     except (TypeError, IndexError) as e:
         # This error typically happens if the spawn_point data is malformed,
         # e.g., nested in an extra list or with the wrong number of elements.
         raise ValueError(f"Malformed spawn point data provided: {points}. Error: {e}")
+
 
 def interpolate_lane_points(lane_points: np.ndarray, num_points: int = 20, start_y: int = 640) -> np.ndarray:
     """
@@ -231,6 +239,7 @@ def curvature_from_three_points(p1, p2, p3):
         return 0
     return (4 * area) / (a * b * c)
 
+
 def calculate_max_curveture_from_centers(center_points):
     curvatures = []
     for i in range(1, len(center_points) - 1):
@@ -240,7 +249,8 @@ def calculate_max_curveture_from_centers(center_points):
             np.array(center_points[i + 1])
         )
         curvatures.append(k)
-    return max(curvatures)
+    return max(curvatures) if curvatures else 0
+
 
 def average_curvature_from_centers(center_points):
     total_angle = 0.0
@@ -265,6 +275,7 @@ def average_curvature_from_centers(center_points):
         total_angle += angle
 
     return total_angle  # in radians
+
 
 def calculate_max_curveture_from_centers_v1(center_points, window_size=5):
     assert window_size >= 3 and window_size % 2 == 1, "window_size must be an odd number >= 3"
@@ -295,6 +306,7 @@ def calculate_max_curveture_from_centers_v1(center_points, window_size=5):
 
     return max(curvatures) if curvatures else 0.0
 
+
 def calculate_curvature_from(x, y):
     try:
         # Create a mask for elements in `centers` that are NOT 1
@@ -319,6 +331,7 @@ def calculate_curvature_from(x, y):
         logger.info("exception calculating the curvature" + repr(e))
         curvature = -1
     return curvature
+
 
 def trim_polyline_to_image(points_2d, image_shape):
     h, w = image_shape
@@ -349,6 +362,7 @@ def get_closest_to_center_border(x_left_points, x_right_points):
     # Return the list closer to center
     return x_left_points if left_dist < right_dist else x_right_points
 
+
 def get_more_separated_line(line1_points, line2_points, middle_line_points):
     """
     Given two lane lines and a reference middle line (all as y-indexed x-values),
@@ -356,6 +370,7 @@ def get_more_separated_line(line1_points, line2_points, middle_line_points):
 
     Points with value -1 in either line or middle_line are excluded.
     """
+
     def average_separation(line_points, middle_line_points):
         separations = []
         for y in range(300, len(line_points)):
@@ -369,7 +384,6 @@ def get_more_separated_line(line1_points, line2_points, middle_line_points):
     sep2 = average_separation(line2_points, middle_line_points)
 
     return line1_points if sep1 > sep2 else line2_points
-
 
 
 def get_evenly_separated_points(closest_border, num_points):
@@ -440,11 +454,13 @@ def flatten_points_and_merge(border_points, line_points):
     state = flat_border + flat_line
     return state
 
+
 def flatten_points(points):
     # Flatten each list: [x1, y1, x2, y2, ..., xN, yN]
     flat_line = [coord for point in points for coord in point]
 
     return flat_line
+
 
 def get_center_points(line_points, border_points):
     """
@@ -490,6 +506,74 @@ def get_center_points(line_points, border_points):
     return center_points
 
 
+class SimpleLaneKF:
+    def __init__(self, num_points):
+        self.num_points = num_points
+        self.x = None
+        self.v = np.zeros(num_points)
+        # Alpha-Beta filter parameters - Tuned for responsiveness and stability
+        self.alpha = 0.5  # Position update weight (Increased to 0.5 to react much faster to valid lines)
+        self.beta = 0.05  # Velocity update weight (Slightly increased for faster momentum tracking)
+
+    def predict(self):
+        if self.x is None: return None
+        # Predict next position based on velocity, but significantly slowed down (e.g. dt = 0.25)
+        # so it doesn't jump too aggressively into the distance when it goes blind
+        self.x = self.x + (self.v * 0.25)
+
+        # Dampen velocity AGGRESSIVELY during blind predictions to prevent drift
+        self.v = self.v * 0.5
+        return self.x
+
+    def update(self, z, update_mask=None, update_velocity=True):
+        z = np.array(z)
+        if self.x is None:
+            self.x = z.copy()
+            self.v = np.zeros(self.num_points)
+            return self.x
+
+        if update_mask is None:
+            update_mask = np.ones(self.num_points, dtype=bool)
+
+        # 1. Predict (matching the slowed down prediction above)
+        x_pred = self.x + (self.v * 0.25)
+
+        # Initialize new state with predictions
+        new_x = x_pred.copy()
+
+        # 2. Gated Innovation / Adaptive Outlier Rejection:
+        # Calculate innovation (measurement - prediction)
+        innovation = z - x_pred
+
+        # Point-by-point adaptive alpha based on innovation size
+        # We normalize absolute deviation relative to typical image width (e.g. 1280 pixels)
+        # An absolute jump of more than 50 pixels is treated as an outlier.
+        for i in range(self.num_points):
+            if update_mask[i]:
+                abs_error = abs(innovation[i])
+                if abs_error > 50.0:  # Gated outlier: massive jump!
+                    # Reject outlier, rely heavily on prediction/momentum
+                    adaptive_alpha = 0.05
+                    adaptive_beta = 0.005
+                elif abs_error > 20.0:  # Minor anomaly: medium smoothing
+                    adaptive_alpha = 0.30
+                    adaptive_beta = 0.02
+                else:
+                    # Perfect confidence: highly responsive, zero lag!
+                    adaptive_alpha = 0.90
+                    adaptive_beta = 0.10
+
+                new_x[i] = x_pred[i] + adaptive_alpha * innovation[i]
+                if update_velocity:
+                    self.v[i] = self.v[i] + adaptive_beta * innovation[i]
+            else:
+                # Blind points: dampen velocity
+                self.v[i] = self.v[i] * 0.5
+
+        self.x = new_x
+        return self.x
+
+
 class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
     def __init__(self, **config):
         logger.info(f"using seed {config.get('seed')}")
@@ -499,21 +583,28 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
 
         self.NON_DETECTED = -1
         self.dashboard = config.get("dashboard")
-        self.estimated_steps = config.get("estimated_steps")
-        self.normalize =  config.get("normalize")
-        self.compensated_inits =  config.get("compensated_inits", True)
-        self.random_speeds =  config.get("random_speeds", True)
-        self.random_direction =  config.get("random_direction", True)
+        self.estimated_steps_config = config.get("estimated_steps")
+        self.estimated_steps = self.estimated_steps_config if not isinstance(self.estimated_steps_config,
+                                                                             (dict, list)) else 200
+        self.normalize = config.get("normalize")
+        self.compensated_inits = config.get("compensated_inits", True)
+        self.random_v_goal_multiplier = config.get("random_v_goal_multiplier", False)
+        self.v_goal_multiplier = 1.0  # Default to neutral scaling
+        self.random_speeds = config.get("random_speeds", True)
+        self.random_direction = config.get("random_direction", True)
 
-        self.algorithm_trained =  config.get("algorithm_trained", "unknown")
+        self.algorithm_trained = config.get("algorithm_trained", "unknown")
+        self.camera_fov = float(config.get("camera_fov", 120.0))
 
         self.start = time.time()
 
         self.last_lane_id = None
         self.prev_action = [0, 0]
+        self.prev_steering = 0.0
         self.episode_d_reward = 0
         self.curves_states = 0
         self.abs_w_no_curves_avg = 0
+        self.episode_steer_jerk_avg = 0.0
         self.throttle_action_avg_no_curves = 0
         self.throttle_action_avg_curves = 0
         self.throttle_action_difference = 0
@@ -526,7 +617,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.location_rewards = {}
         self.location_next_states = {}
         self.location_stats = []
-        self.show_images = True
+        self.enable_gui = config.get("enable_gui", False)
         self.show_all_points = False
         self.config = config
         self.tensorboard_location_writers = {}
@@ -536,11 +627,65 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.ema_lane_points = None
         self.EMA_ALPHA = config.get("ema_alpha", 1)
         self.last_detected_point = None
+
+        self.reward_lib = AutoCarlaRewards()
         self.prev_left_contour = None
         self.prev_right_contour = None
+        self._last_valid_gt_center_lanes = None
+        self._gt_consecutive_dropouts = 0
         self.ema_left_contour = None
         self.ema_right_contour = None
-        self.LANE_JUMP_THRESHOLD = 0.1 # Normalized distance threshold for lane center jump detection
+        self.LANE_JUMP_THRESHOLD = 0.1  # Normalized distance threshold for lane center jump detection
+        self.capture_broken_imgs = config.get("capture_broken_imgs", False)
+        self.save_every_n_steps = config.get("save_every_n_steps", 0)
+        self.last_raw_image = None
+        self.last_seg_image = None
+        self.mode = config.get("mode", "training")
+
+        # Enforce that random_v_goal_multiplier is strictly disabled in inference/retraining modes
+        if self.mode == "inference":
+            self.random_v_goal_multiplier = False
+            self.v_goal_multiplier = 1.0
+
+        self.v_goal_planner = config.get("v_goal_planner", "default")
+        self.reward_mode = config.get("reward_mode", "default")
+        self.show_telemetry = config.get("show_telemetry", False)
+        self.filter_noise = config.get("filter_noise", False)
+        self.smooth_output = config.get("smooth_output", False)
+        self.delay_compensation = config.get("delay_compensation", False)
+        self.use_bell_weights = config.get("use_bell_weights", False)
+        self.force_centered_centers = config.get("force_centered_centers", False)
+        self.roi_y = config.get("roi_y", 240)
+        self.used_drivable_fallback = 0
+
+        # Expert demonstration (Replay Buffer Seeding) settings
+        self.expert_mode = False
+        expert_cfg = config.get("expert_demonstration", {})
+        if isinstance(expert_cfg, dict):
+            self.expert_demonstration = (self.mode == "expert_demonstration") or expert_cfg.get("enabled", False)
+            self.expert_warmup_steps = expert_cfg.get("num_warmup_steps", config.get("expert_warmup_steps", 30000))
+            self.expert_pretrain_steps = expert_cfg.get("pretrain_epochs", config.get("expert_pretrain_steps", 10000))
+            self.expert_speed_diff = expert_cfg.get("target_speed_diff", config.get("expert_speed_diff", -10))
+        else:
+            self.expert_demonstration = (self.mode == "expert_demonstration") or bool(expert_cfg)
+            self.expert_warmup_steps = config.get("expert_warmup_steps", 30000)
+            self.expert_pretrain_steps = config.get("expert_pretrain_steps", 10000)
+            self.expert_speed_diff = config.get("expert_speed_diff", -10)
+
+        # Export bell weights flag dynamically to the post-processing script
+        import os
+        os.environ["USE_BELL_WEIGHTS"] = "true" if self.use_bell_weights else "false"
+
+        # Configure perceptions benchmark automatic global tracing flags dynamically based on show_telemetry and custom filters
+        try:
+            import rl_studio.envs.carla.utils.perceptions_benchmark_automatic as pba
+            pba.VERBOSE_TRACING = self.show_telemetry
+            pba.VERBOSE_TRACING_PER_FRAME = self.show_telemetry
+            pba._g_filter_noise = self.filter_noise
+            pba._g_smooth_output = self.smooth_output
+            pba.set_yolop_roi_y(self.roi_y)
+        except Exception:
+            pass
 
         self.update_from_hot_config(config)
 
@@ -552,6 +697,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.use_curves_state = config.get("use_curves_state")
 
         self.failures = 0
+        self.town_switch_interval = config.get("town_switch_interval", 15)
         self.tensorboard = config.get("tensorboard")
         self.tensorboard_logs_dir = config.get("tensorboard_logs_dir")
 
@@ -566,73 +712,45 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.front_car_spawn_points = config.get("front_car_spawn_points")
         self.reset_threshold = config["reset_threshold"] if self.sync_mode else 1
         self.spawn_points = config.get("spawn_points")
-        self.detection_mode = config.get("detection_mode")
-        self.device = select_device()
+
+        self.device = select_device(config.get("device", ""))
         self.fixed_delta_seconds = config.get("fixed_delta_seconds")
         self.appended_states = config.get("appended_states", 0)
 
-        if self.detection_mode == 'yolop':
-            from rl_studio.envs.carla.utils.yolop.YOLOP import get_net
-            import torchvision.transforms as transforms
-            normalize = transforms.Normalize(
-                mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
-            )
+        self.use_aligned_camera_geometry = True  # Set to False to instantly roll back to the old mismatched geometry
+        self.use_aligned_yolop_camera = config.get("use_aligned_yolop_camera", False)
 
-            self.transform = transforms.Compose([
-                transforms.ToTensor(),
-                normalize,
-            ])
+        self.detection_mode = (
+                config.get("detection_mode")
+                or config.get("postprocessing_strategy")
+                or config.get("perception_model")
+                or "yolop_v1_clean_optimized"
+        )
 
-            self.steps_stopped = 0
-            # INIT YOLOP
-            self.yolop_model = get_net()
-            checkpoint = torch.load(
-                "envs/carla/utils/yolop/weights/End-to-end.pth",
-                map_location=self.device)
-            self.yolop_model.load_state_dict(checkpoint['state_dict'])
-            self.yolop_model = self.yolop_model.to(self.device)
-        elif self.detection_mode == 'yolop_v2':
-            # Ensure you have the YOLOPv2 source files in your utils folder
-            # 1. Standard Transforms (Keep these, they are the same for v2)
-            import torchvision.transforms as transforms
-            self.transform = transforms.Compose([
-                transforms.ToTensor(),
-                transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-            ])
+        self.device = select_device(config.get("device", ""))
+        self.fixed_delta_seconds = config.get("fixed_delta_seconds")
+        self.appended_states = config.get("appended_states", 0)
 
-            # 2. INIT YOLOPv2
-            # Load the model directly using torch.jit or the model class
-            self.yolop_model = torch.jit.load(
-                "envs/carla/utils/yolop/weights/yolopv2.pt",
-                map_location=self.device
-            ).float()  # Ensure it is in float for quality
-            self.yolop_model.to(self.device)
-            self.yolop_model.eval()  # CRITICAL for inference quality
-        elif self.detection_mode == "lane_detector_v2":
-            self.lane_model = torch.load(
-                'envs/carla/utils/lane_det/fastai_torch_lane_detector_model.pth',
-                map_location=self.device)
-            self.lane_model.eval()
-        elif self.detection_mode == "lane_detector":
-            self.lane_model = torch.load(
-                'envs/carla/utils/lane_det/best_model_torch.pth').to(self.device)
-            self.lane_model.eval()
-        # elif self.detection_mode == "lane_detector_v2_poly":
-        #     self.lane_model = torch.load(
-        #         'envs/carla/utils/lane_det/best_model_torch.pth').to(self.device)
-        #     self.lane_model.eval()
-        else:
-            self.camera_transform = carla.Transform(
-                carla.Location(x=-2, y=0, z=3),
-                carla.Rotation(pitch=-3, yaw=0, roll=0.0)
-            )
+        # Aligned exactly with the actual front_camera_1_5 sensor's physical transform (x=1.5, y=0.0, z=2.5, pitch=-15.0)
+        self.camera_transform = carla.Transform(
+            carla.Location(x=0.3, y=0.0, z=2.5),
+            carla.Rotation(pitch=-1.0, yaw=0.0, roll=0.0)
+        )
 
-            # Translation matrix, convert vehicle reference system to camera reference system
+        # Translation matrix, convert vehicle reference system to camera reference system
 
-            self.trafo_matrix_vehicle_to_cam = np.array(
-                self.camera_transform.get_inverse_matrix()
-            )
-            self.k = None
+        self.trafo_matrix_vehicle_to_cam = np.array(
+            self.camera_transform.get_inverse_matrix()
+        )
+        self.legacy_camera_fov = 90
+        self.legacy_camera_transform = carla.Transform(
+            carla.Location(x=-2, y=0, z=3),
+            carla.Rotation(pitch=-3, yaw=0, roll=0.0)
+        )
+        self.legacy_trafo_matrix_vehicle_to_cam = np.array(
+            self.legacy_camera_transform.get_inverse_matrix()
+        )
+        self.k = get_intrinsic_matrix(self.camera_fov, 1280, 720)
 
         # self.display_manager = None
         # self.vehicle = None
@@ -653,7 +771,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.display_manager = DisplayManager(
             grid_size=[2, 3],
             window_size=[1500, 800],
-            headless=False
+            headless=not self.enable_gui
         )
 
         try:
@@ -669,13 +787,12 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
 
         self.no_detected = [[0]] * len(self.x_row)
 
+        self.master_used_drivable_fallback = config.get("master_used_drivable_fallback", False)
         self.num_points = self.appended_states
         num_states = self.num_points * 2
-        # num_states = 0
-        # num_states = 0
-        # num_states += len(self.x_row) if self.x_row is not None else 0
-        # num_states += len(self.projected_x) if self.projected_x is not None else 0
         num_states += 5
+        if self.master_used_drivable_fallback:
+            num_states += 1  # Add one for drivable fallback state
         if self.actions.get("b") is not None:
             self.action_space = spaces.Box(low=np.array([self.actions["v"][0],
                                                          self.actions["w"][0],
@@ -696,64 +813,93 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             self.action_space.seed(config.get("seed"))
             self.observation_space.seed(config.get("seed"))
 
+    @property
+    def vehicle(self):
+        return getattr(self, "car", None)
+
+    def _setup_autopilot(self):
+        if hasattr(self, "car") and self.car is not None and self.car.is_alive:
+            try:
+                tm_port = getattr(self.traffic_manager, "get_port", lambda: 8000)()
+                self.car.set_autopilot(True, tm_port)
+                if hasattr(self, "traffic_manager") and self.traffic_manager is not None:
+                    speed_diff = getattr(self, "expert_speed_diff", -10)
+                    self.traffic_manager.vehicle_percentage_speed_difference(self.car, float(speed_diff))
+                    self.traffic_manager.auto_lane_change(self.car, False)
+            except Exception as e:
+                logger.warning(f"Could not enable autopilot on car: {e}")
+
+    def _is_openpilot_mode(self):
+        return any(
+            "openpilot" in str(getattr(self, attr, "")).lower()
+            for attr in ("postprocessing_strategy", "perception_model", "detection_mode")
+        )
+
+    def enable_expert_mode(self, speed_diff=None):
+        self.expert_mode = True
+        if speed_diff is not None:
+            self.expert_speed_diff = speed_diff
+        self._setup_autopilot()
+
+    def disable_expert_mode(self):
+        self.expert_mode = False
+        if hasattr(self, "car") and self.car is not None and self.car.is_alive:
+            try:
+                self.car.set_autopilot(False)
+            except Exception as e:
+                logger.warning(f"Could not disable autopilot on car: {e}")
+
+    def step_with_custom_reward(self, expert_action=None):
+        res = self.step(expert_action if expert_action is not None else [0.0, 0.0])
+        if len(res) == 5:
+            obs, rew, terminated, truncated, info = res
+            return obs, rew, (terminated or truncated), info
+        return res
+
     def normalize_centers(self, centers):
-        centers = np.array(centers)
-        
-        # Get actual camera dimensions for accurate normalization
-        cam_h = self.front_camera_1_5.height
-        cam_w = self.front_camera_1_5.width
+        cam_w = 1280 if getattr(self, "use_aligned_yolop_camera", False) else 640
+        cam_h = 720 if getattr(self, "use_aligned_yolop_camera", False) else 512
+        return CarlaObservationBuilder.normalize_centers(
+            centers=centers,
+            cam_w=cam_w,
+            cam_h=cam_h,
+            num_points=self.num_points,
+        )
 
-        if self.detection_mode == "lane_detector_v2":
-            flat_centers = [item[0] for item in centers]
-            x_centers = np.array(flat_centers)
-            y_centers = np.array(self.x_row)
+    def calculate_v_goal(self, cumulative_angle, center_distance, deviated_points, current_v, ll_segment=None,
+                         da_seg=None):
+        # Initialize deque if it doesn't exist to store history for a 10-step moving average filter (1s at 10Hz)
+        if not hasattr(self, "v_goal_history"):
+            from collections import deque
+            self.v_goal_history = deque(maxlen=10)
+
+        # Dynamically choose speed planner based on self.v_goal_planner configuration setting
+        planner_type = str(self.v_goal_planner).lower()
+        if self._is_openpilot_mode() and planner_type in ("0508_extreme_conservative", "extreme_conservative"):
+            planner_type = "yolop_vgoal"
+        if planner_type in ("conservative", "0508_extreme_conservative", "extreme_conservative"):
+            from rl_studio.envs.carla.followlane.speed_planning import calculate_v_goal_extreme_conservative
+            raw_v_goal = calculate_v_goal_extreme_conservative(cumulative_angle, center_distance, deviated_points,
+                                                               current_v, ll_segment, da_seg,
+                                                               show_telemetry=getattr(self, "show_telemetry", False),
+                                                               town_name=getattr(self, "current_town", None))
+        elif planner_type in ("ema_legacy", "default", "2007_fast", "yolop_vgoal"):
+            raw_v_goal = calculate_v_goal(cumulative_angle, center_distance, deviated_points, current_v)
         else:
-            x_centers = centers[:, 0].astype(float)
-            y_centers = centers[:, 1].astype(float)
-            
-        # Protect NON_DETECTED (-1) and pure 0 flags from being mathematically normalized
-        # so the RL agent can still recognize them as distinct failure states.
-        x_mask = (x_centers != self.NON_DETECTED) & (x_centers != 0)
-        y_mask = (y_centers != self.NON_DETECTED) & (y_centers != 0)
-        
-        x_centers_normalized = x_centers.copy()
-        x_centers_normalized[x_mask] = x_centers_normalized[x_mask] / cam_w
-        
-        y_centers_normalized = y_centers.copy()
-        y_centers_normalized[y_mask] = y_centers_normalized[y_mask] / cam_h
+            raw_v_goal = calculate_v_goal(cumulative_angle, center_distance, deviated_points, current_v)
 
-        x_centers_normalized = x_centers_normalized.tolist()
-        y_centers_normalized = y_centers_normalized.tolist()
+        if planner_type == "ema_legacy":
+            if getattr(self, "v_goal_filtered", None) is None:
+                self.v_goal_filtered = raw_v_goal
+            else:
+                alpha = 0.85 if raw_v_goal < self.v_goal_filtered else 0.15
+                self.v_goal_filtered = alpha * raw_v_goal + (1.0 - alpha) * self.v_goal_filtered
+            return float(self.v_goal_filtered)
 
-        states = x_centers_normalized + y_centers_normalized # Returns a list
-        return states, x_centers_normalized, y_centers_normalized
-
-    def calculate_v_goal(self, cumulative_angle, center_distance, deviated_points):
-
-        # --- 1️⃣ Normalize curvature to expected range ---
-        # Assume cumulative_angle normally in [0, 1.8]
-        angle_norm = np.clip(cumulative_angle / 1.8, 0.0, 1.0)
-
-        # --- 2️⃣ Base speed reduction from curvature ---
-        v_base = 25.0 - 17.0 * angle_norm  # gives approx 25 → 8 range
-
-        # --- 3️⃣ Smooth deviation penalty ---
-        deviation_ratio = deviated_points / self.appended_states
-        deviation_penalty = 6.0 * deviation_ratio ** 2  # quadratic = smooth
-
-        # --- 4️⃣ Combine ---
-        v_goal = v_base - deviation_penalty
-
-        v_goal = np.clip(v_goal, 8.0, 25.0)
-
-        if self.step_count % 20 == 0:
-            print(f"----------------------------------------")
-            # print(f"monitoring last modification bro! dist_minus -> {dist_error}")
-            # print(f"monitoring last modification bro! deviation_points -> {deviated_points}")
-            print(f"monitoring last modification bro! curv_minus -> {cumulative_angle}")
-            print(f"monitoring last modification bro! v_goal -> {v_goal}")
-            print(f"----------------------------------------")
-        return v_goal
+        # Apply moving average filter to smooth v_goal oscillations
+        self.v_goal_history.append(raw_v_goal)
+        smoothed_v_goal = np.mean(self.v_goal_history)
+        return float(smoothed_v_goal)
 
     def setup_car_fix_pose(self, init):
         car_bp = self.world.get_blueprint_library().filter("vehicle.*")[0]
@@ -780,24 +926,177 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         return vehicle, location
 
     def close(self):
-        self.display_manager.destroy()
+        if hasattr(self, "display_manager") and self.display_manager is not None:
+            if hasattr(self.display_manager, "stop_sensors"):
+                self.display_manager.stop_sensors()
+        if hasattr(self, "actor_list") and self.actor_list:
+            for actor in self.actor_list:
+                try:
+                    if hasattr(actor, 'is_listening') and actor.is_listening:
+                        actor.stop()
+                except Exception:
+                    pass
+        if self.sync_mode and self.world is not None:
+            try:
+                self.world.tick()
+            except Exception:
+                pass
+        if hasattr(self, "display_manager") and self.display_manager is not None:
+            self.display_manager.destroy()
         self.destroy_all_actors()
 
-    def doReset(self):
-        ep_time = time.time() - self.start
-        # logger.info("Step time: %f", ep_time / self.step_count)
+    def calculate_and_report_episode_stats(self):
+        if len(self.episodes_speed) == 0:
+            return
+        episode_time = self.step_count * self.fixed_delta_seconds
+        self.avg_speed = np.mean(self.episodes_speed)
+        self.max_speed = np.max(self.episodes_speed)
+        self.advanced_meters = self.avg_speed * episode_time
+
+        # Store computed stats for external logging callbacks
+        self.last_episode_advanced_meters = self.advanced_meters
+        self.last_episode_avg_speed = self.avg_speed
+        self.last_episode_max_speed = self.max_speed
+        self.last_episode_steps = self.step_count
+
+        if self.curves_states > 5:
+            self.throttle_action_difference = self.throttle_action_avg_no_curves - self.throttle_action_avg_curves
+        else:
+            self.throttle_action_difference = None
+            self.throttle_action_avg_curves = None
+            self.throttle_action_std_dev_curves = None
+            self.throttle_action_variance_curves = None
+
         if self.tensorboard is not None:
-            self.calculate_and_report_episode_stats()
+            self.update_all_tensorboard_stats()
+        self.update_reward_monitor(self.cumulated_reward)
 
-        self.close()
+    def doReset(self):
+        # --- DYNAMIC LIGHTING / WEATHER ---
+        weather_presets = [
+            carla.WeatherParameters.ClearNoon,
+            carla.WeatherParameters.CloudyNoon,
+            carla.WeatherParameters.ClearSunset,
+            carla.WeatherParameters.ClearSunset,
+            carla.WeatherParameters.CloudySunset
+        ]
+        try:
+            self.world.set_weather(random.choice(weather_presets))
+        except Exception:
+            pass
 
-        if self.episode % 25 == 0:  # Adjust step frequency as needed
+        # Always calculate episode stats on reset so callbacks can log them
+        self.calculate_and_report_episode_stats()
+
+        # Randomly choose v_goal multiplier for this episode if enabled
+        if getattr(self, "random_v_goal_multiplier", False):
+            self.v_goal_multiplier = float(np.random.uniform(0.6, 1.4))
+            logger.info(f"[Reset] Random v_goal_multiplier enabled for this episode: {self.v_goal_multiplier:.4f}")
+        else:
+            self.v_goal_multiplier = 1.0
+
+        # Check target map BEFORE deciding whether to tear down sensors/TCP streams
+        try:
+            current_map_name = self.world.get_map().name.split('/')[-1]
+        except Exception:
+            current_map_name = ""
+
+        target_town_index = (self.episode // self.town_switch_interval) % len(self.towns)
+        target_town = self.towns[target_town_index]
+        world_needs_loading = current_map_name != target_town
+
+        # Determine if we can reuse existing ego vehicle & sensor streams (avoids CARLA 0.9.13 TCP stream close race)
+        reuse_ego = (
+                not world_needs_loading
+                and getattr(self, "car", None) is not None
+                and getattr(self.car, "is_alive", False)
+                and getattr(self, "front_camera_1_5", None) is not None
+        )
+
+        logger.info(
+            f"[Map Check Debug]\n"
+            f"  - Condition (current != target): {world_needs_loading}\n"
+            f"  - reuse_ego_and_sensors:         {reuse_ego}\n"
+            f"  - current_map_name: {repr(current_map_name)} (type: {type(current_map_name).__name__})\n"
+            f"  - target_town:      {repr(target_town)} (type: {type(target_town).__name__})\n"
+            f"  - episode:          {getattr(self, 'episode', None)}\n"
+            f"  - switch_interval:  {getattr(self, 'town_switch_interval', None)}\n"
+            f"  - target_index:     {target_town_index} (out of {len(self.towns)} towns)\n"
+            f"  - towns_list:       {self.towns}\n"
+        )
+
+        if not reuse_ego:
+            self.close()
+            if self.sync_mode and self.world is not None:
+                try:
+                    for _ in range(2):
+                        self.world.tick()
+                except Exception:
+                    pass
+            time.sleep(0.5)
+
+        if world_needs_loading:
+            logger.info("Cleaning up active actors and flushing sensor buffers before map reload...")
+            self.destroy_all_actors()
+
+            if self.sync_mode and self.world is not None:
+                try:
+                    for _ in range(5):
+                        self.world.tick()
+                except Exception:
+                    pass
+
+            try:
+                if self.tm is not None:
+                    self.tm.set_synchronous_mode(False)
+                if self.world is not None:
+                    settings = self.world.get_settings()
+                    settings.synchronous_mode = False
+                    self.world.apply_settings(settings)
+            except Exception:
+                pass
+            time.sleep(1.0)
             gc.collect()
-            # self.reload_worlds()
-            self.load_any_world()
-            # print(psutil.Process(os.getpid()).memory_info().rss / 1e6, "MB")
-            # print(self.world.get_actors().filter("*"))
-            # print("Thread count:", threading.active_count())
+            self.load_any_world(target_town)
+            time.sleep(1.0)
+
+        # Ensure we have a valid current_town name and resolve estimated_steps dynamically
+        try:
+            self.current_town = self.world.get_map().name.split('/')[-1]
+        except Exception:
+            self.current_town = target_town
+
+        town_key = self.current_town
+        if town_key.endswith('_Opt'):
+            town_key = town_key.replace('_Opt', '')
+
+        config_val = self.estimated_steps_config
+        if isinstance(config_val, dict):
+            self.estimated_steps = config_val.get(self.current_town)
+            if self.estimated_steps is None:
+                self.estimated_steps = config_val.get(town_key)
+            if self.estimated_steps is None:
+                lower_keys = {k.lower(): v for k, v in config_val.items()}
+                self.estimated_steps = lower_keys.get(self.current_town.lower())
+                if self.estimated_steps is None:
+                    self.estimated_steps = lower_keys.get(town_key.lower())
+            if self.estimated_steps is None:
+                self.estimated_steps = list(config_val.values())[0] if config_val else 200
+        elif isinstance(config_val, list):
+            try:
+                town_idx = -1
+                for i, t in enumerate(self.towns):
+                    if t == self.current_town or t.replace('_Opt', '') == town_key:
+                        town_idx = i
+                        break
+                if town_idx != -1 and town_idx < len(config_val):
+                    self.estimated_steps = config_val[town_idx]
+                else:
+                    self.estimated_steps = config_val[-1] if config_val else 200
+            except Exception:
+                self.estimated_steps = config_val[0] if config_val else 200
+        else:
+            self.estimated_steps = config_val if config_val is not None else 200
 
         if self.episode % 10 == 0:
             hot_config = config_loader.load_hot_config()
@@ -807,8 +1106,10 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             self.fixed_random_throttle = np.random.uniform(0.4, 0.8)
 
         self.episode += 1
+        self.deviated = 0
 
         self.v_goal_buffer = deque(maxlen=10)
+        self.v_goal_filtered = None
 
         self.location_stats_episode = {
             "actions": self.location_actions,
@@ -825,95 +1126,179 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.last_detected_point = None
         self.prev_left_contour = None
         self.prev_right_contour = None
-
-        # if self.episode % 20 == 0:
-        #     self.tensorboard.save_location_stats(self.location_stats)
+        self._last_valid_gt_center_lanes = None
+        self._gt_consecutive_dropouts = 0
+        if self._is_openpilot_mode():
+            reset_openpilot_state()
 
         self.steps_stopped = 0
         self.collision_hist = []
         self.invasion_hist = []
-        self.actor_list = []
+        if not reuse_ego:
+            self.actor_list = []
         self.previous_time = 0
 
+        self.v_component = 0.0
+        self.d_reward = 0.0
+        self.v_eff_reward = 0.0
+        self.zig_zag_punish = 0.0
+        self.error = 0.0
+
+        if not hasattr(self, "_do_reset_attempts"):
+            self._do_reset_attempts = 0
+
         try:
-            init_pose = self.set_init_pose()
+            if reuse_ego:
+                init_pose = self._compute_init_pose()
+                self._teleport_existing_car(init_pose)
+                logger.info(f"[Reuse Ego] Teleported existing car to {init_pose.location}")
+            else:
+                init_pose = self.set_init_pose()
+            self.set_spectator_view(target_transform=init_pose)
+            self._do_reset_attempts = 0  # reset on success
         except Exception as e:
-            logger.warning(f"Could not initialize actor pose due to an error. Retrying reset. Details: {e}")
+            self._do_reset_attempts += 1
+            # Force full respawn on retry if teleport failed
+            self.car = None
+            spawn_coords = getattr(self, "eval_spawn_point", "standard random")
+            logger.warning(
+                f"Could not initialize actor pose due to an error. Tried Spawning At: {spawn_coords}. Retrying reset. Details: {e} (Attempt {self._do_reset_attempts}/3)")
+            if self._do_reset_attempts >= 3:
+                self._do_reset_attempts = 0
+                logger.error("🛑 CRITICAL: Maximum spawn attempts exceeded! Aborting doReset() with failure.")
+                raise e
             return self.doReset()
 
         if self.sync_mode:
             self.world.tick()
         else:
             self.world.wait_for_tick()
-        time.sleep(0.5)
+        if not reuse_ego:
+            time.sleep(0.5)
 
-        self.car.v_component = 0
-        self.car.d_reward = 0
-        self.car.v_eff_reward = 0
-        self.car.v_punish = 0
-        self.car.zig_zag_punish = 0
-        self.car.v_goal = 0
+        # Set spectator view on the first episode after tick so vehicle transform is finalized on the server
+        self.set_spectator_view(target_transform=init_pose)
+
+        if self.car is not None:
+            self.car.v_component = 0.0
+            self.car.d_reward = 0.0
+            self.car.v_eff_reward = 0.0
+            self.car.v_punish = 0.0
+            self.car.zig_zag_punish = 0.0
+            self.car.acc_penalty = 0.0
+            self.car.v_goal = 0.0
+            self.car.error = 0.0
+            self.car.reward = 0.0
+
+        self.v_component = 0.0
+        self.d_reward = 0.0
+        self.v_eff_reward = 0.0
+        self.zig_zag_punish = 0.0
+        self.error = 0.0
 
         if self.random_direction and not self.compensated_inits:
             self.vary_car_orientation()  # Call the orientation variation method
-        # self.set_init_speed() # It is done in step 5 now!
+
+        if self.random_speeds:
+            time.sleep(1)
+            self.set_init_speed()  # It is done in step 5 now!
+        else:
+            self.speed = 0
 
         self.start_location_tag = get_car_location_tag(init_pose)
 
         self.car.apply_control(carla.VehicleControl(steer=0.0))
 
-        # AutoCarlaUtils.show_image("image", self.front_camera_1_5.front_camera, 1)
-        # AutoCarlaUtils.show_image("bird_view", self.birds_eye_camera.front_camera, 1)
-
-        # raw_image = self.front_camera_1_5.front_camera
-        # segmentated_image = self.front_camera_1_5_segmentated.front_camera
-        # segmentated_raw_data = self.front_camera_1_5_segmentated.raw_data
+        if getattr(self, "expert_mode", False):
+            self._setup_autopilot()
 
         raw_image = self.extract_image_from_sensor(self.front_camera_1_5.front_camera)
 
-        # Initialize tracking contours as None for stateless processing
-        self.prev_left_contour, self.prev_right_contour = None, None
-        ll_segment, distance_to_center, detected_center_lanes, _, _, _, _, _, self.prev_left_contour, self.prev_right_contour = self.detect_lines(
-            raw_image, prev_left_contour=None, prev_right_contour=None
-        )
+        while raw_image is None:
+            if self.sync_mode:
+                self.world.tick()
+            else:
+                self.world.wait_for_tick()
+            time.sleep(0.1)
+            raw_image = self.extract_image_from_sensor(self.front_camera_1_5.front_camera)
+
+        use_openpilot = self._is_openpilot_mode()
+        mode = str(getattr(self, "detection_mode", "yolop_v1_clean_optimized")).lower()
+        use_semantic_gt = mode in [
+            "ground_truth_segmentation", "semantic_segmentation", "semantic_gt", "gt_segmentation"
+        ]
+        use_carla_perfect_center = mode in ["carla_perfect_center", "carla_perfect"]
+
+        if use_openpilot:
+            ll_segment, distance_to_center, detected_center_lanes, _, _, _, _, _, self.prev_left_contour, self.prev_right_contour, da_seg = self.detect_lines_openpilot(
+                raw_image
+            )
+        elif use_carla_perfect_center:
+            ll_segment, distance_to_center, detected_center_lanes, _, _, _, _, _, self.prev_left_contour, self.prev_right_contour, da_seg = self.detect_lines_carla_perfect_center(
+                raw_image, num_points=self.num_points
+            )
+        elif use_semantic_gt:
+            seg_image = self.extract_image_from_sensor(self.front_camera_1_5_segmentated.front_camera)
+            retry_count = 0
+            while (seg_image is None or (
+                    isinstance(seg_image, np.ndarray) and not seg_image.any())) and retry_count < 10:
+                if self.sync_mode:
+                    self.world.tick()
+                else:
+                    self.world.wait_for_tick()
+                time.sleep(0.05)
+                seg_image = self.extract_image_from_sensor(self.front_camera_1_5_segmentated.front_camera)
+                retry_count += 1
+
+            ll_segment, distance_to_center, detected_center_lanes, _, _, _, _, _, self.prev_left_contour, self.prev_right_contour, da_seg = self.detect_lines_semantic_gt(
+                seg_image, raw_image=raw_image
+            )
+        else:
+            # Initialize tracking contours as None for stateless processing
+            self.prev_left_contour, self.prev_right_contour = None, None
+            ll_segment, distance_to_center, detected_center_lanes, _, _, _, _, _, self.prev_left_contour, self.prev_right_contour, da_seg = self.detect_lines(
+                raw_image, prev_left_contour=None, prev_right_contour=None
+            )
         # Force stateless
         self.prev_left_contour, self.prev_right_contour = None, None
 
         mean_curvature = average_curvature_from_centers(detected_center_lanes)
         states, x_centers_normalized, y_normalized = self.normalize_centers(detected_center_lanes)
-        
+
         x_normalized = np.array(x_centers_normalized)
         deviated_points = np.sum(np.abs(x_normalized - 0.5) > 0.1)
 
-        v_goal = self.calculate_v_goal(mean_curvature,
-                                  distance_to_center,
-                                  deviated_points)
+        v_goal = calculate_v_goal_gt(mean_curvature, distance_to_center, deviated_points, self.appended_states)
+        # Apply random v_goal multiplier if active
+        v_goal = v_goal * getattr(self, "v_goal_multiplier", 1.0)
 
         states.append(0)
         states.append(0)
         states.append(0)
-        # states.append(0)
-        # states.append(0)
         states.append(0)
         if self.normalize:
             states.append(v_goal / 25)
         else:
             states.append(v_goal)
-        # states.append(0)
-        # states.append(0)
-        # if self.use_curves_state:
-        #     states.append(curve)
+        if getattr(self, "master_used_drivable_fallback", False):
+            states.append(self.used_drivable_fallback)
         state_size = len(states)
 
         self.cumulated_reward = 0
         self.step_count = 1
+        self.lane_kf = SimpleLaneKF(self.num_points)
         self.step_count_curves = 1
         self.step_count_no_curves = 1
         self.episodes_speed = []
+        self.recent_step_trace = deque(maxlen=4)
+        self.episodes_v_goal_diff = []
+        self.episodes_v_goal = []
         self.episode_d_deviation = 0
         self.prev_action = [0, 0]
+        self.prev_steering = 0.0
         self.curves_states = 0
         self.abs_w_no_curves_avg = 0
+        self.episode_steer_jerk_avg = 0.0
         self.throttle_action_avg_no_curves = 0
         self.throttle_action_avg_curves = 0
         self.throttle_action_difference = 0
@@ -922,10 +1307,20 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.throttle_action_std_dev_no_curves = 0
         self.throttle_action_variance_no_curves = 0
 
+        # Initialize recently added curve/straight metrics to prevent AttributeError
+        self.episodes_center_dist_straight = []
+        self.episodes_center_dist_curve = []
+        self.episode_successful_curves = 0
+        self.episode_failed_curves = 0
+        self.currently_in_curve = False
+
         self.start = time.time()
         return np.array(states), state_size
 
     def reset(self, seed=None, options=None):
+        if not hasattr(self, "_reset_retries"):
+            self._reset_retries = 0
+
         if seed is not None:
             random.seed(seed)
             np.random.seed(seed)
@@ -935,33 +1330,56 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             if hasattr(self, 'observation_space') and self.observation_space is not None:
                 self.observation_space.seed(seed)
         try:
-            return self.doReset()
+            res = self.doReset()
+            self._reset_retries = 0  # reset on success
+            return res
         except Exception as e:
-            logger.info(f"Waiting for CARLA to become available to reset... after {e}")
+            self._reset_retries += 1
+            logger.info(f"Waiting for CARLA to become available to reset... after {e} (Retry {self._reset_retries}/3)")
             traceback.print_exc()
+            if self._reset_retries >= 3:
+                self._reset_retries = 0  # reset counter before raising
+                logger.error(
+                    "🛑 CRITICAL: Maximum reset retries exceeded! Aborting reset with failure to prevent infinite loops.")
+                raise e
             self.reconnect_to_carla()
             return self.reset(seed=seed, options=options)
 
-    def calculate_and_report_episode_stats(self):
-        if len(self.episodes_speed) == 0:
-            return
-        episode_time = self.step_count * self.fixed_delta_seconds
-        self.avg_speed = np.mean(self.episodes_speed)
-        self.max_speed = np.max(self.episodes_speed)
-        # cum_d_reward = np.sum(self.episodes_d_reward)
-        # max_reward = np.max(self.episodes_reward)
-        # steering_std_dev = np.std(self.episodes_steer)
-        self.advanced_meters = self.avg_speed * episode_time
-        if self.curves_states > 5:
-            self.throttle_action_difference = self.throttle_action_avg_no_curves - self.throttle_action_avg_curves
+    def _build_episode_diagnostic_summary(self):
+        # 1. Determine termination code and human-readable reason
+        if len(self.collision_hist) > 0:
+            other = getattr(self.collision_hist[0], "other_actor", None)
+            actor_type = getattr(other, "type_id", "unknown") if other else "unknown"
+            term_code = 2
+            term_str = f"collision({actor_type})"
+        elif self.steps_stopped > 100:
+            term_code = 3
+            term_str = "stuck"
+        elif self.deviated > 0:
+            term_code = 1
+            term_str = f"off_road(d={self.episode_d_deviation:+.2f})"
         else:
-            self.throttle_action_difference = None
-            self.throttle_action_avg_curves = None
-            self.throttle_action_std_dev_curves = None
-            self.throttle_action_variance_curves = None
-        # completed = 1 if self.step_count >= self.env_params.estimated_steps else 0
-        self.update_all_tensorboard_stats()
-        self.update_reward_monitor(self.cumulated_reward)
+            term_code = 0
+            term_str = "completed"
+
+        # 2. Spatial context (town, road_id, junction)
+        town = getattr(self, "current_town", "unknown")
+        road_id, lane_id, is_junc = "?", "?", "?"
+        try:
+            if getattr(self, "car", None) is not None and getattr(self, "map", None) is not None:
+                wp = self.map.get_waypoint(self.car.get_location(), project_to_road=True)
+                if wp:
+                    road_id, lane_id, is_junc = wp.road_id, wp.lane_id, wp.is_junction
+        except Exception:
+            pass
+
+        trace_str = " -> ".join(getattr(self, "recent_step_trace", []))
+        summary_text = (
+            f"ep={self.episode} | town={town} | road={road_id}/L{lane_id} | junc={is_junc} | "
+            f"term={term_str} | inv={len(self.invasion_hist)} | "
+            f"dist={self.advanced_meters:.1f}m | tail=[{trace_str}]"
+        )
+        return term_code, len(self.invasion_hist), summary_text
 
     ####################################################
     ####################################################
@@ -1122,15 +1540,49 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             persistent_lines=True,
         )
 
+    def setup_car_eval_pose(self, spawn_point):
+        car_bp = self.world.get_blueprint_library().filter("vehicle.*")[0]
+        location = getTransformFromPoints(spawn_point)
+
+        # Snap vertically to nearest highway waypoint road surface to prevent under-bridge concrete collisions (EXACTLY like training!)
+        waypoint = self.map.get_waypoint(location.location, project_to_road=True, lane_type=carla.LaneType.Driving)
+        if waypoint:
+            location = carla.Transform(
+                carla.Location(x=location.location.x, y=location.location.y, z=waypoint.transform.location.z + 0.5),
+                carla.Rotation(pitch=0.0, yaw=location.rotation.yaw, roll=0.0)
+            )
+        else:
+            location = carla.Transform(
+                location.location,
+                carla.Rotation(pitch=0.0, yaw=location.rotation.yaw, roll=0.0)
+            )
+
+        vehicle = self.world.spawn_actor(car_bp, location)
+        while vehicle is None:
+            vehicle = self.world.spawn_actor(car_bp, location)
+
+        self.actor_list.append(vehicle)
+        vehicle.reward = 0
+        vehicle.error = 0
+        return vehicle, location
+
     def setup_car_random_pose(self, spawn_points):
         car_bp = self.world.get_blueprint_library().filter("vehicle.*")[0]
         map_name = self.map.name.split('/')[-1]
-        if self.spawn_points is not None and map_name in self.spawn_points:
+        if self.spawn_points is not None and map_name in self.spawn_points and len(self.spawn_points[map_name]) > 0:
             points = self.spawn_points[map_name]
             # print(f"found compensated {len(points)}")
             spawn_point_index = np.random.randint(0, len(points))
             spawn_point = points[spawn_point_index]
             location = getTransformFromPoints(spawn_point)
+
+            # Snap vertically to nearest highway waypoint road surface to prevent under-bridge concrete collisions
+            waypoint = self.map.get_waypoint(location.location, project_to_road=True, lane_type=carla.LaneType.Driving)
+            if waypoint:
+                location = carla.Transform(
+                    carla.Location(x=location.location.x, y=location.location.y, z=waypoint.transform.location.z + 0.5),
+                    location.rotation
+                )
 
             # if random.random() <= 1:  # TODO make it configurable
             #     location = getTransformFromPoints(spawn_point)
@@ -1191,108 +1643,6 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         logger.info(obstacle_data.other_actor)
         logger.info(f"Obstacle detected at: ")
 
-    def add_lidar_to_vehicle(self, world, vehicle, lidar_range=50.0, channels=32, rotation_frequency=10.0,
-                             points_per_second=56000):
-        # Get the Lidar blueprint
-        blueprint_library = world.get_blueprint_library()
-        lidar_bp = blueprint_library.find('sensor.lidar.ray_cast')
-
-        # Configure the Lidar settings
-        lidar_bp.set_attribute('range', '100')  # Maximum range in meters
-        # lidar_bp.set_attribute('channels', str(channels))  # Number of vertical channels
-        # lidar_bp.set_attribute('rotation_frequency', str(rotation_frequency))  # Rotations per second
-        # lidar_bp.set_attribute('points_per_second', str(points_per_second))  # Points per second
-        lidar_bp.set_attribute('upper_fov', '5')  # Top angle of vertical FOV (fixed direction)
-        lidar_bp.set_attribute('lower_fov', '1')  # Bottom angle of vertical FOV (fixed direction)
-        lidar_bp.set_attribute('horizontal_fov', '0')  # Single horizontal line
-        lidar_bp.set_attribute('channels', '30')  # Single vertical line
-        lidar_bp.set_attribute('channels', '20')  # Single vertical line
-        lidar_bp.set_attribute('rotation_frequency', '20')  # Keep as is for 10 Hz
-        lidar_bp.set_attribute('points_per_second', '5000')  # Fewer points for a narrow horizontal sweep
-
-        # Set the Lidar sensor's position relative to the vehicle
-        lidar_transform = carla.Transform(
-            carla.Location(x=1.5, z=0),  # x is forward, z is height
-            carla.Rotation(pitch=0, yaw=5, roll=0)
-        )
-
-        # Spawn the Lidar sensor and attach it to the vehicle
-        self.lidar_sensor = world.spawn_actor(lidar_bp, lidar_transform, attach_to=vehicle)
-        self.actor_list.append(self.lidar_sensor)
-
-        self.lidar_sensor.listen(lambda data: self.process_lidar_data(data))
-
-    def lidar_point_to_world(self, lidar_detection):
-        # Get the sensor's transformation
-        sensor_transform = self.lidar_sensor.get_transform()
-        sensor_location = sensor_transform.location
-        sensor_rotation = sensor_transform.rotation
-
-        # Extract relative point from lidar detection
-        relative_point = lidar_detection.point  # Example: (x, y, z) in sensor's frame
-
-        # Convert sensor rotation to radians
-        yaw = math.radians(sensor_rotation.yaw)
-        pitch = math.radians(sensor_rotation.pitch)
-        roll = math.radians(sensor_rotation.roll)
-
-        # Rotation matrix for the sensor
-        rotation_matrix = np.array([
-            [
-                math.cos(yaw) * math.cos(pitch),
-                math.cos(yaw) * math.sin(pitch) * math.sin(roll) - math.sin(yaw) * math.cos(roll),
-                math.cos(yaw) * math.sin(pitch) * math.cos(roll) + math.sin(yaw) * math.sin(roll)
-            ],
-            [
-                math.sin(yaw) * math.cos(pitch),
-                math.sin(yaw) * math.sin(pitch) * math.sin(roll) + math.cos(yaw) * math.cos(roll),
-                math.sin(yaw) * math.sin(pitch) * math.cos(roll) - math.cos(yaw) * math.sin(roll)
-            ],
-            [
-                -math.sin(pitch),
-                math.cos(pitch) * math.sin(roll),
-                math.cos(pitch) * math.cos(roll)
-            ]
-        ])
-
-        # Transform the relative point to the world frame
-        relative_vector = np.array([relative_point.x, relative_point.y, relative_point.z])
-        world_vector = np.dot(rotation_matrix, relative_vector)
-
-        # Add the sensor's global location
-        world_x = sensor_location.x + world_vector[0]
-        world_y = sensor_location.y + world_vector[1]
-        world_z = sensor_location.z + world_vector[2]
-
-        return carla.Location(x=world_x, y=world_y, z=world_z)
-
-    def process_lidar_data(self, data):
-        car_location = self.car.get_location()
-        min_distance = float('inf')
-
-        # Define the range of lateral (Y) distance for "front" filtering (optional)
-        lateral_limit = 2.0  # 2 meters to the left and right of the vehicle's center
-
-        # Define the angle range for the "cone" of front-facing points
-        front_angle_limit = 30.0  # 30 degrees (left and right) from the center of the vehicle
-
-        for detection in data:
-            # Transform LiDAR point to world coordinates
-            world_point = self.lidar_point_to_world(detection)
-
-            # Only consider points ahead of the vehicle and within the cone
-            # if world_point.x > car_location.x and abs(angle) <= front_angle_limit and abs(world_point.y) < lateral_limit:
-            if True:
-                # Compute distance to the car
-                distance = car_location.distance(world_point)
-                if distance < min_distance:
-                    min_distance = distance
-
-                # Visualize the LiDAR point in front of the vehicle
-                # self.world.debug.draw_point(world_point, size=0.1, color=carla.Color(255, 0, 0), life_time=0.1)
-        self.lidar_front_distance = min_distance if not math.isinf(min_distance) else 100
-        # print(f"Closest object in front of the vehicle is {min_distance} meters away.")
-
     def setup_lane_sensor(self, vehicle):
         lane_invasion = self.world.get_blueprint_library().find("sensor.other.lane_invasion")
         transform = carla.Transform(carla.Location(x=0, z=2.5))
@@ -1320,19 +1670,27 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
     def destroy_all_actors(self):
         if len(self.actor_list) <= 0:
             return
+        for actor in self.actor_list:
+            try:
+                if hasattr(actor, 'is_listening') and actor.is_listening:
+                    actor.stop()
+            except Exception:
+                pass
         for actor in self.actor_list[::-1]:
             # for actor in self.actor_list:
-            if hasattr(actor, 'is_listening') and actor.is_listening:
-                actor.stop()
-            actor.destroy()
-        # print(f"\nin self.destroy_all_actors(), actor : {actor}\n")
+            try:
+                if hasattr(actor, 'is_alive') and not actor.is_alive:
+                    continue
+                actor.destroy()
+            except Exception:
+                pass
 
         self.actor_list.clear()
         # .client.apply_batch(
         #    [carla.command.DestroyActor(x) for x in self.actor_list[::-1]]
         # )
 
-    def show_debug_points(self, centers):
+    def show_debug_points(self):
         if not self.debug_waypoints:
             return
         # average_abs = sum(abs(x) for x in centers) / len(centers)
@@ -1355,59 +1713,97 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         if self.step_count % 10 == 1:
             logger.info(self.car.get_transform())
 
-    def project_line(self, y_points, x_points, x_normalized, new_y_points):
-        # Filter indices where x_normalized != 1
-        filtered_indices = [i for i, x in enumerate(x_normalized) if x != 1]
-        filtered_x_points = [x_points[i] for i in filtered_indices]
-        filtered_y_points = [y_points[i] for i in filtered_indices]
-        filtered_x_normalized = [x_normalized[i] for i in filtered_indices]
-        if len(filtered_indices) == 0:
-            all_x_points = np.concatenate((x_points, x_points)).astype(int).tolist()
-            all_x_normalized = np.concatenate((x_normalized, x_normalized)).tolist()
-
-            return all_x_points, all_x_normalized
-
-        # Create interpolation functions using the filtered points
-        interpolation_function = interp1d(
-            filtered_y_points, filtered_x_points, kind="linear", fill_value="extrapolate"
+    def _build_common_reward_kwargs(self, action, params, gt_center_distance, v_goal):
+        return dict(
+            center_distance=gt_center_distance,
+            velocity=params["velocity"],
+            v_goal=v_goal,
+            angular_velocity=params.get("angular_velocity", 0.0),
+            prev_steering=getattr(self, "prev_steering", 0.0),
+            current_steering=float(action[1]),
+            current_action=action,
+            deviation_importance=self.deviation_importance,
+            beta=1.0 if getattr(self, "stage", None) == "w" else self.beta,
+            punish_deviation=self.punish_deviation,
+            punish_ineffective_vel=self.punish_ineffective_vel,
+            punish_zig_zag_value=self.punish_zig_zag_value,
+            punish_lateral_velocity=self.punish_lateral_velocity,
+            punish_stopped=getattr(self, "punish_stopped", 2.0),
+            steps_stopped=self.steps_stopped,
+            step_count=self.step_count,
+            estimated_steps=self.estimated_steps,
+            is_out=self.is_out,
+            has_crashed=self.has_crashed,
+            reward_mode=getattr(self, "reward_mode", "default"),
         )
-        interpolation_function_normalized = interp1d(
-            filtered_y_points, filtered_x_normalized, kind="linear", fill_value="extrapolate"
+
+    def _finalize_reward_metrics(self, reward, info, gt_center_distance):
+        self.steps_stopped = info["steps_stopped"]
+        self.visualize_rewards(
+            info,
+            gt_center_distance,
+            info["eff_v_goal"],
+            reward,
         )
+        self.episode_v_eff_reward += (
+                (info["v_eff_reward"] - self.episode_v_eff_reward) / self.step_count
+        )
+        self.episode_d_reward += (
+                (info["d_reward"] - self.episode_d_reward) / self.step_count
+        )
+        self.episode_d_deviation += (
+                (gt_center_distance - self.episode_d_deviation) / self.step_count
+        )
+        self.car.reward = reward
 
-        # Calculate x-values for the new y-values
-        projected_x_points = interpolation_function(new_y_points)
-        projected_x_normalized_points = interpolation_function_normalized(new_y_points)
-        projected_x_normalized_points = np.where(np.isnan(projected_x_normalized_points), 1,
-                                                 projected_x_normalized_points)
-        projected_x_points = np.where(np.isnan(projected_x_points), 1, projected_x_points)
-
-        # Append the projections to the original arrays
-        all_x_points = np.concatenate((projected_x_points, x_points)).astype(int).tolist()
-        all_x_normalized = np.concatenate((projected_x_normalized_points, x_normalized)).tolist()
-
-        return all_x_points, all_x_normalized
+    def _compute_step_reward(self, action, params, gt_center_distance, v_goal):
+        kwargs = self._build_common_reward_kwargs(action, params, gt_center_distance, v_goal)
+        reward, done, has_crashed, info = self.reward_lib.reward_followlane(**kwargs)
+        self._finalize_reward_metrics(reward, info, gt_center_distance)
+        return reward, done, has_crashed
 
     def apply_step(self, action):
+        self.show_debug_points()
         self.all_steps += 1
 
-        # Initialize car variables for the step
-        self.car.v_component = 0
-        self.car.d_reward = 0
-        self.car.v_eff_reward = 0
-        self.car.v_punish = 0
-        self.car.zig_zag_punish = 0
-        self.car.v_goal = 0
-
         # Control logic
-        params = self.control(action)
+        if getattr(self, "expert_mode", False):
+            if self.sync_mode:
+                self.world.tick()
+            else:
+                self.world.wait_for_tick()
 
-        # Handle timing and synchronization
-        now = time.time()
-        if self.sync_mode:
-            self.world.tick()
+            ctrl = self.car.get_control()
+            expert_accel = float(ctrl.throttle) if ctrl.throttle > 0 else -float(ctrl.brake)
+            expert_steer = float(ctrl.steer)
+            action = np.array([expert_accel, expert_steer], dtype=np.float32)
+
+            steer_jerk = abs(action[1] - self.prev_action[1])
+            self.episode_steer_jerk_avg += (steer_jerk - self.episode_steer_jerk_avg) / max(self.step_count, 1)
+            self.prev_steering = float(self.prev_action[1])
+            self.prev_action = action
+
+            params = {}
+            v = self.car.get_velocity()
+            params["velocity"] = (v.x ** 2 + v.y ** 2 + v.z ** 2) ** 0.5
+            params["angular_velocity"] = self.get_lateral_velocity()
+            params["steering_angle"] = expert_steer
+            params["expert_action"] = action
         else:
-            self.world.wait_for_tick()
+            steer_jerk = abs(action[1] - self.prev_action[1])
+            self.episode_steer_jerk_avg += (steer_jerk - self.episode_steer_jerk_avg) / max(self.step_count, 1)
+            self.prev_steering = float(self.prev_action[1])
+            self.prev_action = action
+
+            params = self.control(action)
+
+            if self.sync_mode:
+                self.world.tick()
+            else:
+                self.world.wait_for_tick()
+
+        speed = params["velocity"]
+        w_angle = params["steering_angle"]
 
         now = time.time()
         params["fps"] = 1 / (now - self.previous_time)
@@ -1415,115 +1811,279 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
 
         # Image acquisition and basic dims
         raw_image = self.extract_image_from_sensor(self.front_camera_1_5.front_camera)
+        force_da = getattr(self, 'force_da_next', False)
 
-        # 1. PERCEPTION: Detect lines (STATELESS - mimicking offline reliability while keeping 1280x720 quality)
-        (ll_segment, distance_to_center, detected_center_lanes, vis_image,
-         candidates_viz, _, _, _, extended_left, extended_right) = self.detect_lines(
-            raw_image,
-            prev_left_contour=None,  # Disabled tracking memory
-            prev_right_contour=None  # Disabled tracking memory
-        )
-        # Tracking memory remains None for now to avoid "noise"
-        self.prev_left_contour = None
-        self.prev_right_contour = None
-            
+        # 1. PERCEPTION: Detect lines
+        use_openpilot = self._is_openpilot_mode()
+        mode = str(getattr(self, "detection_mode", "yolop_v1_clean_optimized")).lower()
+        use_semantic_gt = mode in [
+            "ground_truth_segmentation", "semantic_segmentation", "semantic_gt", "gt_segmentation"
+        ]
+        use_carla_perfect_center = mode in ["carla_perfect_center", "carla_perfect"]
+
+        if use_openpilot:
+            (ll_segment, distance_to_center, detected_center_lanes, vis_image,
+             candidates_viz, _, paths_image, _, extended_left, extended_right, da_seg) = self.detect_lines_openpilot(
+                raw_image
+            )
+        elif use_carla_perfect_center:
+            (ll_segment, distance_to_center, detected_center_lanes, vis_image,
+             candidates_viz, _, paths_image, _, extended_left, extended_right, da_seg) = self.detect_lines_carla_perfect_center(
+                raw_image, num_points=self.num_points
+            )
+        elif use_semantic_gt:
+            seg_image = self.extract_image_from_sensor(self.front_camera_1_5_segmentated.front_camera)
+            retry_count = 0
+            while (seg_image is None or (
+                    isinstance(seg_image, np.ndarray) and not seg_image.any())) and retry_count < 5:
+                if self.sync_mode:
+                    self.world.tick()
+                else:
+                    self.world.wait_for_tick()
+                time.sleep(0.02)
+                seg_image = self.extract_image_from_sensor(self.front_camera_1_5_segmentated.front_camera)
+                retry_count += 1
+
+            (ll_segment, distance_to_center, detected_center_lanes, vis_image,
+             candidates_viz, _, paths_image, _, extended_left, extended_right, da_seg) = self.detect_lines_semantic_gt(
+                seg_image, raw_image=raw_image
+            )
+        else:
+            (ll_segment, distance_to_center, detected_center_lanes, vis_image,
+             candidates_viz, _, paths_image, _, extended_left, extended_right, da_seg) = self.detect_lines(
+                raw_image,
+                prev_left_contour=self.prev_left_contour,
+                prev_right_contour=self.prev_right_contour,
+                perception_model=self.detection_mode,
+                force_drivable_fallback=force_da
+            )
+
         final_curvature = calculate_max_curveture_from_centers(detected_center_lanes)
         mean_curvature = average_curvature_from_centers(detected_center_lanes)
         states, x_centers_normalized, y_normalized = self.normalize_centers(detected_center_lanes)
+        self.latest_detected_center_lanes = detected_center_lanes
 
-        # DEBUG: Monitor the exact state vector being sent to the RL agent
-        if self.step_count % 10 == 0:
-            print(f"--- Full State Vector Verification (Step {self.step_count}) ---")
-            print(f"States: {[round(s, 4) for s in states]}")
-            print(f"Global Min: {min(states):.4f}, Global Max: {max(states):.4f}")
-            print(f"-------------------------------------------------------")
+        if not hasattr(self, 'consecutive_jumps'):
+            self.consecutive_jumps = 0
 
-        # Check for sudden jumps in lane center detection
-        x_differences = None
+        dynamic_jump_threshold = self.LANE_JUMP_THRESHOLD + (self.consecutive_jumps * 0.02)
+        jump_detected = False
+
         if self.last_centers is not None and len(self.last_centers) == len(detected_center_lanes):
-            # Convert to numpy arrays for distance calculation
-            current_centers_np = np.array(x_centers_normalized)
-            last_centers_np = np.array(self.last_centers)
-            x_differences = np.abs(current_centers_np - last_centers_np)
+            valid_mask = (np.array(x_centers_normalized) != self.NON_DETECTED) & (
+                    np.array(self.last_centers) != self.NON_DETECTED)
 
-        # Update last_centers after all calculations, but before returning
-        self.last_centers = np.array(x_centers_normalized).copy() # Store as numpy array for next comparison
+            if np.any(valid_mask):
+                current_centers_np = np.array(x_centers_normalized)[valid_mask]
+                last_centers_np = np.array(self.last_centers)[valid_mask]
+                x_differences_valid = np.abs(current_centers_np - last_centers_np)
 
-        # Ground truth lane position for debugging
+                x_differences = np.zeros(len(x_centers_normalized))
+                x_differences[valid_mask] = x_differences_valid
+
+                point_update_mask = (x_differences <= dynamic_jump_threshold)
+
+                if np.any(~point_update_mask[valid_mask]):
+                    jump_detected = True
+                    max_diff = np.max(x_differences_valid)
+                    jumped_indices = np.where(~point_update_mask)[0].tolist()
+                    jumped_diffs = [round(float(x_differences[idx]), 4) for idx in jumped_indices]
+                    logger.info(
+                        f"[LANE JUMP DETECTED] Step: {getattr(self, 'step_count', 'N/A')}, "
+                        f"Consecutive jumps: {self.consecutive_jumps}, "
+                        f"Threshold: {dynamic_jump_threshold:.4f}, "
+                        f"Max diff: {max_diff:.4f}, "
+                        f"Jumped point indices: {jumped_indices}, "
+                        f"Diffs: {jumped_diffs}"
+                    )
+
+        line_present = False
+        if x_centers_normalized and x_centers_normalized[0] != self.NON_DETECTED:
+            line_present = True
+
+        if line_present:
+            states[:len(x_centers_normalized)] = x_centers_normalized
+            self.last_centers = np.array(x_centers_normalized).copy()
+
+            if jump_detected:
+                self.consecutive_jumps += 1
+                reason = "Jumped"
+                if self.capture_broken_imgs:
+                    timestamp = int(time.time() * 1000)
+                    img_path = f"/home/ruben/Desktop/lane_detection_labels/broken_perc_curated/jump_{reason}_{timestamp}.png"
+                    logger.info(f"[CAPTURE BROKEN IMG] Saving image (Reason: {reason}) -> {img_path}")
+                    os.makedirs(os.path.dirname(img_path), exist_ok=True)
+                    if use_semantic_gt:
+                        if 'seg_image' in locals() and seg_image is not None:
+                            cv2.imwrite(img_path.replace('.png', '_seg.png'), seg_image)
+                        if getattr(self, 'last_seg_image', None) is not None:
+                            cv2.imwrite(img_path.replace('.png', '_seg_prev.png'), self.last_seg_image)
+                    else:
+                        cv2.imwrite(img_path, raw_image)
+                        if self.last_raw_image is not None:
+                            cv2.imwrite(img_path.replace('.png', '_prev.png'), self.last_raw_image)
+            else:
+                self.consecutive_jumps = 0
+        else:
+            self.consecutive_jumps += 1
+            reason = "Missing/Empty"
+            if self.capture_broken_imgs:
+                timestamp = int(time.time() * 1000)
+                img_path = f"/home/ruben/Desktop/lane_detection_labels/broken_perc_curated/jump_{reason}_{timestamp}.png"
+                first_pt = x_centers_normalized[0] if x_centers_normalized else "Empty"
+                logger.info(
+                    f"[CAPTURE BROKEN IMG] Saving image (Reason: {reason}, First point: {first_pt}) -> {img_path}")
+                os.makedirs(os.path.dirname(img_path), exist_ok=True)
+                if use_semantic_gt:
+                    if 'seg_image' in locals() and seg_image is not None:
+                        cv2.imwrite(img_path.replace('.png', '_seg.png'), seg_image)
+                    if getattr(self, 'last_seg_image', None) is not None:
+                        cv2.imwrite(img_path.replace('.png', '_seg_prev.png'), self.last_seg_image)
+                else:
+                    cv2.imwrite(img_path, raw_image)
+                    if self.last_raw_image is not None:
+                        cv2.imwrite(img_path.replace('.png', '_prev.png'), self.last_raw_image)
+
+            self.prev_left_contour = extended_left
+            self.prev_right_contour = extended_right
+
+        # --- SHOW DRIVABLE AREA MASK ---
+        if self.enable_gui and da_seg is not None:
+            if len(da_seg.shape) == 3:
+                da_seg_vis = da_seg
+            else:
+                if da_seg.dtype != np.uint8 or da_seg.max() <= 1.0:
+                    da_seg_vis = (da_seg * 255).astype(np.uint8)
+                else:
+                    da_seg_vis = da_seg
+            self.show_image("drivable_area", da_seg_vis)
+
+        # Ground truth lane position
         _, gt_center_distance, alignment = self.get_lane_position(self.car, self.map)
 
         # 5. REWARDS
         x_normalized = np.array(x_centers_normalized)
         deviated_points = np.sum(np.abs(x_normalized - 0.5) > 0.1)
 
-        v_goal = self.calculate_v_goal(mean_curvature, abs(distance_to_center), deviated_points)
-        # ojo distance_to_center improve for inference
+        v_goal = calculate_v_goal_gt(mean_curvature, abs(distance_to_center), deviated_points, self.appended_states)
         self.v_goal_buffer.append(v_goal)
         v_goal = sum(self.v_goal_buffer) / len(self.v_goal_buffer)
 
-        if self.step_count % 20 == 0:
-            print(f"PERFECT Center Distance: {gt_center_distance}")
-            print(f"Center Distance: {distance_to_center}")
-            perfect_v_goal = self.calculate_v_goal(mean_curvature, abs(gt_center_distance), deviated_points)
-            print(f"PERFECT target speed.  {perfect_v_goal}")
-            print(f"target speed.  {v_goal}")
-            # OJO!! We could use this to monitor how good is current speed regarding perfect speed
-            # self.monitor_center_distance(action, distance_to_center)
-
+        v_goal = v_goal * getattr(self, "v_goal_multiplier", 1.0)
+        params["v_goal"] = float(v_goal)
         params["final_curvature"] = final_curvature
-        # Use distance_to_center for reward calculation
-        reward, done, has_crashed = self.rewards_easy(action, params, gt_center_distance, v_goal=v_goal)
 
-        self.car.v_goal = v_goal
-        self.car.reward = reward
+        # Single reward hook (overridden cleanly by ACC subclass)
+        reward, done, has_crashed = self._compute_step_reward(
+            action, params, gt_center_distance, v_goal
+        )
+        self.recent_step_trace.append(
+            f"v={speed * 3.6:.0f}/{v_goal * 3.6:.0f},d={gt_center_distance:+.2f},s={action[1]:+.2f}"
+        )
+        # Populate Gym info dict (`params` -> `infos[0]`) so SB3 TensorBoard callbacks receive them
+        params["v_component"] = float(getattr(self, "v_component", 0.0))
+        params["d_reward"] = float(getattr(self, "d_reward", 0.0))
+        params["v_eff_reward"] = float(getattr(self, "v_eff_reward", 0.0))
+        params["zig_zag_punish"] = float(getattr(self, "zig_zag_punish", 0.0))
+        params["center_distance"] = float(getattr(self, "error", gt_center_distance))
+        params["error"] = float(getattr(self, "error", gt_center_distance))
+
+        self.monitor_deviation(gt_center_distance, action)
+
         self.cumulated_reward += reward
-        self.episodes_speed.append(params["velocity"])
-
-        speed = params["velocity"]
-        w_angle = params["steering_angle"]
-
-        # print("points")
-        # print(states)
-        #
-        # print("speed")
-        # print(speed)
-        #
-        # print("v_goal")
-        # print(v_goal)
+        self.episodes_speed.append(speed)
+        self.episodes_v_goal_diff.append(abs(v_goal - speed))
+        self.episodes_v_goal.append(v_goal)
 
         # 6. STATE VECTOR
         if self.normalize:
             states.append(speed / 25)
-            states.append(v_goal / 25)
         else:
             states.append(speed)
-            states.append(v_goal)
-
         states.append(w_angle)
         states.append(action[0])
         states.append(action[1])
+        if self.normalize:
+            states.append(v_goal / 25)
+        else:
+            states.append(v_goal)
+        if getattr(self, "master_used_drivable_fallback", False):
+            states.append(self.used_drivable_fallback)
 
-        self.previous_action = action
+        if self.enable_gui:
+            hud_base = paths_image.copy() if paths_image is not None else (
+                raw_image.copy() if raw_image is not None else None)
+            if hud_base is not None:
+                hud_image = self.render_observation_hud(
+                    debug_image=hud_base,
+                    st_vec=states,
+                    applied_action=action,
+                    pred_action=action,
+                    speed=speed,
+                    v_goal=v_goal
+                )
+                if hud_image is not None:
+                    self.show_image('observation_hud', hud_image)
+
         self.display_manager.render(vehicle=self.car)
 
-        # if x_differences is not None and np.any(x_differences > self.LANE_JUMP_THRESHOLD):
-        # if self.step_count % 2 == 0:
-        #    logger.info(f"Lane center jumped significantly. Resetting episode.")
-        #    img_path = f"/home/ruben/Desktop/lane_detection_labels/broken_perc_curated/jump_{int(time.time()*1000)}.png"
-        #    os.makedirs(os.path.dirname(img_path), exist_ok=True)
-        #    cv2.imwrite(img_path, raw_image)
-        #    if candidates_viz is not None:
-        #      cv2.imwrite(img_path.replace('.png', '_candidates.png'), candidates_viz)
-        if x_differences is not None and np.any(x_differences > self.LANE_JUMP_THRESHOLD):
-           logger.info(f"Lane center jumped significantly. Resetting episode.")
-           # img_path = f"/home/ruben/Desktop/lane_detection_labels/broken_perc_curated/jump_{int(time.time()*1000)}.png"
-           # os.makedirs(os.path.dirname(img_path), exist_ok=True)
-           # cv2.imwrite(img_path, raw_image)
-           # if candidates_viz is not None:
-           #   cv2.imwrite(img_path.replace('.png', '_candidates.png'), candidates_viz)
-           return np.array(states), 0, True, True, params
+        if self.save_every_n_steps > 0 and self.step_count % self.save_every_n_steps == 0:
+            timestamp = int(time.time() * 1000)
+            img_path = f"/home/ruben/Desktop/lane_detection_labels/periodic_save/step_{self.step_count}_{timestamp}.png"
+            os.makedirs(os.path.dirname(img_path), exist_ok=True)
+            if use_semantic_gt:
+                if 'seg_image' in locals() and seg_image is not None:
+                    cv2.imwrite(img_path.replace('.png', '_seg.png'), seg_image)
+                if getattr(self, 'last_seg_image', None) is not None:
+                    cv2.imwrite(img_path.replace('.png', '_seg_prev.png'), self.last_seg_image)
+            else:
+                cv2.imwrite(img_path, raw_image)
+                if self.last_raw_image is not None:
+                    cv2.imwrite(img_path.replace('.png', '_prev.png'), self.last_raw_image)
 
+        # --- CURVE SUCCESS/FAILURE METRIC ---
+        true_curve = self.get_gt_curvature()
+        CURVE_THRESHOLD = 0.05
+
+        if true_curve > CURVE_THRESHOLD:
+            self.currently_in_curve = True
+        elif self.currently_in_curve and true_curve <= CURVE_THRESHOLD:
+            self.episode_successful_curves += 1
+            self.currently_in_curve = False
+
+        if done:
+            if self.currently_in_curve:
+                self.episode_failed_curves += 1
+                self.currently_in_curve = False
+
+        self.last_raw_image = raw_image.copy()
+        if use_semantic_gt and 'seg_image' in locals() and seg_image is not None:
+            self.last_seg_image = seg_image.copy()
         return np.array(states), reward, done, done, params
+
+    def set_eval_town_and_pose(self, town, pose_idx):
+        """
+        Sets a specific town and spawn pose for evaluation dynamically from config,
+        disabling random pose variations.
+        """
+        # Map Town10 to Town10HD so CARLA can successfully load the map asset from disk
+        target_town = "Town10HD" if town == "Town10" else town
+
+        self.eval_town = target_town
+        self.config["town"] = [target_town]
+        self.towns = [target_town]
+        self.current_town_index = 0
+
+        # Load dynamically from YAML configuration!
+        eval_poses = self.config.get("eval_poses", {})
+
+        if eval_poses is not None and target_town in eval_poses and len(eval_poses[target_town]) > pose_idx:
+            raw_point = eval_poses[target_town][pose_idx]
+            self.eval_spawn_point = raw_point
+            self.use_eval_pose = True
+        else:
+            logger.warning(f"No configured evaluation pose found for {target_town} at index {pose_idx}!")
+            self.use_eval_pose = False
 
     def calculate_recommended_speed(self, right_center_lane, f=0.15, e=0.06):
         # Step 1: Curvature
@@ -1553,6 +2113,11 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         # time.sleep(0.2)
         self.step_count += 1
 
+        if self.step_count % 50 == 0:
+            current_town_name = getattr(self, "current_town", "unknown")
+            est_steps = getattr(self, "estimated_steps", "unknown")
+            logger.info(f"[Town: {current_town_name}] Episode step {self.step_count}/{est_steps} running...")
+
         # test code to verify the initial position
         # for _ in range(100):
         #     time.sleep(0.2)
@@ -1562,20 +2127,34 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         # que trabaja con esta velocidad una vez aterriza en el suelo y se
         # endereza
         try:
-            if 5 < self.step_count <= 10 and self.random_speeds:
-                self.set_init_speed()
+            # if 5 < self.step_count <= 10 and self.random_speeds:
+            #     self.set_init_speed()
 
             # for _ in range(1):  # Apply the action for 3 consecutive steps
             states, reward, done, done, params = self.apply_step(action)
         except Exception as e:
-            logger.info(f"Waiting for CARLA to become available to step... after {e}")
+            logger.info(
+                f"CARLA connection lost or timed out during step: {e}. Reconnecting and terminating the current episode.")
             traceback.print_exc()
-            self.reconnect_to_carla()
-            states, reward, done, done, params = self.step(action)
+            try:
+                self.reconnect_to_carla()
+            except Exception as rc_err:
+                logger.error(f"Failed to reconnect to CARLA: {rc_err}")
+
+            # Return a safe, valid, non-NaN dummy state to prevent training loop crashes.
+            dummy_state = np.zeros(self.observation_space.shape, dtype=np.float32)
+            return dummy_state, 0.0, True, True, {"fps": 0.0, "velocity": 0.0, "angular_velocity": 0.0,
+                                                  "steering_angle": 0.0}
+
+        if np.isnan(states).any():
+            logger.error(f"WARNING: NaN detected in states observation! {states}")
+        if np.isnan(reward):
+            logger.error(f"WARNING: NaN detected in reward! {reward}")
 
         return states, reward, done, done, params
 
     def control(self, action):
+        # action[0] = 0.6
         if float(action[0]) < 0:
             brake = -float(action[0])
             throttle = 0
@@ -1640,107 +2219,91 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         # Logarithmic scaling formula
         return math.log(1 + velocity) / math.log(1 + v_max)
 
-    def rewards_easy(self, action, params, center_distance, v_goal=None):
-        # distance_error = error[3:]  # We are just rewarding the 3 lowest points!
-        # distance_error = [abs(x) for x in centers_distances]
+    def render_observation_hud(self, debug_image,
+                               st_vec,
+                               applied_action,
+                               pred_action,
+                               speed,
+                               v_goal):
+        """Draws the 30-observation bar HUD identical to BehaviorMetrics."""
+        import cv2
+        import numpy as np
+        if debug_image is None:
+            return debug_image
 
-        ## EARLY RETURNS
-        params["distance_error"] = center_distance
-        params["d_reward"] = 0
-        params["v_reward"] = 0
-        params["v_eff_reward"] = 0
-        params["reward"] = 0
+        h_img, w_img = debug_image.shape[:2]
+        panel_w = 780
+        overlay = debug_image.copy()
+        cv2.rectangle(overlay, (0, 0), (panel_w, h_img), (15, 15, 15), -1)
+        cv2.addWeighted(overlay, 0.78, debug_image, 0.22, 0, debug_image)
 
-        # car_deviated_punish = -100 if self.stage == "w" else -5 * max(0, action[0])
-        punish_deviation = -self.punish_deviation
-        beta = self.beta
+        # 1. Action telemetry header
+        act_txt = f"Action: Thr={applied_action[0]:+.3f} Steer={applied_action[1]:+.3f}"
+        pred_txt = f"Pred:   Thr={pred_action[0]:+.3f} Steer={pred_action[1]:+.3f}"
+        spd_txt = f"Speed:  Ego={speed * 3.6:4.1f}km/h Goal={v_goal * 3.6:4.1f}km/h"
+        cv2.putText(debug_image, act_txt, (15, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.80, (0, 255, 255), 2)
+        cv2.putText(debug_image, pred_txt, (15, 58), cv2.FONT_HERSHEY_SIMPLEX, 0.70, (200, 200, 200), 2)
+        cv2.putText(debug_image, spd_txt, (15, 84), cv2.FONT_HERSHEY_SIMPLEX, 0.70, (100, 255, 100), 2)
 
-        # TODO (Ruben) OJO! Que tienen que ser todos  < 0.3!! Revisar si esto no es demasiado restrictivo
-        #  En curvas
-        # done, states_above_threshold = self.has_bad_perception(distance_error, self.reset_threshold,
-        #                                                        len(distance_error) // 3)
-        #if done:
-        #    print(f"car deviated after step {self.step_count}")
-        #    self.deviated += 1
-        #    return car_deviated_punish, done, False
-        # return -5 * action[0], done, crash
+        # Labels
+        n_points = getattr(self, "num_points", 10)
+        feature_labels = [f"X_{i}" for i in range(n_points)] + [f"Y_{i}" for i in range(n_points)]
+        feature_labels += ["v_ego", "w_ang", "p_thr", "p_str", "v_goal", "da_fb", "pend_t", "pend_s"]
 
-        if self.is_out(center_distance):
-            return punish_deviation, True, self.has_crashed()
+        obs_values = list(st_vec)
+        n_bars = min(len(obs_values), len(feature_labels))
+        y_start = 110
+        bar_height = max(16, int((h_img - y_start - 15) / max(n_bars, 1)))
+        bar_center_x = 420
+        bar_half_len = 130
 
-        d_reward = (1 - abs(center_distance)) ** self.punish_braking
-        # d_reward -= 0.2 * misalignment # OJO: Remove later
+        for i in range(n_bars):
+            val = float(obs_values[i])
+            lbl = feature_labels[i]
+            y_pos = y_start + i * bar_height
 
-        v = params["velocity"]
+            cv2.line(debug_image, (bar_center_x, y_pos - bar_height // 2 + 2),
+                     (bar_center_x, y_pos + bar_height // 2 - 2), (180, 180, 180), 1)
+            cv2.line(debug_image, (bar_center_x - bar_half_len, y_pos), (bar_center_x + bar_half_len, y_pos),
+                     (80, 80, 80), 1)
 
-        # REWARD CALCULATION
+            val_clamped = max(-1.0, min(1.0, val))
+            end_x = int(bar_center_x + val_clamped * bar_half_len)
 
-        # print(f"monitoring last modification bro! current_v -> {params['velocity']}")
-        # calculate_v_reward
-        v_goal_km = v_goal * 3.6
-        v_km = v * 3.6
+            color = (50, 255, 50) if val_clamped >= 0 else (50, 70, 255)
+            top_left = (min(bar_center_x, end_x), y_pos - (bar_height // 2) + 3)
+            bot_right = (max(bar_center_x, end_x), y_pos + (bar_height // 2) - 3)
+            cv2.rectangle(debug_image, top_left, bot_right, color, -1)
 
-        sigma = 25 # km / h tolerance parameter
-        v_component = 4 * np.exp(-((v_km - v_goal_km) ** 2) / (2 * sigma ** 2))
+            txt = f"{i:02d} {lbl:<6}: {val:+.2f}"
+            cv2.putText(debug_image, txt, (15, y_pos + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (255, 255, 255), 1,
+                        cv2.LINE_AA)
 
-        v_eff_reward = v_component * d_reward
+        return debug_image
 
-        # TOTAL REWARD CALCULATION
-        beta = 1 if self.stage == "w" else beta
-        d_reward_component = beta * d_reward
-        v_reward_component = (1 - beta) * v_eff_reward
-        # aligned_component = abs(0.5 - np.mean(x_centers_normalized)) * ~ 5 DID NOT IMPROVE!
+    def visualize_rewards(self, info, center_distance, v_goal, reward):
+        # Always store directly on self so env attributes and Gym info dicts stay populated
+        self.v_component = float(info.get("v_component", 0.0))
+        self.d_reward = float(info.get("d_reward", 0.0))
+        self.v_eff_reward = float(info.get("v_eff_reward", 0.0))
+        self.zig_zag_punish = float(info.get("zig_zag_punish_delta", 0.0))
+        self.error = float(center_distance)
 
-        function_reward = d_reward_component + v_reward_component
-        if v < self.punish_ineffective_vel:
-            self.steps_stopped += 1
-            if self.steps_stopped > 100:
-                logger.info("too much time stopped")
-                return punish_deviation, True, False
-            # return car_deviated_punish + (action[0] * d_reward), False, False
-            self.car.v_component = 0
-            self.car.d_reward = d_reward
-            self.car.v_eff_reward = punish_deviation * (1 - d_reward)
-            return punish_deviation * (1 - d_reward), False, False
-            # reward = action[0] * d_reward/5
-            # reward -= self.calculate_punish(params, action, v_goal, v, center_distance, x_centers_normalized)
-            # return reward, False, False
-        else:
-            self.steps_stopped = 0
-
-        self.car.v_component = v_component
-        self.car.d_reward = d_reward
-        self.car.v_eff_reward = v_eff_reward
-
-        steering_change = abs(action[1] - self.prev_action[1])
-
-        # self.car.zig_zag_punish = self.punish_zig_zag_value * steering_change
-        self.car.zig_zag_punish += self.punish_zig_zag_value * abs(params["angular_velocity"])
-
-        function_reward = function_reward - self.car.zig_zag_punish
-
-        self.episode_v_eff_reward = self.episode_v_eff_reward + (
-                v_eff_reward - self.episode_v_eff_reward) / self.step_count
-        params["v_eff_reward"] = v_eff_reward
-        # function_reward = d_reward * v_reward
-        params["reward"] = function_reward
-
-        self.episode_d_reward = self.episode_d_reward + (d_reward - self.episode_d_reward) / self.step_count
-        self.episode_d_deviation = self.episode_d_deviation + (center_distance - self.episode_d_deviation) / self.step_count
-
-        self.car.error = center_distance
-
-        self.monitor_deviation(center_distance, action)
-
-        if self.step_count > self.estimated_steps:
-            logger.info(f"episode finished, {self.algorithm_trained}")
-            return function_reward, True, False
-
-        return function_reward, False, False
+        if hasattr(self, "car") and self.car is not None:
+            self.car.v_component = self.v_component
+            self.car.d_reward = self.d_reward
+            self.car.v_eff_reward = self.v_eff_reward
+            self.car.v_punish = float(info.get("v_punish", getattr(self.car, "v_punish", 0.0)))
+            self.car.zig_zag_punish = self.zig_zag_punish
+            self.car.acc_penalty = float(info.get("acc_penalty", 0.0))
+            self.car.error = self.error
+            self.car.v_goal = v_goal
+            self.car.reward = reward
 
     def monitor_deviation(self, center_distance, action):
 
         if center_distance < 0.05:
+            self.episodes_center_dist_straight.append(abs(center_distance))
             # Step 1: Increase step count first
             self.step_count_no_curves += 1
             # --- Throttle action stats using Welford's algorithm ---
@@ -1751,7 +2314,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             if self.step_count_no_curves > 1:
                 self.throttle_action_std_dev_no_curves = (
                                                                  self.throttle_action_variance_no_curves / (
-                                                                     self.step_count_no_curves - 1)
+                                                                 self.step_count_no_curves - 1)
                                                          ) ** 0.5
             else:
                 self.throttle_action_std_dev_no_curves = 0.0  # Not enough data yet
@@ -1761,6 +2324,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
                                         ) / self.step_count_no_curves
 
         else:
+            self.episodes_center_dist_curve.append(abs(center_distance))
             self.curves_states += 1
             # Step 1: Increase step count first
             self.step_count_curves += 1
@@ -1770,7 +2334,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             self.throttle_action_variance_curves += delta * delta2
             if self.step_count_curves > 1:
                 self.throttle_action_std_dev_curves = (self.throttle_action_variance_curves / (
-                            self.step_count_curves - 1)) ** 0.5
+                        self.step_count_curves - 1)) ** 0.5
             else:
                 self.throttle_action_std_dev_curves = 0.0  # Not enough data yet
 
@@ -1846,6 +2410,9 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         Converts raw CARLA sensor data into a 3-channel RGB numpy array.
         Maintains original resolution (e.g., 1280x720).
         """
+        if sensor_data is None:
+            return None
+
         if hasattr(sensor_data, 'raw_data'):
             # Extract from CARLA raw buffer
             array = np.frombuffer(sensor_data.raw_data, dtype=np.dtype("uint8"))
@@ -1857,7 +2424,9 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         # If it's already an array (e.g., from a file)
         rgb_image = sensor_data
         if rgb_image.shape[-1] == 4:
-            rgb_image = rgb_image[:, :, :3].copy()
+            rgb_image = np.ascontiguousarray(rgb_image[:, :, :3]).copy()
+        else:
+            rgb_image = np.ascontiguousarray(rgb_image).copy()
         return rgb_image
 
     def extract_green_lines(self, image):
@@ -1881,7 +2450,6 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         cv2.polylines(image, [points], isClosed=False, color=(255, 0, 0), thickness=2)
 
         return image
-
 
     def find_waypoint_by_lane_id(self, lane_id, location, map_api):
         """
@@ -1941,7 +2509,8 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         trafo_matrix_global_to_camera = get_matrix_global(self.car, self.trafo_matrix_vehicle_to_cam)
 
         if self.k is None:
-            self.k = get_intrinsic_matrix(90, width, height)
+            fov = 110
+            self.k = get_intrinsic_matrix(fov, width, height)
 
         _, center_distance, alignment = self.get_lane_position(self.car, self.map)
         opposite = alignment < 0.5
@@ -1979,7 +2548,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
 
                 interpolated_center = interpolate_lane_points(visible_center, num_points, start_y=h)
 
-            if len(self.lane_points["center"]) < 30:
+            if self.lane_points is not None and len(self.lane_points["center"]) < 30:
                 self.lane_points = None
 
         # If interpolation failed, return dummy points
@@ -2051,7 +2620,6 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         center_arr = np.asarray(self.lane_points["center"])
         return center_arr, self.lane_points["last_wp"]
 
-
     def get_lane_position(self, vehicle: carla.Vehicle, map: carla.Map):
         """
         Determines the vehicle's position relative to the lane.
@@ -2100,11 +2668,10 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         lane_offset = np.dot(waypoint_to_vehicle_np, lane_right_np)
         lane_offset /= np.linalg.norm(lane_right_np)
 
-        # 3. Lane Alignment (Forward/Backward)/home/ruben/Desktop/2020-phd-ruben-lucas/src/RL-Studio/rl_studio/checkpoints/follow_lane_carla_sac_auto_carla_baselines/20250506-082233/best_model.zip
+        # 3. Lane Alignment (Forward/Backward)/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/follow_lane_carla_sac_auto_carla_baselines/20250506-082233/best_model.zip
         lane_alignment = np.dot(vehicle_forward_np, waypoint_forward_np)
 
         return lane_side, lane_offset, lane_alignment
-
 
     def has_crashed(self):
         if len(self.collision_hist) > 0:  # te has chocado, baby
@@ -2118,19 +2685,144 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             return True
         return False
 
+    def get_gt_curvature(self):
+        try:
+            import math
+            current_wp = self.world.get_map().get_waypoint(self.car.get_location())
+            next_wp = current_wp.next(20.0)[0]
+            v1 = current_wp.transform.get_forward_vector()
+            v2 = next_wp.transform.get_forward_vector()
+            dot = max(-1.0, min(1.0, v1.x * v2.x + v1.y * v2.y))
+            angle = math.acos(dot)
+            # Normalize to same scale as perception curvature (0 to ~0.1)
+            return angle * 2.0
+        except:
+            return 0.0
+
     def is_out(self, center_distance):
         # if self.has_invaded() or self.has_crashed() or abs(center_distance) > 1:  # te has chocado, baby
-        if self.has_crashed() or abs(center_distance) > 1:  # te has chocado, baby
+        too_far = abs(center_distance) > 1
+        if self.has_crashed() or too_far:
+            if self.mode == "inference" and not self.has_crashed():
+                return False
+            logger.info(f"Crashed. too_far = {too_far} ")
+            try:
+                waypoint = self.map.get_waypoint(self.car.get_location(), project_to_road=True)
+                loaded_map = self.world.get_map().name.split('/')[-1] if self.world else "Unknown"
+                logger.info(
+                    f"[SPAWN DIAGNOSTICS] Loaded Map: {loaded_map} | "
+                    f"Calculated Distance to Center: {center_distance:.4f}m (Threshold: 1.0m) | "
+                    f"Closest Waypoint: Road ID {waypoint.road_id if waypoint else 'N/A'}, "
+                    f"Lane ID {waypoint.lane_id if waypoint else 'N/A'}, "
+                    f"Lane Width {waypoint.lane_width if waypoint else 0.0:.2f}m | "
+                    f"Is Junction: {waypoint.is_junction if waypoint else 'N/A'}"
+                )
+            except Exception as e:
+                logger.info(f"[SPAWN DIAGNOSTICS] Error gathering metrics: {e}")
             self.deviated += 1
             return True
 
         return False
 
+    def set_spectator_view(self, target_transform=None):
+        if getattr(self, "_spectator_initialized", False):
+            return
+        try:
+            if hasattr(self, "world") and self.world is not None and hasattr(self, "car") and self.car is not None:
+                spectator = self.world.get_spectator()
+                if spectator is not None:
+                    # Use provided transform or current vehicle transform
+                    tf = target_transform if target_transform is not None else self.car.get_transform()
+                    yaw_rad = math.radians(tf.rotation.yaw)
+                    # Position spectator 6 meters behind the vehicle and 3 meters elevated, looking slightly down
+                    spec_loc = carla.Location(
+                        x=tf.location.x - 6.0 * math.cos(yaw_rad),
+                        y=tf.location.y - 6.0 * math.sin(yaw_rad),
+                        z=tf.location.z + 3.0
+                    )
+                    spec_rot = carla.Rotation(pitch=-15.0, yaw=tf.rotation.yaw, roll=0.0)
+                    spectator.set_transform(carla.Transform(spec_loc, spec_rot))
+                    self._spectator_initialized = True
+                    logger.info(f"Spectator view positioned at vehicle spawn location: {spec_loc}")
+        except Exception as e:
+            logger.warning(f"Could not set spectator view: {e}")
+
+    def _compute_init_pose(self):
+        waypoints_town = self.world.get_map().generate_waypoints(1.0)
+        if getattr(self, "use_eval_pose", False) and getattr(self, "eval_spawn_point", None) is not None:
+            location = getTransformFromPoints(self.eval_spawn_point)
+            waypoint = self.map.get_waypoint(location.location, project_to_road=True, lane_type=carla.LaneType.Driving)
+            if waypoint:
+                return carla.Transform(
+                    carla.Location(x=location.location.x, y=location.location.y, z=waypoint.transform.location.z + 0.5),
+                    carla.Rotation(pitch=0.0, yaw=location.rotation.yaw, roll=0.0),
+                )
+            return carla.Transform(location.location, carla.Rotation(pitch=0.0, yaw=location.rotation.yaw, roll=0.0))
+
+        elif self.alternate_pose:
+            map_name = self.map.name.split('/')[-1]
+            if self.spawn_points is not None and map_name in self.spawn_points and len(self.spawn_points[map_name]) > 0:
+                points = self.spawn_points[map_name]
+                spawn_point = points[np.random.randint(0, len(points))]
+                location = getTransformFromPoints(spawn_point)
+                waypoint = self.map.get_waypoint(location.location, project_to_road=True,
+                                                 lane_type=carla.LaneType.Driving)
+                if waypoint:
+                    return carla.Transform(
+                        carla.Location(x=location.location.x, y=location.location.y,
+                                       z=waypoint.transform.location.z + 0.5),
+                        location.rotation,
+                    )
+                return location
+            return random.choice(self.world.get_map().get_spawn_points())
+
+        else:
+            init_waypoint = waypoints_town[self.waypoints_init]
+            return carla.Transform(
+                carla.Location(
+                    x=init_waypoint.transform.location.x,
+                    y=init_waypoint.transform.location.y,
+                    z=init_waypoint.transform.location.z,
+                ),
+                carla.Rotation(
+                    pitch=init_waypoint.transform.rotation.pitch,
+                    yaw=init_waypoint.transform.rotation.yaw,
+                    roll=init_waypoint.transform.rotation.roll,
+                ),
+            )
+
+    def _teleport_existing_car(self, init_pose):
+        # Stop any residual motion and handbrake before teleporting
+        self.car.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0, steer=0.0, hand_brake=True))
+        self.car.set_target_velocity(carla.Vector3D(0.0, 0.0, 0.0))
+        self.car.set_target_angular_velocity(carla.Vector3D(0.0, 0.0, 0.0))
+        self.car.set_transform(init_pose)
+        self.car.set_target_velocity(carla.Vector3D(0.0, 0.0, 0.0))
+        self.car.set_target_angular_velocity(carla.Vector3D(0.0, 0.0, 0.0))
+
+        # Clear stale sensor frames & event histories so old episode data doesn't leak
+        self.collision_hist = []
+        self.invasion_hist = []
+        self.front_camera_1_5.front_camera = None
+        self.front_camera_1_5_segmentated.front_camera = None
+
+        self.car.reward = 0
+        self.car.error = 0
+
+        # Tick once while handbraked so physics & sensors capture the new pose cleanly, then release handbrake
+        if self.sync_mode:
+            self.world.tick()
+        else:
+            self.world.wait_for_tick()
+        self.car.apply_control(carla.VehicleControl(throttle=0.0, brake=0.0, steer=0.0, hand_brake=False))
+
     def set_init_pose(self):
         ## ---  Car
         waypoints_town = self.world.get_map().generate_waypoints(1.0)
         # set self driving car
-        if self.alternate_pose:
+        if getattr(self, "use_eval_pose", False) and getattr(self, "eval_spawn_point", None) is not None:
+            self.car, init_pose = self.setup_car_eval_pose(self.eval_spawn_point)
+        elif self.alternate_pose:
             self.car, init_pose = self.setup_car_random_pose(self.spawn_points)
         # elif self.waypoints_init is not None:
         #     init_waypoint = waypoints_town[self.waypoints_init]
@@ -2167,15 +2859,10 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
 
             self.car, init_pose = self.setup_car_fix_pose(init_waypoint)
 
-        # set other car
-        if self.front_car not in (None, "none"):
-            self.setup_car_random_pose(self.front_car_spawn_points)
-
         ## --- Sensor collision
         self.setup_col_sensor(self.car)
         self.setup_lane_sensor(self.car)
         # self.add_obstacle_detector(self.car, self.world)
-        self.add_lidar_to_vehicle(self.world, self.car)
 
         # Create a camera sensor blueprint
         # camera_bp = self.world.get_blueprint_library().find("sensor.camera.rgb")
@@ -2183,40 +2870,64 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         # camera_bp.set_attribute("image_size_y", "600")
         # camera_bp.set_attribute("fov", "90")
 
+        if getattr(self, "use_aligned_yolop_camera", False):
+            cam_transform = carla.Transform(
+                carla.Location(x=0.3, y=0.0, z=2.5),
+                carla.Rotation(pitch=-1.0, yaw=0.0, roll=0.0)
+            )
+            cam_options = {
+                "image_size_x": "1280",
+                "image_size_y": "720",
+                "fov": str(int(self.camera_fov)),
+                "role_name": "alt_camera_manual"
+            }
+        else:
+            cam_transform = carla.Transform(
+                carla.Location(x=-2, y=0, z=3),
+                carla.Rotation(pitch=-3, yaw=0, roll=0.0)
+            )
+            cam_options = {
+                "image_size_x": "640",
+                "image_size_y": "512",
+                "fov": str(int(getattr(self, "legacy_camera_fov", 90))),
+            }
+
         self.front_camera_1_5 = SensorManager(
             self.world,
             self.display_manager,
             "RGBCamera",
-            carla.Transform(
-                # carla.Location(x=0, z=2.5),
-                # carla.Rotation(pitch=-4.0, yaw=0.0)
-                carla.Location(x=1.5, y=0, z=2.5),
-                carla.Rotation(pitch=4, yaw=0, roll=0.0)
-            ),
+            cam_transform,
             self.car,
-            {},
+            cam_options,
             display_pos=[0, 0],
             save_on_disk=False
         )
 
-        self.birds_eye_camera = SensorManager(
-            self.world,
-            self.display_manager,
-            "BIRD_VIEW",
-            carla.Transform(carla.Location(x=0, y=0, z=60), carla.Rotation(pitch=-90)),
-            self.car,
-            {},
-            display_pos=[1, 0],
-            save_on_disk=False
-        )
+        # self.birds_eye_camera = SensorManager(
+        #     self.world,
+        #     self.display_manager,
+        #     "BIRD_VIEW",
+        #     carla.Transform(carla.Location(x=0, y=0, z=60), carla.Rotation(pitch=-90)),
+        #     self.car,
+        #     {},
+        #     display_pos=[1, 0],
+        #     save_on_disk=False
+        # )
 
         self.front_camera_1_5_segmentated = SensorManager(
             self.world,
             self.display_manager,
             "SemanticCamera",
-            carla.Transform(carla.Location(x=1.5, z=2.5), carla.Rotation(pitch=-5.0, yaw=0.0)),
+            carla.Transform(
+                carla.Location(x=0.3, y=0.0, z=2.5),
+                carla.Rotation(pitch=-1.0, yaw=0.0, roll=0.0)
+            ),
             self.car,
-            {},
+            {
+                "image_size_x": "1280",
+                "image_size_y": "720",
+                "fov": str(int(self.camera_fov)),
+            },
             display_pos=[0, 1],
             save_on_disk=False
         )
@@ -2309,7 +3020,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.speed = 0 if rnd < 0.5 else 20 \
             if rnd < 0.7 else random.randint(0, 26)
         # if not self.is_facing_lane_direction():
-            # self.speed *= -1
+        # self.speed *= -1
 
         target_velocity = carla.Vector3D(
             x=forward_vector.x * self.speed,
@@ -2338,11 +3049,19 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         logger.info(f"Current World Settings: {world.get_settings()}")
         return world
 
-    def load_any_world(self):
-        town = random.choice(self.towns)
+    def load_any_world(self, town_name=None):
+        if town_name is not None:
+            town = town_name
+            if town in self.towns:
+                self.current_town_index = self.towns.index(town)
+        else:
+            # Round-robin selection
+            town = self.towns[self.current_town_index]
+            self.current_town_index = (self.current_town_index + 1) % len(self.towns)
+
         self.world = self.client.load_world(town)
         logger.info(f"loading world {town}, {self.algorithm_trained}")
-        time.sleep(2.0)  # Needed to the simulator to be ready. TODO May be decrease to 1?
+        time.sleep(2.0)
         self.load_world_settings(self.world)
         # print(f"Current World Settings: {self.world.get_settings()}")
         self.map = self.world.get_map()
@@ -2354,7 +3073,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         if self.last_centers is None or self.step_count < 20:
             return False
         if all(x == 0 for x in distances):
-            return False # Tolerate missing frames
+            return False  # Tolerate missing frames
 
         differents = 0
         for i in range(len(distances)):
@@ -2383,22 +3102,24 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         # else:
         # traffic_manager.set_synchronous_mode(False)
         world.apply_settings(settings)
-        clear_noon = carla.WeatherParameters(
-            sun_azimuth_angle=0.0,
-            cloudiness=60.0,  # Clouds scatter light, making shadows softer/weaker
-            precipitation=0.0,
-            precipitation_deposits=0.0,
-            wind_intensity=0.0,
-            fog_density=0.0,  # Keep it clear for lane detection
-            wetness=0.0,
-            sun_altitude_angle=45.0,  # Directly overhead = minimal shadows
-        )
-
-        world.set_weather(clear_noon)
+        # clear_noon = carla.WeatherParameters(
+        #     sun_azimuth_angle=0.0,
+        #     cloudiness=60.0,  # Clouds scatter light, making shadows softer/weaker
+        #     precipitation=0.0,
+        #     precipitation_deposits=0.0,
+        #     wind_intensity=0.0,
+        #     fog_density=0.0,  # Keep it clear for lane detection
+        #     wetness=0.0,
+        #     sun_altitude_angle=90.0,  # Directly overhead = minimal shadows
+        # )
+        #
+        # world.set_weather(clear_noon)
 
     def update_from_hot_config(self, config):
         self.debug_waypoints = config.get("debug_waypoints")
-        self.visualize = config.get("visualize")
+        self.enable_gui = config.get("enable_gui")
+        if hasattr(self, 'display_manager'):
+            self.display_manager.set_headless(not self.enable_gui)
 
     def miss_detection(self, i, center_image):
         return [int((center_image * 2) - 1)] if self.no_detected[i][0] > center_image else [0]
@@ -2413,32 +3134,65 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         except Exception as e:
             logger.info(f"Could not write reward monitor file: {e}")
 
-    def update_tensorboard_stats(self, tensorboard):
-        tensorboard.update_stats(
-            steps_episode=self.step_count,
-            cum_rewards=self.cumulated_reward,
-            crashed=self.deviated,
-            d_reward=self.episode_d_reward,
-            v_reward=self.episode_v_eff_reward,
-            avg_speed=self.avg_speed,
-            max_speed=self.max_speed,
-            abs_w_no_curves_avg=self.abs_w_no_curves_avg,
-            # throttle_difference=self.throttle_action_difference,
-            # throttle_curves=self.throttle_action_avg_curves,
-            # throttle_no_curves=self.throttle_action_avg_no_curves,
-            # throttle_curves_std=self.throttle_action_std_dev_curves,
-            # throttle_no_curves_std=self.throttle_action_std_dev_no_curves,
-            # cum_d_reward=cum_d_reward,
-            # max_reward=max_reward,
-            # steering_std_dev=steering_std_dev,
-            advanced_meters=self.advanced_meters,
-            # actor_loss=self.actor_loss,
-            # critic_loss=self.critic_loss,
-            # cpu=self.cpu_usages,
-            # gpu=self.gpu_usages,
-            # collisions = self.crash,
-            # completed = completed
+    def _build_episode_diagnostic_summary(self):
+        """Build numeric termination code, invasion count, and compact text trace for Stage 3 zoom-in."""
+        if len(getattr(self, "collision_hist", [])) > 0:
+            other = getattr(self.collision_hist[0], "other_actor", None)
+            actor_type = getattr(other, "type_id", "unknown") if other else "unknown"
+            term_code = 2
+            term_str = f"collision({actor_type})"
+        elif getattr(self, "steps_stopped", 0) > 100:
+            term_code = 3
+            term_str = "stuck"
+        elif getattr(self, "deviated", 0) > 0:
+            term_code = 1
+            term_str = f"off_road(d={self.episode_d_deviation:+.2f})"
+        else:
+            term_code = 0
+            term_str = "completed"
+
+        town = getattr(self, "current_town", "unknown")
+        road_id, lane_id, is_junc = "?", "?", "?"
+        try:
+            if getattr(self, "car", None) is not None and getattr(self, "map", None) is not None:
+                wp = self.map.get_waypoint(self.car.get_location(), project_to_road=True)
+                if wp:
+                    road_id, lane_id, is_junc = wp.road_id, wp.lane_id, wp.is_junction
+        except Exception:
+            pass
+
+        inv_count = len(getattr(self, "invasion_hist", []))
+        trace_str = " -> ".join(getattr(self, "recent_step_trace", []))
+        summary_text = (
+            f"ep={self.episode} | town={town} | road={road_id}/L{lane_id} | junc={is_junc} | "
+            f"term={term_str} | inv={inv_count} | "
+            f"dist={self.advanced_meters:.1f}m | tail=[{trace_str}]"
         )
+        return term_code, inv_count, summary_text
+
+    def update_tensorboard_stats(self, tensorboard):
+        term_code, inv_count, summary_text = self._build_episode_diagnostic_summary()
+
+        tensorboard.update_stats(**{
+            "episode/steps": self.step_count,
+            "episode/cumulative_reward": self.cumulated_reward,
+            "episode/avg_distance_reward": self.episode_d_reward,
+            "episode/avg_velocity_reward": self.episode_v_eff_reward,
+            "episode/avg_center_distance": self.episode_d_deviation,
+            "episode/avg_speed_kmh": self.avg_speed * 3.6,
+            "episode/max_speed_kmh": self.max_speed * 3.6,
+            "episode/avg_v_goal_kmh": np.mean(self.episodes_v_goal) * 3.6 if self.episodes_v_goal else 0.0,
+            "episode/avg_v_goal_diff_kmh": np.mean(
+                self.episodes_v_goal_diff) * 3.6 if self.episodes_v_goal_diff else 0.0,
+            "episode/avg_steering_magnitude": self.abs_w_no_curves_avg,
+            "episode/avg_steering_jerk": self.episode_steer_jerk_avg,
+            "episode/distance_advanced_meters": self.advanced_meters,
+            "episode/is_crashed": 1 if self.deviated > 0 else 0,
+            "episode/termination_code": term_code,
+            "episode/lane_invasions_count": inv_count,
+        })
+
+        tensorboard.update_text("episode/event_summary", summary_text, index=self.all_steps)
 
     def show_image(self, name, image):
         cv2.namedWindow(name, cv2.WINDOW_NORMAL)
@@ -2467,22 +3221,22 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
                     self.clients = [self.client]
                 self.towns = self.config["town"]
 
+                # Ensure towns is a list to avoid string iteration bugs
+                if not isinstance(self.towns, list):
+                    self.towns = [self.towns]
+                self.current_town_index = 0
+
                 self.worlds = []
                 self.world = None
-                #self.init_world()
+                # self.init_world()
                 self.load_any_world()
             except Exception as e:
                 logger.info(f"Waiting for CARLA server... after {e}")
                 traceback.print_exc()
-                # time.sleep(20)
+                time.sleep(5.0)
 
     def get_stacked_image(self, centers, ll_segment):
-        if self.detection_mode == "carla_perfect":
-            ll_segment_int8 = ll_segment
-        else:
-            ll_segment_int8 = (ll_segment * 255).astype(np.uint8)
-
-        height, width = ll_segment.shape
+        ll_segment_int8 = (ll_segment * 255).astype(np.uint8)
 
         ll_segment_all = [np.copy(ll_segment_int8), np.copy(ll_segment_int8), np.copy(ll_segment_int8)]
 
@@ -2509,7 +3263,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         return np.stack(ll_segment_all, axis=-1)
 
     def reconnect_to_carla(self):
-        # time.sleep(20)
+        time.sleep(5.0)
         self.clients = None
         try:
             self.initialize_carla()
@@ -2519,6 +3273,20 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             self.reconnect_to_carla()
 
     def update_all_tensorboard_stats(self):
+        import numpy as np
+
+        # Log the split metrics
+        avg_straight = np.mean(self.episodes_center_dist_straight) if self.episodes_center_dist_straight else 0.0
+        avg_curve = np.mean(self.episodes_center_dist_curve) if self.episodes_center_dist_curve else 0.0
+
+        if hasattr(self.tensorboard, 'update_stats_same_step'):
+            self.tensorboard.update_stats_same_step(**{
+                "episode/avg_error_straights": avg_straight,
+                "episode/avg_error_curves": avg_curve,
+                "episode/successful_curves": self.episode_successful_curves,
+                "episode/failed_curves": self.episode_failed_curves
+            })
+
         self.update_tensorboard_stats(self.tensorboard)
         # if self.spawn_points is None:
         #     return
@@ -2536,10 +3304,10 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         if states_above_threshold is None:
             states_above_threshold = 0
 
-        if (states_above_threshold > len(distances_error) - min_conf_states):  # salimos porque no detecta linea a la derecha
+        if (states_above_threshold > len(
+                distances_error) - min_conf_states):  # salimos porque no detecta linea a la derecha
             done = True
         return done, states_above_threshold
-
 
     def _filter_and_merge_lines(self, lines, angle_threshold=20):
         if lines is None:
@@ -2569,7 +3337,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
 
         return merged_lines
 
-    def detect_yolop_v2(self, raw_image):
+    def detect_yolop_v1(self, raw_image):
         # Standard resize to the native resolution YOLOPv2 expects
         # Ensure this matches the 640x384 or 640x640 your model was trained on
         raw_image = cv2.resize(raw_image, (640, 384))
@@ -2618,111 +3386,327 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
 
         return cleaned_mask
 
-    def detect_lane_detector(self, raw_image):
-        image_tensor = raw_image.transpose(2, 0, 1).astype('float32') / 255
-        x_tensor = torch.from_numpy(image_tensor).to("cuda").unsqueeze(0)
-        model_output = torch.softmax(self.lane_model.forward(x_tensor), dim=1).cpu().numpy()
-        return model_output
+    def extract_masks_from_semantic_image(self, semantic_image):
+        """
+        Extracts binary lane markings mask and drivable road mask from the CARLA
+        semantic segmentation camera image.
+        Supports:
+          1. CityScapesPalette RGB image:
+             - Lane markings: RGB (157, 234, 50)
+             - Road / Drivable: RGB (128, 64, 128)
+          2. Raw CARLA semantic tag IDs (Tag 6 = Lane markings, Tag 7 = Road).
+        Returns:
+          ll_segment (uint8, 0 or 255), da_seg (uint8, 0 or 255)
+        """
+        if semantic_image is None:
+            return None, None
 
-    def lane_detection_overlay(self, image, left_mask, right_mask):
-        res = np.copy(image)
-        # We show only points with probability higher than 0.5
-        res[left_mask > 0.5, :] = [255,0,0]
-        res[right_mask > 0.5,:] = [0, 0, 255]
-        return res
+        h, w = semantic_image.shape[:2]
 
-    def detect_lines(self, raw_image, prev_left_contour=None, prev_right_contour=None):
-        # YOLOPv2 gets a dedicated, simpler, more direct pipeline
-        if self.detection_mode == 'yolop_v2':
-            with torch.no_grad():
-                (ll_segment, distance_to_center, raw_center_lanes_normalized, _,
-                 raw_detection_image, extended_image, paths_image, points_for_extension, candidates_viz_from_tracker,
-                 best_left_raw, best_right_raw) = detect_lanes_yolop_v2_hybrid_agent(
-                    raw_image,
-                    reference_point=self.last_detected_point,
-                    prev_left_contour=prev_left_contour,
-                    prev_right_contour=prev_right_contour
-                )
-            if raw_center_lanes_normalized is not None and len(raw_center_lanes_normalized) > 0:
-                self.last_detected_point = raw_center_lanes_normalized[-1]
+        if len(semantic_image.shape) == 3 and semantic_image.shape[2] >= 3:
+            ch0 = semantic_image[:, :, 0]
+            ch1 = semantic_image[:, :, 1]
+            ch2 = semantic_image[:, :, 2]
 
-            if self.show_images:
-                # start_point = (50, 250)  # (x1, y)
-                # end_point = (550, 250)  # (x2, same y value)
-                #
-                # # Define color (B, G, R) and thickness
-                # color = 255  # Green
-                # thickness = 3
-                #
-                # # Draw the line
-                # cv2.line(raw_detection_image, start_point, end_point, color, thickness)
-                # self.show_image("raw_mask",  raw_detection_image)
-                self.show_image("lane_boundaries",  points_for_extension)
+            # Case A: RGB order (R=157, G=234, B=50)
+            lane_mask_rgb = (
+                    (np.abs(ch0.astype(np.int16) - 157) <= 15) &
+                    (np.abs(ch1.astype(np.int16) - 234) <= 15) &
+                    (np.abs(ch2.astype(np.int16) - 50) <= 15)
+            )
+            # Case B: BGR order (B=50, G=234, R=157)
+            lane_mask_bgr = (
+                    (np.abs(ch0.astype(np.int16) - 50) <= 15) &
+                    (np.abs(ch1.astype(np.int16) - 234) <= 15) &
+                    (np.abs(ch2.astype(np.int16) - 157) <= 15)
+            )
+            lane_mask_color = lane_mask_rgb | lane_mask_bgr
 
-            # Apply EMA filter to center_lanes_normalized
-            if self.ema_lane_points is None:
-                self.ema_lane_points = raw_center_lanes_normalized
+            # Road in CityScapes: R=128, G=64, B=128 (identical in RGB and BGR)
+            road_mask_color = (
+                    (np.abs(ch0.astype(np.int16) - 128) <= 15) &
+                    (np.abs(ch1.astype(np.int16) - 64) <= 15) &
+                    (np.abs(ch2.astype(np.int16) - 128) <= 15)
+            )
+
+            # Check for raw tag in first channel (or B/R)
+            lane_mask_tag = (ch0 == 6) | (ch2 == 6)
+            road_mask_tag = (ch0 == 7) | (ch2 == 7)
+
+            ll_mask = (lane_mask_color | lane_mask_tag).astype(np.uint8) * 255
+            da_mask = (road_mask_color | road_mask_tag).astype(np.uint8) * 255
+        else:
+            tag_channel = semantic_image if len(semantic_image.shape) == 2 else semantic_image[:, :, 0]
+            ll_mask = (tag_channel == 6).astype(np.uint8) * 255
+            da_mask = (tag_channel == 7).astype(np.uint8) * 255
+
+        return ll_mask, da_mask
+
+    def detect_lines_openpilot(self, raw_image):
+        """
+        Perception mode using comma.ai Openpilot (supercombo.onnx).
+        Predicts 3D ego-path waypoints directly from consecutive RGB frames and
+        projects them into 2D camera space using the environment's IPM homography.
+        """
+        self.used_drivable_fallback = 0
+        if raw_image is None:
+            return np.zeros((720, 1280), dtype=np.uint8), 1.0, [], None, None, None, None, None, None, None, None
+
+        res = detect_lanes_openpilot_agent(
+            raw_image,
+            source_fov_deg=self.camera_fov
+        )
+        (ll_segment, distance_to_center, center_lanes, _, _, _,
+         paths_image_rgb, _, _, _, _, self.used_drivable_fallback, da_seg, bev_debug_img) = res[:14]
+
+        if center_lanes is not None and len(center_lanes) > 0:
+            self.last_detected_point = center_lanes[-1]
+
+        self.masked_ll_segment = ll_segment.copy()
+
+        paths_image_bgr = cv2.cvtColor(paths_image_rgb, cv2.COLOR_RGB2BGR) if paths_image_rgb is not None else None
+        if self.enable_gui:
+            if paths_image_bgr is not None:
+                mode_text = "MODE: OPENPILOT SUPERCOMBO"
+                (tw, th), _ = cv2.getTextSize(mode_text, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
+                cv2.rectangle(paths_image_bgr, (15, 15), (25 + tw, 35 + th), (0, 0, 0), -1)
+                cv2.putText(paths_image_bgr, mode_text, (20, 25 + th), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
+                self.show_image('overlayed_image', paths_image_bgr)
+
+        return (
+            ll_segment,
+            distance_to_center,
+            center_lanes,
+            paths_image_bgr,
+            paths_image_bgr,
+            None,
+            None,
+            None,
+            None,
+            None,
+            da_seg
+        )
+
+    def get_stable_lane_lines(self, segment_length: int = 80,
+                              opposite: bool = False,
+                              exclude_junctions: bool = False,
+                              only_turns: bool = False):
+        """
+        Returns a stable rolling lane polyline from CARLA waypoints.
+        """
+        if self.lane_points is None or self.step_count < 30:
+            wp = self.map.get_waypoint(
+                self.car.get_transform().location,
+                project_to_road=True,
+                lane_type=carla.LaneType.Driving,
+            )
+            center, left_b, right_b, last_wp = create_lane_lines(
+                wp, opposite=opposite,
+                exclude_junctions=exclude_junctions,
+                only_turns=only_turns)
+
+            self.lane_points = {
+                "center": center.tolist(),
+                "last_wp": last_wp
+            }
+
+        while len(self.lane_points["center"]) < 90:
+            last_wp = self.lane_points["last_wp"]
+            next_wps = last_wp.previous(1.0) if opposite else last_wp.next(1.0)
+            if not next_wps:
+                break
+
+            new_wp = next_wps[0]
+            self.lane_points["last_wp"] = new_wp
+            center_np = carla_vec_to_np_array(new_wp.transform.location)
+            self.lane_points["center"].append(center_np.tolist())
+
+        center_arr = np.asarray(self.lane_points["center"])
+        return center_arr, self.lane_points["last_wp"]
+
+    def detect_lines_carla_perfect_center(self, raw_image, num_points=None):
+        """
+        Ground-truth lane center detection using CARLA map waypoints projected into camera space.
+        """
+        num_points = num_points or self.num_points
+        self.used_drivable_fallback = 0
+
+        if getattr(self, "use_aligned_yolop_camera", False):
+            h, w = 720, 1280
+            ll_segment = np.zeros((h, w), dtype=np.uint8) if raw_image is None else cv2.cvtColor(cv2.resize(raw_image, (w, h)), cv2.COLOR_BGR2GRAY)
+            trafo_matrix_global_to_camera = get_matrix_global(self.car, self.trafo_matrix_vehicle_to_cam)
+            k_mat = get_intrinsic_matrix(self.camera_fov, w, h)
+            interp_start_y = 720
+        else:
+            h, w = 512, 640
+            ll_segment = np.zeros((h, w), dtype=np.uint8) if raw_image is None else cv2.cvtColor(cv2.resize(raw_image, (w, h)), cv2.COLOR_BGR2GRAY)
+            trafo_matrix_global_to_camera = get_matrix_global(self.car, self.legacy_trafo_matrix_vehicle_to_cam)
+            k_mat = get_intrinsic_matrix(getattr(self, "legacy_camera_fov", 90), w, h)
+            interp_start_y = 640
+
+        _, center_distance, alignment = self.get_lane_position(self.car, self.map)
+        opposite = alignment < 0.5
+
+        center_list, _ = self.get_stable_lane_lines(opposite=opposite)
+
+        if center_list is None or len(center_list) < 2:
+            interpolated_center = np.full((num_points, 2), NO_DETECTED, dtype=np.float32)
+        else:
+            projected_center = project_polyline(
+                center_list, trafo_matrix_global_to_camera, k_mat, image_shape=(h, w)
+            ).astype(np.int32)
+
+            if getattr(self, "use_aligned_yolop_camera", False):
+                mask = np.array([-w <= pt[0] < 2 * w and 0 <= pt[1] < h for pt in projected_center])
             else:
-                current_points = np.array(raw_center_lanes_normalized)
-                prev_ema_points = np.array(self.ema_lane_points)
+                mask = np.array([0 <= pt[0] < w and 0 <= pt[1] < h for pt in projected_center])
 
-                if current_points.shape == prev_ema_points.shape:
-                    self.ema_lane_points = (self.EMA_ALPHA * current_points + (1 - self.EMA_ALPHA) * prev_ema_points).tolist()
+            if np.sum(mask) < 2:
+                interpolated_center = np.full((num_points, 2), NO_DETECTED, dtype=np.float32)
+            else:
+                visible_center = projected_center[mask]
+                first_true_index = int(np.argmax(mask))
+                self.lane_points["center"] = self.lane_points["center"][first_true_index:]
+                interpolated_center = interpolate_lane_points(visible_center, num_points, start_y=interp_start_y)
+
+            if self.lane_points is not None and len(self.lane_points["center"]) < 30:
+                self.lane_points = None
+
+        if interpolated_center is not None and len(interpolated_center) > 0:
+            self.last_detected_point = interpolated_center[-1]
+
+        self.masked_ll_segment = ll_segment.copy()
+
+        paths_image = None
+        if self.enable_gui and raw_image is not None:
+            paths_image = raw_image.copy()
+            for pt in interpolated_center:
+                if pt[0] != NO_DETECTED:
+                    cv2.circle(paths_image, (int(pt[0]), int(pt[1])), 5, (255, 0, 255), -1)
+            mode_text = "MODE: CARLA PERFECT CENTER (GT)"
+            (tw, th), _ = cv2.getTextSize(mode_text, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
+            cv2.rectangle(paths_image, (15, 15), (25 + tw, 35 + th), (0, 0, 0), -1)
+            cv2.putText(paths_image, mode_text, (20, 25 + th), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
+            self.show_image('overlayed_image', paths_image)
+
+        return (
+            np.zeros((h, w), dtype=np.uint8),
+            float(center_distance),
+            interpolated_center,
+            paths_image,
+            paths_image,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+
+    def detect_lines(self, raw_image, prev_left_contour=None, prev_right_contour=None, perception_model='yolop',
+                     force_drivable_fallback=False):
+        # Dynamically set camera parameters for precise geometry and lane reconstruction
+        from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import set_camera_config, CameraConfig, \
+            detect_lanes_yolop_clean_optimized_agent, init_ipm_for_fov
+
+        # Now using wider FOV, camera configuration should reflect it.
+        # It's currently mapped as 140 FOV in the initialization.
+        if self.front_camera_1_5.sensor_options.get("fov") in ["110", "140"]:
+            set_camera_config(CameraConfig.NEW_CAM)
+        else:
+            set_camera_config(CameraConfig.OLD_CAM)
+
+        cam_h, cam_w = raw_image.shape[:2]
+        cam_fov = float(self.front_camera_1_5.sensor_options.get("fov", getattr(self, "legacy_camera_fov", 90)))
+        if getattr(self, "use_aligned_yolop_camera", False):
+            init_ipm_for_fov(
+                fov_deg=cam_fov,
+                pitch_deg=-15.0,
+                cam_z=2.5,
+                cam_x=1.5,
+                W=float(cam_w),
+                H=float(cam_h),
+            )
+        else:
+            init_ipm_for_fov(
+                fov_deg=cam_fov,
+                pitch_deg=-3.0,
+                cam_z=3.0,
+                cam_x=-2.0,
+                W=float(cam_w),
+                H=float(cam_h),
+            )
+
+        self.used_drivable_fallback = 0
+        da_seg = None
+
+        with torch.no_grad():
+            res = detect_lanes_yolop_clean_optimized_agent(
+                raw_image,
+                reference_point=self.last_detected_point,
+                prev_left_contour=prev_left_contour,
+                prev_right_contour=prev_right_contour,
+                capture_broken_imgs=self.capture_broken_imgs,
+                force_drivable_fallback=force_drivable_fallback
+            )
+            # Slice the first 13 elements to safely ignore any extra debug returns (index 13, 14, etc.)
+            (ll_segment, distance_to_center, center_lanes, _,
+             raw_detection_image, extended_image, paths_image, points_for_extension, candidates_viz_from_tracker,
+             self.used_drivable_fallback, da_seg, _, _) = res[:13]
+            best_left_raw, best_right_raw = None, None
+            self.used_drivable_fallback = int(bool(self.used_drivable_fallback))
+
+        if center_lanes is not None and len(center_lanes) > 0:
+            self.last_detected_point = center_lanes[-1]
+
+        self.masked_ll_segment = ll_segment.copy()
+
+        if self.enable_gui:
+            if paths_image is not None:
+                if bool(np.any(getattr(self, 'used_drivable_fallback', 0))):
+                    mode_text = "MODE: FALLBACK TO DRIVABLE AREA"
                 else:
-                    self.ema_lane_points = raw_center_lanes_normalized
+                    num_lines = sum([1 for l in [best_left_raw, best_right_raw] if l is not None and len(l) > 0])
+                    mode_text = f"MODE: {num_lines}-LINE(S) PRIORITY"
 
-            center_lanes_normalized = self.ema_lane_points
+                # Draw a background box for readability
+                (tw, th), _ = cv2.getTextSize(mode_text, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
+                cv2.rectangle(paths_image, (15, 15), (25 + tw, 35 + th), (0, 0, 0), -1)
+                cv2.putText(paths_image, mode_text, (20, 25 + th), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
 
-            self.masked_ll_segment = ll_segment.copy()
+                self.show_image('overlayed_image', paths_image)
+            else:
+                overlay_image = raw_image.copy()
+                if raw_detection_image is not None:
+                    if len(raw_detection_image.shape) == 3:
+                        mask = raw_detection_image[:, :, 0] > 128
+                    else:
+                        mask = raw_detection_image > 128
 
-            visible_mask = cv2.normalize(ll_segment, None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
-            valid_points = [p for p in center_lanes_normalized if p[0] != self.NON_DETECTED and p[0] != 0]
-            overlay_image = raw_image.copy()
-            
-            # --- LETTERBOX UN-PADDING FOR MASK ---
-            # Replicate the letterbox math to accurately un-pad the square/padded mask back to the original 16:9 image
-            h_orig, w_orig = overlay_image.shape[:2]
-            h_padded, w_padded = visible_mask.shape[:2]
-            
-            scale = min(w_padded / w_orig, h_padded / h_orig)
-            new_w = int(w_orig * scale)
-            new_h = int(h_orig * scale)
-            x_offset = (w_padded - new_w) // 2
-            y_offset = (h_padded - new_h) // 2
-            
-            # 1. Crop the padding out of the padded mask
-            cropped_mask = visible_mask[y_offset:y_offset + new_h, x_offset:x_offset + new_w]
-            
-            # 2. Resize the cropped mask back to the EXACT original raw image dimensions
-            visible_mask_resized = cv2.resize(cropped_mask, (w_orig, h_orig), interpolation=cv2.INTER_NEAREST)
-            
-            mask = visible_mask_resized > 128
-            if np.any(mask):
-                overlay_image[mask] = [0, 255, 255]
+                    if np.any(mask):
+                        h, w = overlay_image.shape[:2]
+                        mask = cv2.resize(mask.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
+                        overlay_image[mask] = [0, 255, 255]
 
-            # The points returned from the perception script are already scaled back to the original image space.
-            # We no longer need to apply w_scale or h_scale here.
-            valid_points_resized = [(int(p[0]), int(p[1])) for p in valid_points]
+                if center_lanes is not None:
+                    for point in center_lanes:
+                        cv2.circle(overlay_image, (int(point[0]), int(point[1])), 5, (255, 0, 255), -1)
 
-            for point in valid_points_resized:
-                cv2.circle(overlay_image, (int(point[0]), int(point[1])), 5, (255, 0, 255), -1)
-
-            detections_image = cv2.cvtColor(visible_mask, cv2.COLOR_GRAY2BGR)
-            # For the resized detections_image (640x384), we DO need to scale them DOWN if they are in original resolution
-            h_orig, w_orig, _ = raw_image.shape
-            h_resized, w_resized = visible_mask.shape
-            w_scale_down = w_resized / w_orig
-            h_scale_down = h_resized / h_orig
-            
-            for pt in valid_points:
-                scaled_down_pt = (int(pt[0] * w_scale_down), int(pt[1] * h_scale_down))
-                cv2.circle(detections_image, scaled_down_pt, 4, (255, 0, 255), -1)
-
-            if self.visualize:
                 self.show_image('overlayed_image', overlay_image)
 
-            return ll_segment, distance_to_center, center_lanes_normalized, paths_image, candidates_viz_from_tracker, None, None, None, best_left_raw, best_right_raw
+            if raw_detection_image is not None:
+                self.show_image('raw_detection', raw_detection_image)
 
+            # Optional: Render the extra 2D camera drivable area if returned
+            if len(res) >= 15 and res[14] is not None:
+                self.show_image('drivable_area_2d', res[14])
+
+            from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import get_last_bev_debug_image
+            bev_image = get_last_bev_debug_image()
+            if bev_image is not None:
+                self.show_image('bev_projection', bev_image)
+
+        return ll_segment, distance_to_center, center_lanes, paths_image, candidates_viz_from_tracker, None, None, None, best_left_raw, best_right_raw, da_seg
 
     def monitor_center_distance(self, action, center_distance):
         if center_distance < 0.05:
@@ -2735,9 +3719,9 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             self.throttle_action_variance_no_curves += delta * delta2
             if self.step_count_no_curves > 1:
                 self.throttle_action_std_dev_no_curves = (
-                                 self.throttle_action_variance_no_curves / (
-                                     self.step_count_no_curves - 1)
-                         ) ** 0.5
+                                                                 self.throttle_action_variance_no_curves / (
+                                                                 self.step_count_no_curves - 1)
+                                                         ) ** 0.5
             else:
                 self.throttle_action_std_dev_no_curves = 0.0  # Not enough data yet
             # --- Absolute angular velocity (action[1]) average ---
@@ -2755,7 +3739,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             self.throttle_action_variance_curves += delta * delta2
             if self.step_count_curves > 1:
                 self.throttle_action_std_dev_curves = (self.throttle_action_variance_curves / (
-                            self.step_count_curves - 1)) ** 0.5
+                        self.step_count_curves - 1)) ** 0.5
             else:
                 self.throttle_action_std_dev_curves = 0.0  # Not enough data yet
 
@@ -2768,12 +3752,14 @@ def init_client(ip, port):
     client.set_timeout(20.0)
     return client
 
+
 def get_car_location_tag(transform):
     location = transform.location
     rotation = transform.rotation
     x, y, z = location.x, location.y, location.z
     pitch, roll, yaw = rotation.pitch, rotation.roll, rotation.yaw
     return f"x{int(x)}_y{int(y)}_z{int(z)}_p{int(pitch)}_r{int(roll)}_y{int(yaw)}";
+
 
 def carla_vec_to_np_array(vec):
     """

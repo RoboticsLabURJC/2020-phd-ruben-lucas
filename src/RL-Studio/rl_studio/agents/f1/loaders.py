@@ -1,11 +1,157 @@
 # This file contains all clasess to parser parameters from config.yaml into training RL
 
 
+# Terminology Homogenization Mapping (New Cohesive Names -> Legacy Internal Names)
+BACKBONE_MAPPING = {
+    'yolop_v1': 'yolop',
+    'yolop_v2': 'yolop_v2',
+    'segformer_hybrid': 'segformer',
+    'segformer_lines': 'segformer_lines'
+}
+
+STRATEGY_MAPPING = {
+    'hybrid_tracking': 'yolop_v1',
+    'clean_optimized_tracking': 'yolop_v1_clean_optimized',
+    'drivable_only_tracking': 'yolop_v1_drivable',
+    'raw_line_tracking': 'yolop_v1_raw'
+}
+
 def load_common_env_params(environment, config):
     ###### Hot Reload
     environment["debug_waypoints"] = config["hot_reload_settings"].get("debug_waypoints", False)
     environment["show_monitoring"] = config["hot_reload_settings"].get("show_monitoring")
-    environment["visualize"] = config["hot_reload_settings"]["visualize"]
+    environment["visualize"] = config["hot_reload_settings"].get("visualize", True)
+    environment["enable_gui"] = config["hot_reload_settings"].get("enable_gui", config["hot_reload_settings"].get("visualize", True))
+    
+    # Load and map network_backbone with backward compatibility
+    backbone = config["settings"].get("network_backbone", config["settings"].get("perception_model", "yolop"))
+    environment["perception_model"] = BACKBONE_MAPPING.get(backbone, backbone)
+
+    # Speed Planner selection (supporting settings override or environment config)
+    v_env_set = config["settings"].get("environment_set", "carla_environments")
+    v_env = config["settings"].get("env", "follow_lane")
+    
+    environment["v_goal_planner"] = config["settings"].get(
+        "v_goal_planner",
+        config.get(v_env_set, {}).get(v_env, {}).get("v_goal_planner", "default")
+    )
+    environment["reward_mode"] = config["settings"].get(
+        "reward_mode",
+        config.get(v_env_set, {}).get(v_env, {}).get("reward_mode", "default")
+    )
+
+    # Telemetry logging switch
+    environment["show_telemetry"] = config["settings"].get("show_telemetry", False)
+    
+    # Custom perception bypass parameters
+    environment["filter_noise"] = config["settings"].get("filter_noise", False)
+    environment["smooth_output"] = config["settings"].get("smooth_output", False)
+    environment["delay_compensation"] = config["settings"].get("delay_compensation", False)
+    environment["randomize_action_delay"] = config["settings"].get("randomize_action_delay", False)
+    environment["min_action_delay"] = config["settings"].get("min_action_delay", 0.0)
+    environment["max_action_delay"] = config["settings"].get("max_action_delay", 0.0)
+    environment["town_switch_interval"] = config["settings"].get("town_switch_interval", 5)
+    environment["postprocessing_strategy"] = config["settings"].get(
+        "postprocessing_strategy",
+        config.get(v_env_set, {}).get(v_env, {}).get("postprocessing_strategy", "yolop")
+    )
+    environment["camera_fov"] = config["settings"].get("camera_fov", 120)
+    environment["use_aligned_yolop_camera"] = config["settings"].get("use_aligned_yolop_camera", False)
+
+    # JSRL Guide Policy parameters
+    environment["master_used_drivable_fallback"] = config["settings"].get(
+        "master_used_drivable_fallback",
+        config.get(v_env_set, {}).get(v_env, {}).get("master_used_drivable_fallback", False)
+    )
+    environment["use_bev_metric_obs"] = config["settings"].get(
+        "use_bev_metric_obs",
+        config.get(v_env_set, {}).get(v_env, {}).get("use_bev_metric_obs", True)
+    )
+    environment["use_legacy_perfect_obs"] = config["settings"].get(
+        "use_legacy_perfect_obs",
+        config.get(v_env_set, {}).get(v_env, {}).get("use_legacy_perfect_obs", False)
+    )
+    environment["use_v_lead_obs"] = config["settings"].get(
+        "use_v_lead_obs",
+        config.get(v_env_set, {}).get(v_env, {}).get("use_v_lead_obs", False)
+    )
+    environment["lidar_max_distance"] = config["settings"].get(
+        "lidar_max_distance",
+        config.get(v_env_set, {}).get(v_env, {}).get("lidar_max_distance", 50.0)
+    )
+    environment["jsrl_guide_mode"] = config["settings"].get(
+        "jsrl_guide_mode",
+        config.get(v_env_set, {}).get(v_env, {}).get("jsrl_guide_mode", "tm")
+    )
+    environment["jsrl_guide_model_path"] = config["settings"].get(
+        "jsrl_guide_model_path",
+        config.get(v_env_set, {}).get(v_env, {}).get("jsrl_guide_model_path", "")
+    )
+    environment["jsrl_initial_horizon"] = config["settings"].get(
+        "jsrl_initial_horizon",
+        config.get(v_env_set, {}).get(v_env, {}).get("jsrl_initial_horizon", 250)
+    )
+    environment["jsrl_horizon_step"] = config["settings"].get(
+        "jsrl_horizon_step",
+        config.get(v_env_set, {}).get(v_env, {}).get("jsrl_horizon_step", 50)
+    )
+    environment["jsrl_tm_speed_diff"] = config["settings"].get(
+        "jsrl_tm_speed_diff",
+        config.get(v_env_set, {}).get(v_env, {}).get("jsrl_tm_speed_diff", -10.0)
+    )
+    environment["ttc_constraint_thresh"] = config["settings"].get(
+        "ttc_constraint_thresh",
+        config.get(v_env_set, {}).get(v_env, {}).get("ttc_constraint_thresh", 3.0)
+    )
+    environment["d_standstill_min"] = config["settings"].get(
+        "d_standstill_min",
+        config.get(v_env_set, {}).get(v_env, {}).get("d_standstill_min", 4.0)
+    )
+    environment["t_headway_des"] = config["settings"].get(
+        "t_headway_des",
+        config.get(v_env_set, {}).get(v_env, {}).get("t_headway_des", 1.5)
+    )
+    environment["lane_tolerance_m"] = config["settings"].get(
+        "lane_tolerance_m",
+        config.get(v_env_set, {}).get(v_env, {}).get("lane_tolerance_m", 0.35)
+    )
+    environment["ttc_cost_limit"] = config["settings"].get(
+        "ttc_cost_limit",
+        config.get(v_env_set, {}).get(v_env, {}).get("ttc_cost_limit", 0.05)
+    )
+    environment["lane_cost_limit"] = config["settings"].get(
+        "lane_cost_limit",
+        config.get(v_env_set, {}).get(v_env, {}).get("lane_cost_limit", 0.05)
+    )
+    environment["lambda_init"] = config["settings"].get(
+        "lambda_init",
+        config.get(v_env_set, {}).get(v_env, {}).get("lambda_init", 0.5)
+    )
+    environment["lambda_lr"] = config["settings"].get(
+        "lambda_lr",
+        config.get(v_env_set, {}).get(v_env, {}).get("lambda_lr", 0.001)
+    )
+
+    # Safety Shield parameters (Wang & Althoff, 2024 / Alshiekh et al., 2018)
+    environment["shield_d_margin"] = config["settings"].get("shield_d_margin", 4.0)
+    environment["shield_tau"] = config["settings"].get("shield_tau", 1.2)
+    environment["shield_a_brake_max"] = config["settings"].get("shield_a_brake_max", 5.0)
+    environment["shield_a_max"] = config["settings"].get("shield_a_max", 3.0)
+    environment["shield_intervention_penalty"] = config["settings"].get("shield_intervention_penalty", 0.5)
+
+    # Expert Demonstration (Replay Buffer Seeding) parameters
+    expert_cfg = config["settings"].get("expert_demonstration", {})
+    if isinstance(expert_cfg, dict):
+        environment["expert_demonstration"] = (config["settings"].get("mode") == "expert_demonstration") or expert_cfg.get("enabled", False)
+        environment["expert_warmup_steps"] = expert_cfg.get("num_warmup_steps", config["settings"].get("expert_warmup_steps", 30000))
+        environment["expert_pretrain_steps"] = expert_cfg.get("pretrain_epochs", config["settings"].get("expert_pretrain_steps", 10000))
+        environment["expert_speed_diff"] = expert_cfg.get("target_speed_diff", config["settings"].get("expert_speed_diff", -10))
+    else:
+        environment["expert_demonstration"] = (config["settings"].get("mode") == "expert_demonstration") or bool(expert_cfg)
+        environment["expert_warmup_steps"] = config["settings"].get("expert_warmup_steps", 30000)
+        environment["expert_pretrain_steps"] = config["settings"].get("expert_pretrain_steps", 10000)
+        environment["expert_speed_diff"] = config["settings"].get("expert_speed_diff", -10)
+
 
 class LoadAlgorithmParams:
     """
@@ -14,35 +160,41 @@ class LoadAlgorithmParams:
 
     def __init__(self, config):
         algorithm = config["settings"]["algorithm"]
-        if algorithm in ("sac", "sac_2"):
-            self.gamma = config["algorithm"][algorithm]["gamma"]
-            self.std_dev = config["algorithm"][algorithm]["std_dev"]
-            self.model_name = config["algorithm"][algorithm]["model_name"]
-            self.episodes_update = config["algorithm"][algorithm]["episodes_update"]
-            self.actor_lr = config["algorithm"][algorithm]["actor_lr"]
-            self.critic_lr = config["algorithm"][algorithm]["critic_lr"]
+        if algorithm in ("sac", "sac_2", "sac_jsrl"):
+            algo_key = "sac" if (algorithm == "sac_jsrl" and "sac_jsrl" not in config.get("algorithm", {})) else algorithm
+            algo_dict = config.get("algorithm", {}).get(algo_key, {})
+            self.gamma = algo_dict.get("gamma", 0.99)
+            self.std_dev = algo_dict.get("std_dev", config.get("settings", {}).get("initial_std_w", 0.15))
+            self.model_name = algo_dict.get("model_name", "sac_model")
+            self.episodes_update = algo_dict.get("episodes_update", 0)
+            self.actor_lr = algo_dict.get("actor_lr", 0.0001)
+            self.critic_lr = algo_dict.get("critic_lr", 0.0002)
+            self.tau = algo_dict.get("tau", 0.002)
+            self.replay_memory_size = algo_dict.get("replay_memory_size", 50000)
 
         if algorithm in ("ddpg", "ddpg_2", "td3"):
-            self.gamma = config["algorithm"][algorithm]["gamma"]
-            self.tau = config["algorithm"][algorithm]["tau"]
-            self.std_dev = config["algorithm"][algorithm]["std_dev"]
-            self.model_name = config["algorithm"][algorithm]["model_name"]
-            self.buffer_capacity = config["algorithm"][algorithm]["buffer_capacity"]
-            self.batch_size = config["algorithm"][algorithm]["batch_size"]
-            self.critic_lr = config["algorithm"][algorithm]["critic_lr"]
-            self.policy_delay = config["algorithm"][algorithm].get("policy_delay", 1)
-            self.policy_noise = config["algorithm"][algorithm].get("policy_noise", 0.0)
+            algo_dict = config.get("algorithm", {}).get(algorithm, {})
+            self.gamma = algo_dict.get("gamma", 0.99)
+            self.tau = algo_dict.get("tau", 0.002)
+            self.std_dev = algo_dict.get("std_dev", config.get("settings", {}).get("initial_std_w", 0.15))
+            self.model_name = algo_dict.get("model_name", f"{algorithm}_model")
+            self.buffer_capacity = algo_dict.get("buffer_capacity", 50000)
+            self.batch_size = algo_dict.get("batch_size", 256)
+            self.critic_lr = algo_dict.get("critic_lr", 0.0002)
+            self.policy_delay = algo_dict.get("policy_delay", 1)
+            self.policy_noise = algo_dict.get("policy_noise", 0.0)
 
         if algorithm == "ppo_continuous":
-            self.gamma = config["algorithm"]["ppo"]["gamma"]
-            self.std_dev = config["algorithm"]["ppo"]["std_dev"]
-            self.model_name = config["algorithm"]["ppo"]["model_name"]
-            self.episodes_update = config["algorithm"]["ppo"]["episodes_update"]
-            self.batch_size = config["algorithm"]["ppo"]["batch_size"]
-            self.actor_lr = config["algorithm"]["ppo"]["actor_lr"]
-            self.critic_lr = config["algorithm"]["ppo"]["critic_lr"]
-            self.epsilon = config["algorithm"]["ppo"]["epsilon"]
-            self.ent_coef = config["algorithm"]["ppo"].get("ent_coef", 0.02)
+            algo_dict = config.get("algorithm", {}).get("ppo", {})
+            self.gamma = algo_dict.get("gamma", 0.99)
+            self.std_dev = algo_dict.get("std_dev", config.get("settings", {}).get("initial_std_w", 0.15))
+            self.model_name = algo_dict.get("model_name", "ppo_model")
+            self.episodes_update = algo_dict.get("episodes_update", 0)
+            self.batch_size = algo_dict.get("batch_size", 256)
+            self.actor_lr = algo_dict.get("actor_lr", 0.0001)
+            self.critic_lr = algo_dict.get("critic_lr", 0.0002)
+            self.epsilon = algo_dict.get("epsilon", 0.2)
+            self.ent_coef = algo_dict.get("ent_coef", 0.02)
 
         if algorithm == "a2c":
             self.gamma = config["algorithm"]["a2c"]["gamma"]
@@ -158,13 +310,16 @@ class LoadGlobalParams:
         self.algorithm = config["settings"]["algorithm"]
         self.agent = config["settings"]["agent"]
         self.framework = config["settings"]["framework"]
-        self.models_dir = f"{config['settings']['models_dir']}/{config['settings']['task']}_{config['settings']['algorithm']}_{config['settings']['agent']}_{config['settings']['framework']}"
-        self.logs_tensorboard_dir = f"{config['settings']['logs_dir']}/{config['settings']['mode']}/{config['settings']['task']}_{config['settings']['algorithm']}_{config['settings']['agent']}_{config['settings']['framework']}/TensorBoard"
-        self.logs_dir = f"{config['settings']['logs_dir']}/{config['settings']['mode']}/{config['settings']['task']}_{config['settings']['algorithm']}_{config['settings']['agent']}_{config['settings']['framework']}/logs"
-        self.metrics_data_dir = f"{config['settings']['metrics_dir']}/{config['settings']['mode']}/{config['settings']['task']}_{config['settings']['algorithm']}_{config['settings']['agent']}_{config['settings']['framework']}/data"
-        self.metrics_graphics_dir = f"{config['settings']['metrics_dir']}/{config['settings']['mode']}/{config['settings']['task']}_{config['settings']['algorithm']}_{config['settings']['agent']}_{config['settings']['framework']}/graphics"
-        self.recorders_carla_dir = f"{config['settings']['recorder_carla_dir']}/{config['settings']['mode']}/{config['settings']['task']}_{config['settings']['algorithm']}_{config['settings']['agent']}_{config['settings']['framework']}"
+        self.env_name = config["settings"]["env"]
+        models_algo = "sac" if self.algorithm == "sac_jsrl" else self.algorithm
+        self.models_dir = f"{config['settings']['models_dir']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}"
+        self.logs_tensorboard_dir = f"{config['settings']['logs_dir']}/{config['settings']['mode']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}/TensorBoard"
+        self.logs_dir = f"{config['settings']['logs_dir']}/{config['settings']['mode']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}/logs"
+        self.metrics_data_dir = f"{config['settings']['metrics_dir']}/{config['settings']['mode']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}/data"
+        self.metrics_graphics_dir = f"{config['settings']['metrics_dir']}/{config['settings']['mode']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}/graphics"
+        self.recorders_carla_dir = f"{config['settings']['recorder_carla_dir']}/{config['settings']['mode']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}"
         self.training_time = config["settings"]["training_time"]
+        self.enable_logs_episode = config["settings"].get("enable_logs_episode", True)
         ####### States
         self.states = config["settings"]["states"]
         self.states_set = config["states"][self.states]
@@ -213,6 +368,8 @@ class LoadEnvVariablesDQNGazebo:
         ]
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
         self.environment["retrain_dqn_tf_model_name"] = config["retraining"]["dqn"][
             "retrain_dqn_tf_model_name"
         ]
@@ -294,9 +451,10 @@ class LoadEnvVariablesDQNGazebo:
         self.environment["punish_ineffective_vel"] = config["settings"]["reward_params"]["punish_ineffective_vel"]
         self.environment["punish_zig_zag_value"] = config["settings"]["reward_params"]["punish_zig_zag_value"]
         self.environment["punish_deviation"] = config["settings"]["reward_params"]["punish_deviation"]
-        self.environment["punish_braking"] = config["settings"]["reward_params"]["punish_braking"]
+        self.environment["deviation_importance"] = config["settings"]["reward_params"]["deviation_importance"]
         self.environment["reward_function_tuning"] = config["settings"]["reward_params"]["function"]
         self.environment["beta_1"] = config["settings"]["reward_params"]["beta_1"]
+        self.environment["use_ground_truth_for_v"] = config["settings"].get("use_ground_truth_for_v", False)
         self.environment["sleep"] = config[self.environment_set][self.env][
             "sleep"
         ]
@@ -338,13 +496,16 @@ class LoadEnvVariablesDDPGGazebo:
         self.environment["punish_ineffective_vel"] = config["settings"]["reward_params"]["punish_ineffective_vel"]
         self.environment["punish_zig_zag_value"] = config["settings"]["reward_params"]["punish_zig_zag_value"]
         self.environment["punish_deviation"] = config["settings"]["reward_params"]["punish_deviation"]
-        self.environment["punish_braking"] = config["settings"]["reward_params"]["punish_braking"]
+        self.environment["deviation_importance"] = config["settings"]["reward_params"]["deviation_importance"]
         self.environment["reward_function_tuning"] = config["settings"]["reward_params"]["function"]
         self.environment["beta_1"] = config["settings"]["reward_params"]["beta_1"]
+        self.environment["use_ground_truth_for_v"] = config["settings"].get("use_ground_truth_for_v", False)
 
 
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
         self.environment["retrain_ddpg_tf_actor_model_name"] = f"{config['retraining']['ddpg']['retrain_model_name']}/ACTOR"
         self.environment["retrain_ddpg_tf_critic_model_name"] = f"{config['retraining']['ddpg']['retrain_model_name']}/CRITIC"
         self.environment["inference_ddpg_tf_actor_model_name"] = config["inference"][
@@ -456,18 +617,23 @@ class LoadEnvVariablesManualCarla:
         self.environment["algorithm"] = config["settings"]["algorithm"]
         self.environment["task"] = config["settings"]["task"]
         self.environment["stage"] = config["settings"].get("stage")
+        self.environment["capture_broken_imgs"] = config["settings"].get("capture_broken_imgs", False)
+        self.environment["save_every_n_steps"] = config["settings"].get("save_every_n_steps", 0)
         self.environment["projected_x_row"] = config["states"][self.states].get("projected")
         self.environment["framework"] = config["settings"]["framework"]
         self.environment["punish_ineffective_vel"] = config["settings"]["reward_params"]["punish_ineffective_vel"]
-        self.environment["punish_braking"] = config["settings"]["reward_params"].get("punish_braking")
+        self.environment["deviation_importance"] = config["settings"]["reward_params"].get("deviation_importance")
         self.environment["punish_zig_zag_value"] = config["settings"]["reward_params"]["punish_zig_zag_value"]
         self.environment["punish_deviation"] = config["settings"]["reward_params"]["punish_deviation"]
         self.environment["reward_function_tuning"] = config["settings"]["reward_params"]["function"]
         self.environment["beta_1"] = config["settings"]["reward_params"]["beta_1"]
+        self.environment["use_ground_truth_for_v"] = config["settings"].get("use_ground_truth_for_v", False)
 
 
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
         self.environment["retrain_manual_tf_model_name"] = f"{config['retraining']['manual']['retrain_manual_tf_model_name']}"
         self.environment["inference_manual_tf_actor_model_name"] = config["inference"][
             "manual"
@@ -500,6 +666,9 @@ class LoadEnvVariablesManualCarla:
         self.environment["save_every_step"] = config[self.environment_set][self.env][
             "save_every_step"
         ]
+        self.environment["town_switch_interval"] = config[self.environment_set][self.env].get(
+            "town_switch_interval", 5
+        )
         self.environment["init_pose"] = config[self.environment_set][self.env][
             "init_pose"
         ]
@@ -517,7 +686,9 @@ class LoadEnvVariablesManualCarla:
         self.environment["sync"] = config[self.environment_set][self.env]["sync"]
         self.environment["reset_threshold"] = config[self.environment_set][self.env].get("reset_threshold")
         self.environment["spawn_points"] = config[self.environment_set][self.env].get("spawn_points")
-        self.environment["detection_mode"] = config[self.environment_set][self.env]["detection_mode"]
+        self.environment["eval_poses"] = config[self.environment_set][self.env].get("eval_poses")
+        strategy = config[self.environment_set][self.env].get("postprocessing_strategy", config[self.environment_set][self.env].get("detection_mode", "yolop_v1"))
+        self.environment["detection_mode"] = STRATEGY_MAPPING.get(strategy, strategy)
         self.environment["waypoints_meters"] = config[self.environment_set][self.env][
             "waypoints_meters"
         ]
@@ -573,9 +744,11 @@ class LoadEnvVariablesManualCarla:
         self.environment["min_reward"] = config["rewards"][self.rewards]["min_reward"]
 
         # CARLA
-        self.environment["carla_server"] = config["carla"]["carla_server"]
-        self.environment["carla_client"] = config["carla"]["carla_client"]
-        self.environment["manager_port"] = config["carla"]["manager_port"]
+        carla_cfg = config.get("carla", {})
+        self.environment["carla_server"] = carla_cfg.get("carla_server", "localhost")
+        self.environment["carla_client"] = carla_cfg.get("carla_client", 2000)
+        self.environment["manager_port"] = carla_cfg.get("manager_port", 8029)
+        self.environment["force_drivable_fallback"] = config["settings"].get("force_drivable_fallback", False)
 
         # Algorithm
         self.environment["critic_lr"] = config["algorithm"]["manual"]["critic_lr"]
@@ -603,26 +776,36 @@ class LoadEnvVariablesDDPGCarla:
         self.environment["algorithm"] = config["settings"]["algorithm"]
         self.environment["task"] = config["settings"]["task"]
         self.environment["stage"] = config["settings"].get("stage")
+        self.environment["capture_broken_imgs"] = config["settings"].get("capture_broken_imgs", False)
+        self.environment["save_every_n_steps"] = config["settings"].get("save_every_n_steps", 0)
         self.environment["framework"] = config["settings"]["framework"]
         self.environment["appended_states"] = config["settings"].get("appended_states", 5)
+        self.environment["stacking"] = config["settings"].get("stacking", False)
         self.environment["punish_ineffective_vel"] = config["settings"]["reward_params"]["punish_ineffective_vel"]
         self.environment["punish_zig_zag_value"] = config["settings"]["reward_params"]["punish_zig_zag_value"]
         self.environment["punish_deviation"] = config["settings"]["reward_params"].get("punish_deviation", 10)
-        self.environment["punish_braking"] = config["settings"]["reward_params"].get("punish_braking", 2)
+        self.environment["deviation_importance"] = config["settings"]["reward_params"].get("deviation_importance", 2)
         self.environment["reward_function_tuning"] = config["settings"]["reward_params"]["function"]
         self.environment["beta_1"] = config["settings"]["reward_params"]["beta_1"]
+        self.environment["use_ground_truth_for_v"] = config["settings"].get("use_ground_truth_for_v", False)
         self.environment["normalize"] = config["settings"].get("normalize")
+        self.environment["random_v_goal_multiplier"] = config["settings"].get("random_v_goal_multiplier", False)
 
         # CARLA
-        self.environment["carla_server"] = config["carla"]["carla_server"]
-        self.environment["carla_client"] = config["carla"]["carla_client"]
-        self.environment["manager_port"] = config["carla"]["manager_port"]
+        carla_cfg = config.get("carla", {})
+        self.environment["carla_server"] = carla_cfg.get("carla_server", "localhost")
+        self.environment["carla_client"] = carla_cfg.get("carla_client", 2000)
+        self.environment["manager_port"] = carla_cfg.get("manager_port", 8029)
+        self.environment["force_drivable_fallback"] = config["settings"].get("force_drivable_fallback", False)
 
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
-        self.environment["retrain_model_name"] = config['retraining'].get('retrain_model_name')
-        self.environment["retrain_model_name_w"] = config['retraining'].get('retrain_model_name_w')
-        self.environment["retrain_model_name_v"] = config['retraining'].get('retrain_model_name_v')
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
+        retraining = config.get("retraining", {})
+        self.environment["retrain_model_name"] = retraining.get('retrain_model_name')
+        self.environment["retrain_model_name_w"] = retraining.get('retrain_model_name_w')
+        self.environment["retrain_model_name_v"] = retraining.get('retrain_model_name_v')
         # self.environment["retrain_ddpg_tf_actor_model_name"] = f"{config['retraining']['ddpg']['retrain_model_name']}/ACTOR"
         # self.environment["retrain_ddpg_tf_critic_model_name"] = f"{config['retraining']['ddpg']['retrain_model_name']}/CRITIC"
         # self.environment["inference_ddpg_tf_actor_model_name"] = f"{config['inference']['ddpg']['retrain_model_name']}/ACTOR"
@@ -655,44 +838,50 @@ class LoadEnvVariablesDDPGCarla:
         self.environment["save_every_step"] = config[self.environment_set][self.env][
             "save_every_step"
         ]
-        self.environment["init_pose"] = config[self.environment_set][self.env][
+        self.environment["town_switch_interval"] = config[self.environment_set][self.env].get(
+            "town_switch_interval", 5
+        )
+        self.environment["init_pose"] = config[self.environment_set][self.env].get(
             "init_pose"
-        ]
-        self.environment["goal_pose"] = config[self.environment_set][self.env][
+        )
+        self.environment["goal_pose"] = config[self.environment_set][self.env].get(
             "goal_pose"
-        ]
-        self.environment["filter"] = config[self.environment_set][self.env]["filter"]
-        self.environment["generation"] = config[self.environment_set][self.env][
-            "generation"
-        ]
-        self.environment["rolename"] = config[self.environment_set][self.env][
-            "rolename"
-        ]
-        self.environment["gamma"] = config[self.environment_set][self.env]["gamma"]
-        self.environment["sync"] = config[self.environment_set][self.env]["sync"]
+        )
+        self.environment["filter"] = config[self.environment_set][self.env].get("filter", "vehicle.*")
+        self.environment["generation"] = config[self.environment_set][self.env].get(
+            "generation", "2"
+        )
+        self.environment["rolename"] = config[self.environment_set][self.env].get(
+            "rolename", "hero"
+        )
+        self.environment["gamma"] = config[self.environment_set][self.env].get("gamma", 2.2)
+        self.environment["sync"] = config[self.environment_set][self.env].get("sync", True)
         self.environment["front_car"] = config[self.environment_set][self.env].get("front_car")
         self.environment["front_car_spawn_points"] = config[self.environment_set][self.env].get(
             "front_car_spawn_points")
         self.environment["reset_threshold"] = config[self.environment_set][self.env].get("reset_threshold")
         self.environment["spawn_points"] = config[self.environment_set][self.env].get("spawn_points")
-        self.environment["detection_mode"] = config[self.environment_set][self.env]["detection_mode"]
-        self.environment["fixed_delta_seconds"] = config[self.environment_set][self.env]["fixed_delta_seconds"]
-        self.environment["async_forced_delta_seconds"] = config[self.environment_set][self.env]["async_forced_delta_seconds"]
-        self.environment["waypoints_meters"] = config[self.environment_set][self.env][
+        self.environment["eval_poses"] = config[self.environment_set][self.env].get("eval_poses")
+        strategy = config[self.environment_set][self.env].get("postprocessing_strategy", config[self.environment_set][self.env].get("detection_mode", "yolop_v1"))
+        self.environment["detection_mode"] = STRATEGY_MAPPING.get(strategy, strategy)
+        self.environment["device"] = config["settings"].get("device") or config[self.environment_set][self.env].get("device") or "auto"
+        self.environment["fixed_delta_seconds"] = config[self.environment_set][self.env].get("fixed_delta_seconds", 0.1)
+        self.environment["async_forced_delta_seconds"] = config[self.environment_set][self.env].get("async_forced_delta_seconds", 0)
+        self.environment["waypoints_meters"] = config[self.environment_set][self.env].get(
             "waypoints_meters"
-        ]
-        self.environment["waypoints_init"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_init"] = config[self.environment_set][self.env].get(
             "waypoints_init"
-        ]
-        self.environment["waypoints_target"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_target"] = config[self.environment_set][self.env].get(
             "waypoints_target"
-        ]
-        self.environment["waypoints_lane_id"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_lane_id"] = config[self.environment_set][self.env].get(
             "waypoints_lane_id"
-        ]
-        self.environment["waypoints_road_id"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_road_id"] = config[self.environment_set][self.env].get(
             "waypoints_road_id"
-        ]
+        )
 
         # Image
         self.environment["height_image"] = config["agents"][self.agent][
@@ -734,12 +923,13 @@ class LoadEnvVariablesDDPGCarla:
 
         # Algorithm
         algorithm = config["settings"]["algorithm"]
-        self.environment["critic_lr"] = config["algorithm"][algorithm]["critic_lr"]
-        self.environment["actor_lr"] = config["algorithm"][algorithm]["actor_lr"]
-        self.environment["model_name"] = config["algorithm"][algorithm]["model_name"]
+        self.environment["critic_lr"] = config["settings"].get("learning_rate", config.get("algorithm", {}).get(algorithm, {}).get("critic_lr", 0.001))
+        self.environment["actor_lr"] = config["settings"].get("learning_rate", config.get("algorithm", {}).get(algorithm, {}).get("actor_lr", 0.001))
+        self.environment["model_name"] = config.get("algorithm", {}).get(algorithm, {}).get("model_name", "")
 
-        self.environment["ROS_MASTER_URI"] = config["ros"]["ros_master_uri"]
-        self.environment["GAZEBO_MASTER_URI"] = config["ros"]["gazebo_master_uri"]
+        ros_cfg = config.get("ros", {})
+        self.environment["ROS_MASTER_URI"] = ros_cfg.get("ros_master_uri", "")
+        self.environment["GAZEBO_MASTER_URI"] = ros_cfg.get("gazebo_master_uri", "")
 
         ## common to all environments
         load_common_env_params(self.environment, config)
@@ -764,29 +954,40 @@ class LoadEnvVariablesSACCarla:
         self.environment = {}
         self.environment["agent"] = config["settings"]["agent"]
         self.environment["stage"] = config["settings"].get("stage")
+        self.environment["capture_broken_imgs"] = config["settings"].get("capture_broken_imgs", False)
+        self.environment["save_every_n_steps"] = config["settings"].get("save_every_n_steps", 0)
         self.environment["algorithm"] = config["settings"]["algorithm"]
         self.environment["task"] = config["settings"]["task"]
         self.environment["appended_states"] = config["settings"]["appended_states"]
+        self.environment["stacking"] = config["settings"].get("stacking", False)
         self.environment["framework"] = config["settings"]["framework"]
         self.environment["punish_ineffective_vel"] = config["settings"]["reward_params"]["punish_ineffective_vel"]
-        self.environment["punish_braking"] = config["settings"]["reward_params"].get("punish_braking")
+        self.environment["deviation_importance"] = config["settings"]["reward_params"].get("deviation_importance")
         self.environment["punish_zig_zag_value"] = config["settings"]["reward_params"]["punish_zig_zag_value"]
+        self.environment["punish_lateral_velocity"] = config["settings"]["reward_params"].get("punish_lateral_velocity", 5.0)
         self.environment["punish_deviation"] = config["settings"]["reward_params"]["punish_deviation"]
         self.environment["reward_function_tuning"] = config["settings"]["reward_params"]["function"]
         self.environment["beta_1"] = config["settings"]["reward_params"]["beta_1"]
+        self.environment["use_ground_truth_for_v"] = config["settings"].get("use_ground_truth_for_v", False)
         self.environment["normalize"] = config["settings"].get("normalize")
+        self.environment["random_v_goal_multiplier"] = config["settings"].get("random_v_goal_multiplier", False)
 
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
-        self.environment["retrain_sac_tf_model_name"] = f"{config['retraining']['sac'].get('retrain_sac_tf_model_name')}"
-        self.environment["retrain_sac_tf_model_name_w"] = config['retraining']['sac'].get('retrain_sac_tf_model_name_w')
-        self.environment["retrain_sac_tf_model_name_v"] = config['retraining']['sac'].get('retrain_sac_tf_model_name_v')
-        self.environment["inference_sac_tf_actor_model_name"] = config["inference"][
-            "sac"
-        ]["inference_sac_tf_actor_model_name"]
-        self.environment["inference_sac_tf_critic_model_name"] = config["inference"][
-            "sac"
-        ]["inference_sac_tf_critic_model_name"]
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
+        self.environment["camera_bev"] = config.get("camera_bev")
+        retraining_sac = config.get("retraining", {}).get("sac", {})
+        self.environment["retrain_sac_tf_model_name"] = f"{retraining_sac.get('retrain_sac_tf_model_name', '')}"
+        self.environment["retrain_sac_tf_model_name_w"] = retraining_sac.get('retrain_sac_tf_model_name_w')
+        self.environment["retrain_sac_tf_model_name_v"] = retraining_sac.get('retrain_sac_tf_model_name_v')
+        inference_sac = config.get("inference", {}).get("sac", {})
+        self.environment["inference_sac_tf_actor_model_name"] = inference_sac.get(
+            "inference_sac_tf_actor_model_name"
+        )
+        self.environment["inference_sac_tf_critic_model_name"] = inference_sac.get(
+            "inference_sac_tf_critic_model_name"
+        )
 
         # Env
         self.environment["env"] = config["settings"]["env"]
@@ -815,43 +1016,49 @@ class LoadEnvVariablesSACCarla:
         self.environment["save_every_step"] = config[self.environment_set][self.env][
             "save_every_step"
         ]
-        self.environment["init_pose"] = config[self.environment_set][self.env][
+        self.environment["town_switch_interval"] = config[self.environment_set][self.env].get(
+            "town_switch_interval", 5
+        )
+        self.environment["init_pose"] = config[self.environment_set][self.env].get(
             "init_pose"
-        ]
-        self.environment["goal_pose"] = config[self.environment_set][self.env][
+        )
+        self.environment["goal_pose"] = config[self.environment_set][self.env].get(
             "goal_pose"
-        ]
-        self.environment["filter"] = config[self.environment_set][self.env]["filter"]
-        self.environment["generation"] = config[self.environment_set][self.env][
-            "generation"
-        ]
-        self.environment["rolename"] = config[self.environment_set][self.env][
-            "rolename"
-        ]
-        self.environment["gamma"] = config[self.environment_set][self.env]["gamma"]
-        self.environment["sync"] = config[self.environment_set][self.env]["sync"]
+        )
+        self.environment["filter"] = config[self.environment_set][self.env].get("filter", "vehicle.*")
+        self.environment["generation"] = config[self.environment_set][self.env].get(
+            "generation", "2"
+        )
+        self.environment["rolename"] = config[self.environment_set][self.env].get(
+            "rolename", "hero"
+        )
+        self.environment["gamma"] = config[self.environment_set][self.env].get("gamma", 2.2)
+        self.environment["sync"] = config[self.environment_set][self.env].get("sync", True)
         self.environment["front_car"] = config[self.environment_set][self.env].get("front_car")
         self.environment["front_car_spawn_points"] = config[self.environment_set][self.env].get("front_car_spawn_points")
         self.environment["reset_threshold"] = config[self.environment_set][self.env].get("reset_threshold")
         self.environment["spawn_points"] = config[self.environment_set][self.env].get("spawn_points")
-        self.environment["detection_mode"] = config[self.environment_set][self.env]["detection_mode"]
-        self.environment["fixed_delta_seconds"] = config[self.environment_set][self.env]["fixed_delta_seconds"]
-        self.environment["async_forced_delta_seconds"] = config[self.environment_set][self.env]["async_forced_delta_seconds"]
-        self.environment["waypoints_meters"] = config[self.environment_set][self.env][
+        self.environment["eval_poses"] = config[self.environment_set][self.env].get("eval_poses")
+        strategy = config[self.environment_set][self.env].get("postprocessing_strategy", config[self.environment_set][self.env].get("detection_mode", "yolop_v1"))
+        self.environment["detection_mode"] = STRATEGY_MAPPING.get(strategy, strategy)
+        self.environment["device"] = config["settings"].get("device") or config[self.environment_set][self.env].get("device") or "auto"
+        self.environment["fixed_delta_seconds"] = config[self.environment_set][self.env].get("fixed_delta_seconds", 0.1)
+        self.environment["async_forced_delta_seconds"] = config[self.environment_set][self.env].get("async_forced_delta_seconds", 0)
+        self.environment["waypoints_meters"] = config[self.environment_set][self.env].get(
             "waypoints_meters"
-        ]
-        self.environment["waypoints_init"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_init"] = config[self.environment_set][self.env].get(
             "waypoints_init"
-        ]
-        self.environment["waypoints_target"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_target"] = config[self.environment_set][self.env].get(
             "waypoints_target"
-        ]
-        self.environment["waypoints_lane_id"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_lane_id"] = config[self.environment_set][self.env].get(
             "waypoints_lane_id"
-        ]
-        self.environment["waypoints_road_id"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_road_id"] = config[self.environment_set][self.env].get(
             "waypoints_road_id"
-        ]
+        )
 
         # --------- Image
         self.environment["height_image"] = config["agents"][self.agent][
@@ -893,14 +1100,16 @@ class LoadEnvVariablesSACCarla:
         self.environment["min_reward"] = config["rewards"][self.rewards]["min_reward"]
 
         # CARLA
-        self.environment["carla_server"] = config["carla"]["carla_server"]
-        self.environment["carla_client"] = config["carla"]["carla_client"]
-        self.environment["manager_port"] = config["carla"]["manager_port"]
+        carla_cfg = config.get("carla", {})
+        self.environment["carla_server"] = carla_cfg.get("carla_server", "localhost")
+        self.environment["carla_client"] = carla_cfg.get("carla_client", 2000)
+        self.environment["manager_port"] = carla_cfg.get("manager_port", 8029)
+        self.environment["force_drivable_fallback"] = config["settings"].get("force_drivable_fallback", False)
 
         # Algorithm
         algorithm = config["settings"]["algorithm"]
-        self.environment["critic_lr"] = config["algorithm"][algorithm]["critic_lr"]
-        self.environment["actor_lr"] = config["algorithm"][algorithm]["actor_lr"]
+        self.environment["critic_lr"] = config["settings"].get("learning_rate", config["algorithm"][algorithm]["critic_lr"])
+        self.environment["actor_lr"] = config["settings"].get("learning_rate", config["algorithm"][algorithm]["actor_lr"])
         self.environment["model_name"] = config["algorithm"][algorithm]["model_name"]
 
         ## common to all environments
@@ -927,29 +1136,38 @@ class LoadEnvVariablesPPOCarla:
         self.environment = {}
         self.environment["decrease_min"] = config["settings"].get("decrease_min")
         self.environment["stage"] = config["settings"].get("stage")
+        self.environment["capture_broken_imgs"] = config["settings"].get("capture_broken_imgs", False)
+        self.environment["save_every_n_steps"] = config["settings"].get("save_every_n_steps", 0)
         self.environment["agent"] = config["settings"]["agent"]
         self.environment["algorithm"] = config["settings"]["algorithm"]
         self.environment["task"] = config["settings"]["task"]
         self.environment["appended_states"] = config["settings"]["appended_states"]
+        self.environment["stacking"] = config["settings"].get("stacking", False)
         self.environment["framework"] = config["settings"]["framework"]
         self.environment["punish_ineffective_vel"] = config["settings"]["reward_params"]["punish_ineffective_vel"]
-        self.environment["punish_braking"] = config["settings"]["reward_params"].get("punish_braking")
+        self.environment["deviation_importance"] = config["settings"]["reward_params"].get("deviation_importance")
         self.environment["punish_zig_zag_value"] = config["settings"]["reward_params"]["punish_zig_zag_value"]
         self.environment["punish_deviation"] = config["settings"]["reward_params"]["punish_deviation"]
         self.environment["reward_function_tuning"] = config["settings"]["reward_params"]["function"]
         self.environment["beta_1"] = config["settings"]["reward_params"]["beta_1"]
+        self.environment["use_ground_truth_for_v"] = config["settings"].get("use_ground_truth_for_v", False)
         self.environment["normalize"] = config["settings"].get("normalize")
+        self.environment["random_v_goal_multiplier"] = config["settings"].get("random_v_goal_multiplier", False)
 
 
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
-        self.environment["retrain_ppo_tf_model_name"] = f"{config['retraining']['ppo']['retrain_ppo_tf_model_name']}"
-        self.environment["inference_ppo_tf_actor_model_name"] = config["inference"][
-            "ppo"
-        ]["inference_ppo_tf_actor_model_name"]
-        self.environment["inference_ppo_tf_critic_model_name"] = config["inference"][
-            "ppo"
-        ]["inference_ppo_tf_critic_model_name"]
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
+        retraining_ppo = config.get("retraining", {}).get("ppo", {})
+        self.environment["retrain_ppo_tf_model_name"] = f"{retraining_ppo.get('retrain_ppo_tf_model_name', '')}"
+        inference_ppo = config.get("inference", {}).get("ppo", {})
+        self.environment["inference_ppo_tf_actor_model_name"] = inference_ppo.get(
+            "inference_ppo_tf_actor_model_name"
+        )
+        self.environment["inference_ppo_tf_critic_model_name"] = inference_ppo.get(
+            "inference_ppo_tf_critic_model_name"
+        )
 
         # Env
         self.environment["env"] = config["settings"]["env"]
@@ -978,43 +1196,49 @@ class LoadEnvVariablesPPOCarla:
         self.environment["save_every_step"] = config[self.environment_set][self.env][
             "save_every_step"
         ]
-        self.environment["init_pose"] = config[self.environment_set][self.env][
+        self.environment["town_switch_interval"] = config[self.environment_set][self.env].get(
+            "town_switch_interval", 5
+        )
+        self.environment["init_pose"] = config[self.environment_set][self.env].get(
             "init_pose"
-        ]
-        self.environment["goal_pose"] = config[self.environment_set][self.env][
+        )
+        self.environment["goal_pose"] = config[self.environment_set][self.env].get(
             "goal_pose"
-        ]
-        self.environment["filter"] = config[self.environment_set][self.env]["filter"]
-        self.environment["generation"] = config[self.environment_set][self.env][
-            "generation"
-        ]
-        self.environment["rolename"] = config[self.environment_set][self.env][
-            "rolename"
-        ]
-        self.environment["gamma"] = config[self.environment_set][self.env]["gamma"]
-        self.environment["sync"] = config[self.environment_set][self.env]["sync"]
+        )
+        self.environment["filter"] = config[self.environment_set][self.env].get("filter", "vehicle.*")
+        self.environment["generation"] = config[self.environment_set][self.env].get(
+            "generation", "2"
+        )
+        self.environment["rolename"] = config[self.environment_set][self.env].get(
+            "rolename", "hero"
+        )
+        self.environment["gamma"] = config[self.environment_set][self.env].get("gamma", 2.2)
+        self.environment["sync"] = config[self.environment_set][self.env].get("sync", True)
         self.environment["front_car"] = config[self.environment_set][self.env].get("front_car")
         self.environment["front_car_spawn_points"] = config[self.environment_set][self.env].get("front_car_spawn_points")
         self.environment["reset_threshold"] = config[self.environment_set][self.env].get("reset_threshold")
         self.environment["spawn_points"] = config[self.environment_set][self.env].get("spawn_points")
-        self.environment["detection_mode"] = config[self.environment_set][self.env]["detection_mode"]
-        self.environment["fixed_delta_seconds"] = config[self.environment_set][self.env]["fixed_delta_seconds"]
-        self.environment["async_forced_delta_seconds"] = config[self.environment_set][self.env]["async_forced_delta_seconds"]
-        self.environment["waypoints_meters"] = config[self.environment_set][self.env][
+        self.environment["eval_poses"] = config[self.environment_set][self.env].get("eval_poses")
+        strategy = config[self.environment_set][self.env].get("postprocessing_strategy", config[self.environment_set][self.env].get("detection_mode", "yolop_v1"))
+        self.environment["detection_mode"] = STRATEGY_MAPPING.get(strategy, strategy)
+        self.environment["device"] = config["settings"].get("device") or config[self.environment_set][self.env].get("device") or "auto"
+        self.environment["fixed_delta_seconds"] = config[self.environment_set][self.env].get("fixed_delta_seconds", 0.1)
+        self.environment["async_forced_delta_seconds"] = config[self.environment_set][self.env].get("async_forced_delta_seconds", 0)
+        self.environment["waypoints_meters"] = config[self.environment_set][self.env].get(
             "waypoints_meters"
-        ]
-        self.environment["waypoints_init"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_init"] = config[self.environment_set][self.env].get(
             "waypoints_init"
-        ]
-        self.environment["waypoints_target"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_target"] = config[self.environment_set][self.env].get(
             "waypoints_target"
-        ]
-        self.environment["waypoints_lane_id"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_lane_id"] = config[self.environment_set][self.env].get(
             "waypoints_lane_id"
-        ]
-        self.environment["waypoints_road_id"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_road_id"] = config[self.environment_set][self.env].get(
             "waypoints_road_id"
-        ]
+        )
 
         # --------- Image
         self.environment["height_image"] = config["agents"][self.agent][
@@ -1056,9 +1280,11 @@ class LoadEnvVariablesPPOCarla:
         self.environment["min_reward"] = config["rewards"][self.rewards]["min_reward"]
 
         # CARLA
-        self.environment["carla_server"] = config["carla"]["carla_server"]
-        self.environment["carla_client"] = config["carla"]["carla_client"]
-        self.environment["manager_port"] = config["carla"]["manager_port"]
+        carla_cfg = config.get("carla", {})
+        self.environment["carla_server"] = carla_cfg.get("carla_server", "localhost")
+        self.environment["carla_client"] = carla_cfg.get("carla_client", 2000)
+        self.environment["manager_port"] = carla_cfg.get("manager_port", 8029)
+        self.environment["force_drivable_fallback"] = config["settings"].get("force_drivable_fallback", False)
 
         # Algorithm
         self.environment["critic_lr"] = config["algorithm"]["ppo"]["critic_lr"]
@@ -1089,22 +1315,29 @@ class LoadEnvVariablesA2CCarla:
         self.environment = {}
         self.environment["decrease_min"] = config["settings"].get("decrease_min")
         self.environment["stage"] = config["settings"].get("stage")
+        self.environment["capture_broken_imgs"] = config["settings"].get("capture_broken_imgs", False)
+        self.environment["save_every_n_steps"] = config["settings"].get("save_every_n_steps", 0)
         self.environment["agent"] = config["settings"]["agent"]
         self.environment["algorithm"] = config["settings"]["algorithm"]
         self.environment["task"] = config["settings"]["task"]
         self.environment["appended_states"] = config["settings"]["appended_states"]
+        self.environment["stacking"] = config["settings"].get("stacking", False)
         self.environment["framework"] = config["settings"]["framework"]
         self.environment["punish_ineffective_vel"] = config["settings"]["reward_params"]["punish_ineffective_vel"]
-        self.environment["punish_braking"] = config["settings"]["reward_params"].get("punish_braking")
+        self.environment["deviation_importance"] = config["settings"]["reward_params"].get("deviation_importance")
         self.environment["punish_zig_zag_value"] = config["settings"]["reward_params"]["punish_zig_zag_value"]
         self.environment["punish_deviation"] = config["settings"]["reward_params"]["punish_deviation"]
         self.environment["reward_function_tuning"] = config["settings"]["reward_params"]["function"]
         self.environment["beta_1"] = config["settings"]["reward_params"]["beta_1"]
+        self.environment["use_ground_truth_for_v"] = config["settings"].get("use_ground_truth_for_v", False)
         self.environment["normalize"] = config["settings"].get("normalize")
+        self.environment["random_v_goal_multiplier"] = config["settings"].get("random_v_goal_multiplier", False)
 
 
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
         self.environment["retrain_a2c_tf_model_name"] = f"{config['retraining']['a2c']['retrain_a2c_tf_model_name']}"
         self.environment["inference_a2c_tf_actor_model_name"] = config["inference"][
             "a2c"
@@ -1140,43 +1373,49 @@ class LoadEnvVariablesA2CCarla:
         self.environment["save_every_step"] = config[self.environment_set][self.env][
             "save_every_step"
         ]
-        self.environment["init_pose"] = config[self.environment_set][self.env][
+        self.environment["town_switch_interval"] = config[self.environment_set][self.env].get(
+            "town_switch_interval", 5
+        )
+        self.environment["init_pose"] = config[self.environment_set][self.env].get(
             "init_pose"
-        ]
-        self.environment["goal_pose"] = config[self.environment_set][self.env][
+        )
+        self.environment["goal_pose"] = config[self.environment_set][self.env].get(
             "goal_pose"
-        ]
-        self.environment["filter"] = config[self.environment_set][self.env]["filter"]
-        self.environment["generation"] = config[self.environment_set][self.env][
-            "generation"
-        ]
-        self.environment["rolename"] = config[self.environment_set][self.env][
-            "rolename"
-        ]
-        self.environment["gamma"] = config[self.environment_set][self.env]["gamma"]
-        self.environment["sync"] = config[self.environment_set][self.env]["sync"]
+        )
+        self.environment["filter"] = config[self.environment_set][self.env].get("filter", "vehicle.*")
+        self.environment["generation"] = config[self.environment_set][self.env].get(
+            "generation", "2"
+        )
+        self.environment["rolename"] = config[self.environment_set][self.env].get(
+            "rolename", "hero"
+        )
+        self.environment["gamma"] = config[self.environment_set][self.env].get("gamma", 2.2)
+        self.environment["sync"] = config[self.environment_set][self.env].get("sync", True)
         self.environment["front_car"] = config[self.environment_set][self.env].get("front_car")
         self.environment["front_car_spawn_points"] = config[self.environment_set][self.env].get("front_car_spawn_points")
         self.environment["reset_threshold"] = config[self.environment_set][self.env].get("reset_threshold")
         self.environment["spawn_points"] = config[self.environment_set][self.env].get("spawn_points")
-        self.environment["detection_mode"] = config[self.environment_set][self.env]["detection_mode"]
-        self.environment["fixed_delta_seconds"] = config[self.environment_set][self.env]["fixed_delta_seconds"]
-        self.environment["async_forced_delta_seconds"] = config[self.environment_set][self.env]["async_forced_delta_seconds"]
-        self.environment["waypoints_meters"] = config[self.environment_set][self.env][
+        self.environment["eval_poses"] = config[self.environment_set][self.env].get("eval_poses")
+        strategy = config[self.environment_set][self.env].get("postprocessing_strategy", config[self.environment_set][self.env].get("detection_mode", "yolop_v1"))
+        self.environment["detection_mode"] = STRATEGY_MAPPING.get(strategy, strategy)
+        self.environment["device"] = config["settings"].get("device") or config[self.environment_set][self.env].get("device") or "auto"
+        self.environment["fixed_delta_seconds"] = config[self.environment_set][self.env].get("fixed_delta_seconds", 0.1)
+        self.environment["async_forced_delta_seconds"] = config[self.environment_set][self.env].get("async_forced_delta_seconds", 0)
+        self.environment["waypoints_meters"] = config[self.environment_set][self.env].get(
             "waypoints_meters"
-        ]
-        self.environment["waypoints_init"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_init"] = config[self.environment_set][self.env].get(
             "waypoints_init"
-        ]
-        self.environment["waypoints_target"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_target"] = config[self.environment_set][self.env].get(
             "waypoints_target"
-        ]
-        self.environment["waypoints_lane_id"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_lane_id"] = config[self.environment_set][self.env].get(
             "waypoints_lane_id"
-        ]
-        self.environment["waypoints_road_id"] = config[self.environment_set][self.env][
+        )
+        self.environment["waypoints_road_id"] = config[self.environment_set][self.env].get(
             "waypoints_road_id"
-        ]
+        )
 
         # --------- Image
         self.environment["height_image"] = config["agents"][self.agent][
@@ -1218,9 +1457,11 @@ class LoadEnvVariablesA2CCarla:
         self.environment["min_reward"] = config["rewards"][self.rewards]["min_reward"]
 
         # CARLA
-        self.environment["carla_server"] = config["carla"]["carla_server"]
-        self.environment["carla_client"] = config["carla"]["carla_client"]
-        self.environment["manager_port"] = config["carla"]["manager_port"]
+        carla_cfg = config.get("carla", {})
+        self.environment["carla_server"] = carla_cfg.get("carla_server", "localhost")
+        self.environment["carla_client"] = carla_cfg.get("carla_client", 2000)
+        self.environment["manager_port"] = carla_cfg.get("manager_port", 8029)
+        self.environment["force_drivable_fallback"] = config["settings"].get("force_drivable_fallback", False)
 
         # Algorithm
         self.environment["critic_lr"] = config["algorithm"]["a2c"]["critic_lr"]
@@ -1260,20 +1501,25 @@ class LoadEnvVariablesPPOGazebo:
         self.environment["punish_ineffective_vel"] = config["settings"]["reward_params"]["punish_ineffective_vel"]
         self.environment["punish_zig_zag_value"] = config["settings"]["reward_params"]["punish_zig_zag_value"]
         self.environment["punish_deviation"] = config["settings"]["reward_params"]["punish_deviation"]
-        self.environment["punish_braking"] = config["settings"]["reward_params"]["punish_braking"]
+        self.environment["deviation_importance"] = config["settings"]["reward_params"]["deviation_importance"]
         self.environment["reward_function_tuning"] = config["settings"]["reward_params"]["function"]
         self.environment["beta_1"] = config["settings"]["reward_params"]["beta_1"]
+        self.environment["use_ground_truth_for_v"] = config["settings"].get("use_ground_truth_for_v", False)
 
 
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
-        self.environment["retrain_ppo_tf_model_name"] = f"{config['retraining']['ppo']['retrain_ppo_tf_model_name']}"
-        self.environment["inference_ppo_tf_actor_model_name"] = config["inference"][
-            "ppo"
-        ]["inference_ppo_tf_actor_model_name"]
-        self.environment["inference_ppo_tf_critic_model_name"] = config["inference"][
-            "ppo"
-        ]["inference_ppo_tf_critic_model_name"]
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
+        retraining_ppo = config.get("retraining", {}).get("ppo", {})
+        self.environment["retrain_ppo_tf_model_name"] = f"{retraining_ppo.get('retrain_ppo_tf_model_name', '')}"
+        inference_ppo = config.get("inference", {}).get("ppo", {})
+        self.environment["inference_ppo_tf_actor_model_name"] = inference_ppo.get(
+            "inference_ppo_tf_actor_model_name"
+        )
+        self.environment["inference_ppo_tf_critic_model_name"] = inference_ppo.get(
+            "inference_ppo_tf_critic_model_name"
+        )
 
         # Env
         self.environment["env"] = config["settings"]["env"]
@@ -1386,13 +1632,16 @@ class LoadEnvVariablesSACGazebo:
         self.environment["punish_ineffective_vel"] = config["settings"]["reward_params"]["punish_ineffective_vel"]
         self.environment["punish_zig_zag_value"] = config["settings"]["reward_params"]["punish_zig_zag_value"]
         self.environment["punish_deviation"] = config["settings"]["reward_params"]["punish_deviation"]
-        self.environment["punish_braking"] = config["settings"]["reward_params"]["punish_braking"]
+        self.environment["deviation_importance"] = config["settings"]["reward_params"]["deviation_importance"]
         self.environment["reward_function_tuning"] = config["settings"]["reward_params"]["function"]
         self.environment["beta_1"] = config["settings"]["reward_params"]["beta_1"]
+        self.environment["use_ground_truth_for_v"] = config["settings"].get("use_ground_truth_for_v", False)
 
 
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
         self.environment["retrain_sac_tf_model_name"] = f"{config['retraining']['sac']['retrain_sac_tf_model_name']}"
         self.environment["inference_sac_tf_actor_model_name"] = config["inference"][
             "sac"
@@ -1511,6 +1760,8 @@ class LoadEnvVariablesQlearnGazebo:
         ]
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
         self.environment["retrain_qlearn_model_name"] = config["retraining"]["qlearn"][
             "retrain_qlearn_model_name"
         ]
@@ -1542,7 +1793,8 @@ class LoadEnvVariablesQlearnGazebo:
             "alternate_pose"
         ]
         self.environment["reset_threshold"] = config[self.environment_set][self.env].get("reset_threshold")
-        self.environment["detection_mode"] = config[self.environment_set][self.env]["detection_mode"]
+        strategy = config[self.environment_set][self.env].get("postprocessing_strategy", config[self.environment_set][self.env].get("detection_mode", "yolop_v1"))
+        self.environment["detection_mode"] = STRATEGY_MAPPING.get(strategy, strategy)
         self.environment["fixed_delta_seconds"] = config[self.environment_set][self.env]["fixed_delta_seconds"]
         self.environment["async_forced_delta_seconds"] = config[self.environment_set][self.env]["async_forced_delta_seconds"]
         self.environment["sensor"] = config[self.environment_set][self.env]["sensor"]
@@ -1635,6 +1887,8 @@ class LoadEnvVariablesQlearnCarla:
 
         # Training/inference
         self.environment["mode"] = config["settings"]["mode"]
+        self.environment["learning_starts"] = config["settings"].get("learning_starts", 3000)
+        self.environment["expert_demonstration"] = (config["settings"]["mode"] == "expert_demonstration") or config["settings"].get("expert_demonstration", False)
         self.environment["retrain_qlearn_model_name"] = config["retraining"]["qlearn"][
             "retrain_qlearn_model_name"
         ]
@@ -1666,6 +1920,9 @@ class LoadEnvVariablesQlearnCarla:
         self.environment["save_every_step"] = config[self.environment_set][self.env][
             "save_every_step"
         ]
+        self.environment["town_switch_interval"] = config[self.environment_set][self.env].get(
+            "town_switch_interval", 5
+        )
         self.environment["init_pose"] = config[self.environment_set][self.env][
             "init_pose"
         ]
@@ -1683,6 +1940,8 @@ class LoadEnvVariablesQlearnCarla:
         self.environment["sync"] = config[self.environment_set][self.env]["sync"]
         self.environment["reset_threshold"] = config[self.environment_set][self.env].get("reset_threshold")
         self.environment["spawn_points"] = config[self.environment_set][self.env].get("spawn_points")
+        self.environment["eval_poses"] = config[self.environment_set][self.env].get("eval_poses")
+        self.environment["device"] = config["settings"].get("device") or config[self.environment_set][self.env].get("device") or "auto"
         self.environment["waypoints_meters"] = config[self.environment_set][self.env][
             "waypoints_meters"
         ]

@@ -35,14 +35,15 @@ transform=transforms.Compose([
 # detection_mode = 'lane_detector'
 # detection_mode = 'programmatic'
 
-show_images = False
+enable_gui = False
 apply_mask = True
 
 def select_device(logger=None, device='', batch_size=None):
-    # device = 'cpu' or '0' or '0,1,2,3'
+    # device = 'cpu' or '0' or '0,1,2,3' or 'gpu'
     cpu_request = device.lower() == 'cpu'
     if device and not cpu_request:  # if device requested other than 'cpu'
-        os.environ['CUDA_VISIBLE_DEVICES'] = device  # set environment variable
+        if device.lower() != 'gpu':
+            os.environ['CUDA_VISIBLE_DEVICES'] = device  # set environment variable
         assert torch.cuda.is_available(), 'CUDA unavailable, invalid device %s requested' % device  # check availablity
 
     cuda = False if cpu_request else torch.cuda.is_available()
@@ -115,14 +116,14 @@ def post_process(ll_segment):
     # pts = np.array([[300, 250], [-500, 600], [800, 600], [450, 260]], np.int32)
     pts = np.array([[280, 200], [-50, 600], [630, 600], [440, 200]], np.int32)
     cv2.fillPoly(mask, [pts], (255, 255, 255))  # Fill trapeze region with white (255)
-    cv2.imshow("applied_mask", mask) if show_images else None
+    cv2.imshow("applied_mask", mask) if enable_gui else None
 
     # Step 2: Apply the mask to the original image
     ll_segment_masked = cv2.bitwise_and(ll_segment, mask)
     ll_segment_excluding_mask = cv2.bitwise_not(mask)
     # Apply the exclusion mask to ll_segment
     ll_segment_excluded = cv2.bitwise_and(ll_segment, ll_segment_excluding_mask)
-    cv2.imshow("discarded", ll_segment_excluded) if show_images else None
+    cv2.imshow("discarded", ll_segment_excluded) if enable_gui else None
 
     return ll_segment_masked
 
@@ -132,7 +133,7 @@ def post_process_hough_lane_det(ll_segment):
     # Step 4: Perform Hough transform to detect lines
     # ll_segment = cv2.dilate(ll_segment, (3, 3), iterations=4)
     # ll_segment = cv2.erode(ll_segment, (3, 3), iterations=2)
-    cv2.imshow("preprocess", ll_segment) if show_images else None
+    cv2.imshow("preprocess", ll_segment) if enable_gui else None
     # edges = cv2.Canny(ll_segment, 50, 100)
     # Extract coordinates of non-zero points
     nonzero_points = np.argwhere(ll_segment == 255)
@@ -194,7 +195,7 @@ def detect_lines(raw_image, detection_mode, processing_mode):
         ll_segment, left_mask, right_mask = detect_lane_detector_v3(raw_image)[0]
     ll_segment = np.zeros_like(raw_image)
     ll_segment = lane_detection_overlay(ll_segment, left_mask, right_mask)
-    cv2.imshow("raw", ll_segment) if show_images else None
+    cv2.imshow("raw", ll_segment) if enable_gui else None
     # Extract blue and red channels
     # Display the grayscale image
     ll_segment = post_process(ll_segment)
@@ -610,7 +611,7 @@ def benchmark_one(dataset, detection_mode, processing_mode):
                 alpha = 0.5  # You can adjust this value to change the transparency
                 # Overlay the detected lines on top of the RGB image
                 overlay = cv2.addWeighted(img, 1 - alpha, detected_lines_resized, alpha, 0)
-                cv2.imshow("perception", overlay) if show_images else None
+                cv2.imshow("perception", overlay) if enable_gui else None
 
             total_error = 0
             detected_points = 0
@@ -644,9 +645,9 @@ def benchmark_one(dataset, detection_mode, processing_mode):
             cv2.imshow('image', ll_seg_out)
             cv2.waitKey(1)  # 1 millisecond
 
-        cv2.waitKey(0) if show_images else None
+        cv2.waitKey(0) if enable_gui else None
 
-    cv2.waitKey(10000) if show_images else None
+    cv2.waitKey(10000) if enable_gui else None
     print('Done. (%.3fs)' % (time.time() - t0))
     print(f"total good -> {detected} images of {all_images} were detected = {(detected/all_images) * 100}%.")
 

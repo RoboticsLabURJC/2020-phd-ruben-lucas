@@ -50,9 +50,9 @@ def getTransformFromPoints(points):
             z=points[2],
         ),
         carla.Rotation(
-            pitch=points[3],
-            yaw=points[4],
-            roll=points[5],
+            roll=points[3],
+            pitch=points[4],
+            yaw=points[5],
         ),
     )
 
@@ -69,10 +69,11 @@ def normalize_centers(centers):
 NO_DETECTED = 0
 
 def select_device(device='', batch_size=None):
-    # device = 'cpu' or '0' or '0,1,2,3'
+    # device = 'cpu' or '0' or '0,1,2,3' or 'gpu'
     cpu_request = device.lower() == 'cpu'
     if device and not cpu_request:  # if device requested other than 'cpu'
-        os.environ['CUDA_VISIBLE_DEVICES'] = device  # set environment variable
+        if device.lower() != 'gpu':
+            os.environ['CUDA_VISIBLE_DEVICES'] = device  # set environment variable
         assert torch.cuda.is_available(), 'CUDA unavailable, invalid device %s requested' % device  # check availablity
 
     cuda = False if cpu_request else torch.cuda.is_available()
@@ -99,7 +100,7 @@ class LaneDetector:
         self.yolop_model = None
         self.masked_ll_segment = None
 
-        if self.detection_mode == 'yolop_v2':
+        if self.detection_mode == 'yolop_v1':
             import torchvision.transforms as transforms
             self.transform = transforms.Compose([
                 transforms.ToTensor(),
@@ -115,11 +116,11 @@ class LaneDetector:
             raise ValueError(f"Detection mode '{self.detection_mode}' is not supported by this LaneDetector.")
 
     def detect_lanes(self, image):
-        if self.detection_mode == 'yolop_v2':
-            return self._detect_lanes_yolop_v2(image)
+        if self.detection_mode == 'yolop_v1':
+            return self._detect_lanes_yolop_v1(image)
         return None, None, None
 
-    def _detect_lanes_yolop_v2(self, image):
+    def _detect_lanes_yolop_v1(self, image):
         # 1. Model Inference (Unchanged)
         img_tensor = self.transform(image).to(self.device).unsqueeze(0)
         with torch.no_grad():

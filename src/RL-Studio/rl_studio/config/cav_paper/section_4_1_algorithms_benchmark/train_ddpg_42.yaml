@@ -1,0 +1,151 @@
+# ==============================================================================
+# PAPER REPLICATION: CAV Manuscript (MTAP 2026)
+# Section 4.1: Algorithms Benchmark - Deep Deterministic Policy Gradient (DDPG)
+# Table 3 & Figure 8 (Averaged Cumulative Reward Convergence)
+#
+# Resulting / Associated Checkpoint:
+#   best_checkpoints/cav_paper/section_4_1_algorithms_benchmark/DDPG/ddpg_optimal_seed1.zip
+# Resulting / Associated Training Log:
+#   best_logs/10points/optimal/ddpg_10points_optimal/
+# Evaluation Log (BehaviorMetrics):
+#   best_logs/10points/final_tuned_algorithms_excecutions/*brain_carla_sb_ddpg*
+#
+# Execution:
+#   python rl-studio.py -f config/cav_paper/section_4_1_algorithms_benchmark/train_ddpg.yaml
+# ==============================================================================
+
+settings:
+  mode: training
+  task: follow_lane_carla
+  algorithm: ddpg
+  simulator: carla
+  stage: r
+  capture_broken_imgs: False
+  save_every_n_steps: 0
+  environment_set: carla_environments
+  device: cuda
+  env: follow_lane
+  agent: auto_carla
+  actions: slow
+  states: sp10
+  seed: 42
+  appended_states: 10
+  use_legacy_perfect_obs: true
+  rewards: followline_center
+  v_goal_planner: "default"
+  # v_goal_planner: "conservative"
+  reward_mode: "default"
+  # reward_mode: "gaussian_legacy"
+  framework: baselines
+  total_episodes: 5000000
+  training_time: 72
+  models_dir: "./checkpoints"
+  recorder_carla_dir: "./recorders"
+  logs_dir: "./logs"
+  metrics_dir: "./metrics"
+  steps_to_decrease: 2000
+  entropy_factor: 0
+  net_arch: [ 128, 128, 128, 128, 128 ]
+  normalize: true
+  compensated_inits: true
+  random_direction: true
+  random_speeds: false
+  initial_std_w: 0.5
+  initial_std_v: 0.5
+  decrease_substraction: 0.003
+  decrease_min: 0.003
+  reward_params:
+    function: pow
+    punish_zig_zag_value: 0.5
+    punish_deviation: 10
+    punish_braking: 2
+    deviation_importance: 3
+    punish_ineffective_vel: 1
+    beta_1: 0
+
+hot_reload_settings:
+  visualize: False
+  debug_waypoints: False
+
+algorithm:
+  ddpg:
+    gamma: 0.90
+    tau: 0.005
+    std_dev: 0.3
+    model_name: DDPG_Actor_conv2d32x64_Critic_conv2d32x64
+    replay_memory_size: 10_000
+    memory_fraction: 0.20
+    critic_lr: 0.0003
+    actor_lr: 0.0003
+    batch_size: 256
+
+agents:
+  auto_carla:
+    camera_params:
+      width: 640
+      height: 480
+      center_image: 320
+      raw_image: False
+      image_resizing: 100
+      new_image_size: 32
+      num_regions: 16
+      lower_limit: 220
+
+states:
+  image:
+    0: [3]
+  sp1:
+    0: [40]
+  sp3:
+    0: [10, 50, 150]
+  sp5:
+    0: [ 270, 280, 320, 400, 460 ]
+  sp10:
+    0: [275, 280, 290, 295, 320, 360, 390, 420, 450, 480]
+  spn:
+    0: [10]
+
+actions:
+  slow:
+    v: [-1, 1]
+    w: [-0.5, 0.5]
+
+rewards:
+  followline_center:
+    from_10: 10
+    from_02: 2
+    from_01: 1
+    penal: -100
+    min_reward: 5_000
+    highest_reward: 100
+  followline_center_v_w_linear:
+    penal: 0
+    min_reward: 1_000
+    highest_reward: 100
+
+carla_environments:
+  follow_lane:
+    env_name: CarlaEnv-v0
+    carla_client: 2000
+    town: [Town01, Town03, Town04]
+    car: model1
+    weather: ClearNoon
+    traffic_pedestrians: False
+    city_lights: False
+    car_lights: False
+    estimated_steps:
+      Town01: 400
+      Town04: 600
+      Town03: 150
+    save_episodes: 5
+    save_every_step: 10000
+    generation: "2"
+    rolename: "hero"
+    gamma: 2.2
+    sync: True
+    postprocessing_strategy: yolop_v1_clean_optimized
+    device: gpu
+    fixed_delta_seconds: 0.1
+    async_forced_delta_seconds: 0
+    reset_threshold: 0.3
+    alternate_pose: True

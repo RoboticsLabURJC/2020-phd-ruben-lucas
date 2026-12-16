@@ -1,0 +1,174 @@
+settings:
+  mode: inference
+  task: follow_lane_carla
+  algorithm: ppo_continuous
+  simulator: carla
+  env: follow_lane
+  agent: auto_carla
+  actions: slow
+  stage: r
+  capture_broken_imgs: false
+  save_every_n_steps: 0
+  environment_set: carla_environments
+  device: cuda
+  states: sp10
+  appended_states: 10
+  use_legacy_perfect_obs: true
+  stacking: false
+  use_bev_metric_obs: false
+  master_used_drivable_fallback: false
+  perfect_camera_transform: [-2.0, 0.0, 3.0, -3.0, 0.0, 0.0]
+  perfect_camera_fov: 90.0
+  perfect_start_y: null
+  normalize: true
+  rewards: followline_center
+  framework: baselines
+  total_episodes: 500000
+  training_time: 72
+  models_dir: "./checkpoints"
+  recorder_carla_dir: "./recorders"
+  logs_dir: "./logs"
+  metrics_dir: "./metrics"
+  steps_to_decrease: 1000
+  decrease_substraction: 0.003
+  decrease_min: 0.003
+  entropy_factor: 0
+  net_arch: [ 128, 128, 128, 128, 128 ]
+  compensated_inits: false
+  random_direction: false
+  random_speeds: false
+  initial_std_w: 0.08
+  initial_std_v: 0.08
+  reward_params:
+    function: pow
+    punish_ineffective_vel: 1
+    deviation_importance: 2
+    punish_zig_zag_value: 0.5
+    punish_lateral_velocity: 0
+    punish_deviation: 20
+    beta_1: 0
+
+hot_reload_settings:
+  enable_gui: true
+  debug_waypoints: false
+
+ros:
+  ros_master_uri: "11311"
+  gazebo_master_uri: "11345"
+
+algorithm:
+  ppo:
+    gamma: 0.99
+    std_dev: 0.15
+    tau: 0.02
+    episodes_update: 0
+    batch_size: 64
+    critic_lr: 0.0003
+    actor_lr: 0.0003
+    epsilon: 0.2
+    ent_coef: 0.01
+    model_name: ppo_carla
+
+agents:
+  auto_carla:
+    camera_params:
+      width: 640
+      height: 480
+      center_image: 320
+      raw_image: False
+      image_resizing: 100
+      new_image_size: 32
+      num_regions: 16
+      lower_limit: 220
+
+states:
+  sp10:
+    0: [180, 190, 200, 220, 260, 290, 300, 320, 330, 340]
+
+actions:
+  slow:
+    v: [-1, 1]
+    w: [-0.5, 0.5]
+
+rewards:
+  followline_center:
+    from_10: 10
+    from_02: 2
+    from_01: 1
+    penal: -100
+    min_reward: 5_000
+    highest_reward: 100
+
+carla_environments:
+  follow_lane:
+    env_name: CarlaEnv-v0
+    town: [Town01, Town03, Town04] #Town01, Town02, Town03, Town04, Town05, Town10HD
+    car: model1
+    weather: ClearNoon
+    traffic_pedestrians: false
+    city_lights: false
+    car_lights: false
+    estimated_steps: 1200
+    save_episodes: 5
+    save_every_step: 100
+    init_pose:
+    goal_pose:
+    filter: vehicle.*
+    generation: "2"
+    rolename: "hero"
+    gamma: 2.2
+    sync: true
+    postprocessing_strategy: carla_perfect
+    perfect_camera_transform: [-2.0, 0.0, 3.0, -3.0, 0.0, 0.0]
+    perfect_camera_fov: 90.0
+    device: gpu
+    fixed_delta_seconds: 0.1
+    async_forced_delta_seconds: 0
+    reset_threshold: 0.3
+    alternate_pose: true
+    spawn_points:
+      Town04:
+        [
+          [-320.872070, 15.83397, 0.416225, 0.924344, 0.118217, 176.971695], # sharp to left
+          [278.050293, -368.798950, 0.807949, -2.257110, 0.095828, 16.101439], #slight to right
+          [ -475.506342, 352.208710, 0.807793, 0.072115, 0.051254, 55.662395 ], #sliht to left
+          [12.93741, 157.040146, 0.09260, 0.1006703, 0.051254, -90.375160], # straight
+          [384.381470, -116.060329, 0.607339, 0.008101, 0.031453, 90.310402], # sharp to right
+          [199.221252, -367.893829, 0.809260, -0.002625, 0.248796, 0.152361], # straight
+          [ 334.204407,  13.815439, 0.608849, -1.299316, 1.506945, -179.198761] # long straight
+          #   [235.603699, 12.395636, 5.228042, 3.577455, 0.124573, -0.008118], # straight reverse
+    #      [389.385938, -179.152158, 0.457793, 0.082516, 270.889893, 0.078263] # straight reverse
+        ]
+      Town01:
+        [
+          [ 92.363960, 45.682278, 0.3, 0.038929, 0.146555, -87.603996 ], # to left from right lane, intersection
+          [ 374.528381, -1.992010, 0.510610, -0.004486, 0.401014, 0.017142 ], # To left intersection
+          [ 40.865658, -2.057781, 0.3, -0.161072, 0.036166, -179.905731 ], # to left from right lane, smooth
+          [ 1.960665, 259.266327, 0.3, 0.141889, 0.022096, 89.392151 ], # to left from left lane, smooth
+
+          [ 227.506790, 59.392529, 0.3, 0.007553, 0.063309, 179.985626 ], # To left from right lane, then right
+
+          [ 152.093750, 326.573151, 0.3, -0.080688, 0.093799, -179.874603 ], # To right from right, intersection
+          [ 107.057098, 55.511978, 0.3, -0.060181, 0.090930, -179.793869 ], # To right from right, intersection
+          [ -2.114511, 28.115679, 0.3, 0.153735, 0.173569, -85.910088 ], # to right from left line, smooth
+        ]
+    front_car: none
+    waypoints_meters: 5
+    waypoints_init: 839
+    waypoints_target: 959
+    waypoints_lane_id: -1
+    waypoints_road_id: 9
+
+carla:
+  carla_server: localhost
+  carla_client: 2000
+  manager_port: 8029
+
+retraining:
+  ppo:
+    retrain_ppo_tf_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_1_algorithms_benchmark/PPO/seed1/1123_model_1840000_steps.zip
+
+inference:
+  ppo:
+    inference_ppo_tf_actor_model_name:
+    inference_ppo_tf_critic_model_name:

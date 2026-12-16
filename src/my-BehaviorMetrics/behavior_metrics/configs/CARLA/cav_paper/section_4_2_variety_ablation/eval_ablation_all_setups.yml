@@ -1,0 +1,96 @@
+# CAV Manuscript (MTAP 2026) - Section 4.2: Variety Contribution Ablation (N = 10 runs/town)
+Behaviors:
+    Robot:
+        Sensors:
+            Cameras:
+                Camera_0:
+                    Name: 'camera_0'
+                    Topic: '/carla/ego_vehicle/rgb_front/image'
+                Camera_1:
+                    Name: 'camera_1'
+                    Topic: '/carla/ego_vehicle/rgb_view/image'
+            Pose3D:
+                Pose3D_0:
+                    Name: 'pose3d_0'
+                    Topic: '/carla/ego_vehicle/odometry'
+            Speedometer:
+                Speedometer_0:
+                    Name: 'speedometer_0'
+                    Topic: '/carla/ego_vehicle/speedometer'
+            wheel:
+                wheel:
+                    Name: 'wheel'
+                    Topic: '/carla/ego_vehicle/steering_angle'
+        Actuators:
+            CARLA_Motors:
+                Motors_0:
+                    Name: 'motors_0'
+                    Topic: '/carla/ego_vehicle/vehicle_control_cmd'
+                    MaxV: 3
+                    MaxW: 0.5
+        BrainPath:
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+        PilotTimeCycle: 50
+        AsyncMode: False
+        Parameters:
+            Model:
+                - 'sac_baseline_full_variety'
+                - 'sac_setup1_fixed_position'
+                - 'sac_setup2_unbalanced_turns'
+                - 'sac_setup3_just_town01'
+                - 'sac_setup3_just_town04'
+                - 'sac_setup4_without_town01'
+                - 'sac_setup5_no_init_speeds'
+            Config:
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_2_variety_ablation/config_inference_sac_baseline_full_variety.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_2_variety_ablation/config_inference_sac_setup1_fixed_position.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_2_variety_ablation/config_inference_sac_setup2_unbalanced_turns.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_2_variety_ablation/config_inference_sac_setup3_just_town01.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_2_variety_ablation/config_inference_sac_setup3_just_town04.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_2_variety_ablation/config_inference_sac_setup4_without_town01.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_2_variety_ablation/config_inference_sac_setup5_no_init_speeds.yaml'
+            GPU: True
+        Type: 'CARLA'
+    Experiment:
+        Name: "Section 4.2 - Variety Ablation"
+        Description: "CAV Paper Section 4.2 ablation study across Town02, Town06, Town10HD (10 reps each)"
+        SaveBEV: false
+        UseWorldTimeouts: false
+        Timeout: [1200, 1200, 1200]
+        Repetitions: 10
+    Simulation:
+        World:
+            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise_sync.launch
+            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise_sync.launch
+            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise_sync.launch
+        AlternateDirection: True
+        RandomSpawnPoint: False
+    Dataset:
+        In: '/tmp/my_bag.bag'
+        Out: ''
+    Stats:
+        Out: './'
+        PerfectLap: './perfect_bags/lap-simple-circuit.bag'
+    Layout:
+        Frame_0:
+            Name: frame_0
+            Geometry: [1, 1, 1, 1]
+            Data: rgbimage
+        Frame_1:
+            Name: frame_1
+            Geometry: [0, 1, 1, 1]
+            Data: rgbimage
+        Frame_2:
+            Name: frame_2
+            Geometry: [0, 2, 1, 1]
+            Data: rgbimage
+        Frame_3:
+            Name: frame_3
+            Geometry: [1, 2, 1, 1]
+            Data: rgbimage

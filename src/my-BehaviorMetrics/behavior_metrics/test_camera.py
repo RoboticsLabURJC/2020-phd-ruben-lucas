@@ -1,0 +1,18 @@
+import carla
+import queue
+client = carla.Client('localhost', 2000)
+client.set_timeout(10.0)
+world = client.get_world()
+bp = world.get_blueprint_library().find('sensor.camera.rgb')
+bp.set_attribute('image_size_x', '1920')
+bp.set_attribute('image_size_y', '1080')
+bp.set_attribute('fov', '110')
+transform = world.get_spectator().get_transform()
+cam = world.spawn_actor(bp, transform)
+q = queue.Queue()
+cam.listen(q.put)
+img = q.get(timeout=5.0)
+img.save_to_disk('test_bev.png')
+cam.stop()
+cam.destroy()
+print("Success")

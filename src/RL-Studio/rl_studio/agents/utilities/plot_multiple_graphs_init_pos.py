@@ -169,7 +169,7 @@ if __name__ == "__main__":
     fig7.canvas.manager.full_screen_toggle()
 
     plt.show()
-    base_path = '/home/ruben/Desktop/2020-phd-ruben-lucas/docs/assets/images/results_images/cartpole/solidityExperiments/refinement/refinementOfRefinement/initpose/'
+    base_path = '/home/ruben/Desktop/unibotics/docs/assets/images/results_images/cartpole/solidityExperiments/refinement/refinementOfRefinement/initpose/'
     ax1.figure.savefig(base_path + 'comparison.png')
     ax2.figure.savefig(base_path + 'ppo.png')
     ax3.figure.savefig(base_path + 'dqn.png')

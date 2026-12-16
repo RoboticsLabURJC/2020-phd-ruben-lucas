@@ -1,10 +1,10 @@
 import os
+import sys
 import time
 import yaml
 import subprocess
 from datetime import datetime, timedelta
 import json
-import yaml
 import argparse
 
 def load_experiments(file_path="experiments.yaml"):
@@ -67,7 +67,7 @@ def find_latest_checkpoint(models_dir, algorithm, task):
 def launch_training(config_path):
     print(f"[SUPERVISOR] Launching training process with config: {config_path}")
     # Popen is non-blocking, we will use wait() to monitor it
-    process = subprocess.Popen(["python3", SCRIPT_PATH, "-f", config_path])
+    process = subprocess.Popen([sys.executable, SCRIPT_PATH, "-f", config_path])
     return process
 
 def orchestrate(experiments):
@@ -82,6 +82,9 @@ def orchestrate(experiments):
                 # Initial cleanup of heartbeat file before starting
                 if os.path.exists("/tmp/rl_studio_heartbeat.txt"):
                     os.remove("/tmp/rl_studio_heartbeat.txt")
+                # Initial cleanup of exploration noise persistence before starting a brand-new run
+                if os.path.exists("/tmp/rl_studio_current_std.json"):
+                    os.remove("/tmp/rl_studio_current_std.json")
 
             patched_config_path = patch_config(exp)
             process = launch_training(patched_config_path)
@@ -128,19 +131,31 @@ def orchestrate(experiments):
                 print("[SUPERVISOR] Waiting 20 seconds for CARLA server to restart...")
                 time.sleep(20)
 
-                # Determine the models directory from the config
-                models_dir = exp.get("settings", {}).get("models_dir", "./checkpoints")
-                latest_model = find_latest_checkpoint(models_dir, algorithm, task)
+                # Determine the models directory and env name from the config for robust matching
+                # Load base config dynamically to get correct settings and prevent default env name fallback issues
+                config_path = exp['config']
+                try:
+                    with open(config_path, 'r') as f:
+                        base_config = yaml.safe_load(f)
+                except Exception:
+                    base_config = {}
+                
+                settings = base_config.get("settings", {})
+                deep_update(settings, exp.get("settings", {}))
+                
+                models_dir = settings.get("models_dir", "./checkpoints")
+                env_name = settings.get("env", "followlane_carla_s2r_acc")
+                latest_model = find_latest_checkpoint(models_dir, algorithm, env_name)
 
                 model_is_from_today = False
-                model_date = None
+                model_date = "Unknown"
                 if latest_model:
                     model_dir = os.path.dirname(latest_model)
-                    model_dir_mtime = os.path.getmtime(model_dir)
-                    model_date = datetime.fromtimestamp(model_dir_mtime).date()
-                    today_date = datetime.now().date()
-
-                    if model_date == today_date:
+                    model_dir_mtime = os.path.getmtime(latest_model)
+                    model_date = datetime.fromtimestamp(model_dir_mtime).strftime('%Y-%m-%d %H:%M:%S')
+                    # Robust check: Allow recovery if the model was modified in the last 24 hours (86400 seconds)
+                    import time as t_lib
+                    if (t_lib.time() - model_dir_mtime) < 86400:
                         model_is_from_today = True
 
                 if latest_model and model_is_from_today:
@@ -150,20 +165,10 @@ def orchestrate(experiments):
                     if exp['settings']['algorithm'] not in exp['retraining']: exp['retraining'][exp['settings']['algorithm']] = {}
                     exp['retraining'][exp['settings']['algorithm']]['retrain_sac_tf_model_name'] = latest_model
 
-                    # Check for exploration rates file
-                    model_dir = os.path.dirname(latest_model)
-                    rates_path = os.path.join(model_dir, "exploration_rates.json")
-                    if os.path.exists(rates_path):
-                        with open(rates_path, 'r') as f:
-                            rates = json.load(f)
-                        exp['settings']['initial_std_v'] = rates.get('std_v', exp['settings']['initial_std_v'])
-                        exp['settings']['initial_std_w'] = rates.get('std_w', exp['settings']['initial_std_w'])
-                        print(
-                            f"[SUPERVISOR] Found and applied exploration rates: std_v={rates.get('std_v')}, std_w={rates.get('std_w')}")
-                        os.remove(rates_path)
-                        print(f"[SUPERVISOR] Removed exploration rates file: {rates_path}")
-                    else:
-                        print("[SUPERVISOR] No exploration_rates.json found. Using initial values from config.")
+                    # Force action noise to 0.0 on crash recovery to ensure completely smooth, deterministic actions
+                    exp['settings']['initial_std_v'] = 0.0
+                    exp['settings']['initial_std_w'] = 0.0
+                    print("[SUPERVISOR] Recovery mode active: Action noise standard deviations forced to 0.0 (initial_std_v=0.0, initial_std_w=0.0).")
                 else:
                     if latest_model:
                         print(

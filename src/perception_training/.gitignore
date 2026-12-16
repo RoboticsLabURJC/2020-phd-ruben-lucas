@@ -1,0 +1,5 @@
+training/YOLOP/
+*.png
+*.json
+*.log
+CARLALANE_dataset/

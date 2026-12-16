@@ -1,0 +1,178 @@
+# ==============================================================================
+# PAPER REPLICATION: CAV Manuscript (MTAP 2026)
+# Section 4.3: Impact of DL-Based Lane Perception vs Ground Truth - Ground Truth Inference (gt_sac)
+# Table 5 & Figures 10, 11
+#
+# Checkpoint Used:
+#   best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_sac_ground_truth.zip
+#
+# Execution:
+#   python rl-studio.py -f config/cav_paper/section_4_3_perception_comparison/inference_gt_sac.yaml
+# ==============================================================================
+
+settings:
+  mode: inference
+  task: follow_lane_carla
+  algorithm: sac
+  simulator: carla
+  stage: r
+  environment_set: carla_environments
+  env: follow_lane
+  agent: auto_carla
+  actions: slow
+  states: sp10
+  stacking: true
+  use_bev_metric_obs: false
+  master_used_drivable_fallback: true
+  appended_states: 10
+  camera_fov: 110
+  rewards: followline_center
+  framework: baselines
+  total_episodes: 500000
+  training_time: 72
+  models_dir: "./checkpoints"
+  recorder_carla_dir: "./recorders"
+  logs_dir: "./logs"
+  metrics_dir: "./metrics"
+  steps_to_decrease: 1000
+  entropy_factor: 0
+  normalize: true
+  compensated_inits: true
+  random_direction: true
+  random_speeds: true
+  initial_std_w: 0
+  initial_std_v: 0
+  decrease_substraction: 0.003
+  decrease_min: 0.003
+  reward_params:
+    function: pow
+    punish_zig_zag_value: 0.5
+    punish_deviation: 10
+    punish_braking: 2
+    punish_ineffective_vel: 1
+    beta_1: 0
+
+hot_reload_settings:
+  visualize: True
+  debug_waypoints: False
+
+ros:
+  ros_master_uri: "11311"
+  gazebo_master_uri: "11345"
+
+retraining:
+  sac:
+    retrain_sac_tf_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_sac_ground_truth.zip
+
+inference:
+  sac:
+    inference_sac_tf_actor_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_sac_ground_truth.zip
+    inference_sac_tf_critic_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_sac_ground_truth.zip
+
+algorithm:
+  sac:
+    gamma: 0.99
+    std_dev: 0.15
+    tau: 0.02
+    episodes_update: 0
+    replay_memory_size: 50_000
+    memory_fraction: 0.20
+    critic_lr: 0.0002
+    actor_lr: 0.0001
+    model_name: sac_Actor_conv2d32x64_Critic_conv2d32x64
+
+agents:
+  auto_carla:
+    camera_params:
+      width: 640
+      height: 480
+      center_image: 320
+      raw_image: False
+      image_resizing: 100
+      new_image_size: 32
+      num_regions: 16
+      lower_limit: 220
+    camera_rgb:
+      width: 640
+      height: 480
+      raw: False
+      fov: 110
+    camera_pose:
+      x: 1.6
+      y: 0.0
+      z: 1.7
+      roll: 0.0
+      pitch: -3.0
+      yaw: 0.0
+    telemetry:
+      width: 480
+      height: 360
+    loss:
+      limit: 120
+      lower_limit: 220
+
+states:
+  sp10:
+    0: [275, 280, 290, 295, 320, 360, 390, 420, 450, 480]
+
+actions:
+  slow:
+    v: [-1, 1]
+    w: [-0.5, 0.5]
+
+rewards:
+  followline_center:
+    penal: -100
+    min_reward: 5_000
+    highest_reward: 100
+
+carla_environments:
+  follow_lane:
+    env_name: CarlaEnv-v0
+    town: [Town01, Town03, Town04]
+    car: model1
+    weather: ClearNoon
+    traffic_pedestrians: False
+    city_lights: False
+    car_lights: False
+    estimated_steps: 1000
+    save_episodes: 5
+    save_every_step: 100
+    init_pose:
+    goal_pose:
+    filter: vehicle.*
+    generation: "2"
+    rolename: "hero"
+    gamma: 2.2
+    sync: True
+    detection_mode: carla_perfect_center
+    fixed_delta_seconds: 0.1
+    async_forced_delta_seconds: 0
+    reset_threshold: 0.3
+    alternate_pose: True
+    spawn_points:
+      Town02:
+        [
+          [-7.44, 154.36, 0.5, 0.06, -0.00, -91.28],
+          [193.68, 176.90, 0.5, 0.0, 0.0, -83.00]
+        ]
+      Town06:
+        [
+          [10.0, -40.74, 1.0, -23.78, 0.00, -88.68],
+          [-8.72, -47.23, 1.0, -23.78, 0.00, -88.68]
+        ]
+      Town10HD:
+        [
+          [109.41, 43.37, 2.51, 0.00, -2.31, 85.94],
+          [-114.41, 42.37, 2.51, 0.00, -2.31, 85.91]
+        ]
+    waypoints_meters: 5
+    waypoints_init: 839
+    waypoints_target: 959
+    waypoints_lane_id: -1
+    waypoints_road_id: 9
+
+carla:
+  carla_server: localhost
+  carla_client: 2000
+  manager_port: 8029

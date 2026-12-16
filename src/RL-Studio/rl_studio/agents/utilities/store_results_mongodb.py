@@ -8,12 +8,12 @@ import matplotlib.pyplot as plt
 import base64
 from io import BytesIO
 
-yaml_file = '/home/ruben/Desktop/2020-phd-ruben-lucas/src/RL-Studio/rl_studio/config/config_training_followlane_bs_ddpg_f1_carla.yaml'
-reward_filename = '/home/ruben/Desktop/2020-phd-ruben-lucas/src/RL-Studio/rl_studio/envs/carla/followlane/followlane_carla_sb_3.py'
+yaml_file = '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/config/config_training_followlane_bs_ddpg_f1_carla.yaml'
+reward_filename = '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/envs/carla/followlane/followlane_carla_sb_3.py'
 reward_method = 'rewards_easy'
 
 tensorboard_logs_dir = os.path.join(
-    '/home/ruben/Desktop/2020-phd-ruben-lucas/src/RL-Studio/rl_studio/logs/training/follow_lane_carla_ddpg_auto_carla_baselines/TensorBoard/DDPG_Actor_conv2d32x64_Critic_conv2d32x64-20250608-005241/overall',
+    '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/logs/training/follow_lane_carla_ddpg_auto_carla_baselines/TensorBoard/DDPG_Actor_conv2d32x64_Critic_conv2d32x64-20250608-005241/overall',
     'events.out.tfevents.1749336762.ruben-Alienware-Aurora-Ryzen-Edition.44336.0.v2')
 
 lesson_learned = '''

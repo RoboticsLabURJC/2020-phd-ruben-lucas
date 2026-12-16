@@ -63,6 +63,6 @@ if __name__ == "__main__":
     plt.xlabel("runs")
     plt.show()
 
-    base_path = '/home/ruben/Desktop/2020-phd-ruben-lucas/docs/assets/images/results_images/cartpole/solidityExperiments/refinement/refinementOfRefinement/'
+    base_path = '/home/ruben/Desktop/unibotics/docs/assets/images/results_images/cartpole/solidityExperiments/refinement/refinementOfRefinement/'
     ax1.figure.savefig(base_path + 'trainings.png')
 

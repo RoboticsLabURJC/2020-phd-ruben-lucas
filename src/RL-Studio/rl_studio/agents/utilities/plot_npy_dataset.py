@@ -23,7 +23,7 @@ def plot_rewards(base_directory_name, file_name):
     plt.xlabel("episode")
     # plt.show()
 
-    base_path = '/home/ruben/Desktop/2020-phd-ruben-lucas/docs/assets/images/results_images/f1-follow-line/gazebo/ddpg/sp10/'
+    base_path = '/home/ruben/Desktop/unibotics/docs/assets/images/results_images/f1-follow-line/gazebo/ddpg/sp10/'
     ax1.figure.savefig(base_path + 'trainings.png')
 
 if __name__ == "__main__":

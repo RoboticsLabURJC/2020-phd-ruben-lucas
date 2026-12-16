@@ -1,0 +1,58 @@
+experiments:
+  - config: config/config_training_followlane_bs_sac_lagrangian_carla_s2r_acc_jsrl.yaml
+    carla:
+      carla_client: 2000
+      manager_port: 8039
+    carla_environments:
+      followlane_carla_s2r_acc_jsrl:
+        town: [Town04, Town01]
+        front_car: none
+        postprocessing_strategy: ground_truth_segmentation
+        v_goal_planner: "0508_extreme_conservative"
+        jsrl_guide_mode: "tm" # tm or model
+        jsrl_guide_model_path: "/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/ongoing_tests/acc/jsrl_basic/curriculum/model_370000_steps_20261127-224106.zip"
+        jsrl_initial_horizon: 250
+        jsrl_horizon_step: 50
+        jsrl_tm_speed_diff: -10.0
+        ttc_constraint_thresh: 3.0
+        d_standstill_min: 4.0
+        t_headway_des: 1.5
+        lane_tolerance_m: 0.35
+        ttc_cost_limit: 0.05
+        lane_cost_limit: 0.05
+        lambda_init: 0.5
+        lambda_lr: 0.001
+    settings:
+      capture_broken_imgs: False
+      mode: training
+      camera_fov: 120
+      use_v_lead_obs: true # true if environment appends normalized v_lead as an observation
+      master_used_drivable_fallback: true # true if JSRL master guide model was trained with drivable area fallback state
+      delay_compensation: false
+      randomize_action_delay: false
+      min_action_delay: 0.0
+      max_action_delay: 0.0
+      town_switch_interval: 50
+      show_telemetry: false
+      use_heartbeat: false
+      algorithm: sac_jsrl
+      task: follow_lane_carla
+      env: followlane_carla_s2r_acc_jsrl
+      normalize: true
+      compensated_inits: false
+      net_arch: [ 128, 128, 128, 128, 128 ]
+      appended_states: 10
+      stacking: true
+      seed: 888
+      reward_params:
+        deviation_importance: 3 # used as d_reward_power
+        punish_zig_zag_value: 5
+        punish_lateral_velocity: 0
+        punish_deviation: 10
+        beta_1: 0.5
+    hot_reload_settings:
+      enable_gui: True
+      debug_waypoints: False
+    retraining:
+      sac_jsrl:
+        retrain_sac_tf_model_name:

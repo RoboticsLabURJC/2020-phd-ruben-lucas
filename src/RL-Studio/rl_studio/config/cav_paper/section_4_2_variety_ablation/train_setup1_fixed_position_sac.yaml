@@ -1,0 +1,190 @@
+# ==============================================================================
+# PAPER REPLICATION: CAV Manuscript (MTAP 2026)
+# Section 4.2: Variety Contribution - Training Setup 1 (Ablated A: Initial Position Variety)
+# Table 4 (Ablation Study Quantitative Results) & Figure 9
+# Active Variables: {B, C, D, E} (A removed)
+#   A: Initial Position Variety (DISABLED - Fixed starting positions, no random direction)
+#   B: Turn Balance (Enabled)
+#   C: Complex Town Geometries (Town03 Included)
+#   D: Abrupt Curve Exposure (Town01 Included)
+#   E: Initial Speed Randomization (Enabled)
+#
+# Resulting / Associated Checkpoint:
+#   best_checkpoints/cav_paper/section_4_2_variety_ablation/sac_setup1_fixed_position.zip
+#   best_checkpoints/ongoing_tests/10points/fixed_position/model_1680000_steps_20251022-062735.zip
+#
+# Execution:
+#   python rl-studio.py -f config/cav_paper/section_4_2_variety_ablation/train_setup1_fixed_position_sac.yaml
+# ==============================================================================
+
+settings:
+  mode: training
+  task: follow_lane_carla
+  algorithm: sac
+  simulator: carla
+  stage: r
+  capture_broken_imgs: False
+  save_every_n_steps: 0
+  environment_set: carla_environments
+  device: cuda
+  env: follow_lane
+  agent: auto_carla
+  actions: slow
+  states: sp10
+  appended_states: 10
+  use_legacy_perfect_obs: true
+  stacking: true
+  rewards: followline_center
+  v_goal_planner: "default"
+  # v_goal_planner: "conservative"
+  reward_mode: "default"
+  # reward_mode: "gaussian_legacy"
+  show_telemetry: false
+  framework: baselines
+  total_episodes: 500000
+  training_time: 72
+  models_dir: "./checkpoints"
+  recorder_carla_dir: "./recorders"
+  logs_dir: "./logs"
+  metrics_dir: "./metrics"
+  steps_to_decrease: 1000
+  entropy_factor: 0
+  net_arch: [ 128, 128, 128, 128, 128 ]
+  normalize: true
+  compensated_inits: true
+  random_direction: false
+  random_speeds: true
+  initial_std_w: 0.1
+  initial_std_v: 0.1
+  decrease_substraction: 0.003
+  decrease_min: 0.003
+  reward_params:
+    function: pow
+    punish_zig_zag_value: 0.5
+    punish_deviation: 10
+    punish_braking: 2
+    punish_ineffective_vel: 1
+    beta_1: 0
+
+hot_reload_settings:
+  visualize: False
+  debug_waypoints: False
+
+
+retraining:
+  sac:
+    retrain_sac_tf_model_name:
+
+inference:
+  sac:
+    inference_sac_tf_actor_model_name:
+    inference_sac_tf_critic_model_name:
+
+algorithm:
+  sac:
+    gamma: 0.90
+    tau: 0.002
+    episodes_update: 0
+    replay_memory_size: 50_000
+    memory_fraction: 0.20
+    critic_lr: 0.0003
+    actor_lr: 0.0003
+    std_dev: 0.15
+    model_name: sac_Actor_conv2d32x64_Critic_conv2d32x64
+
+agents:
+  auto_carla:
+    camera_params:
+      width: 640
+      height: 480
+      center_image: 320
+      raw_image: False
+      image_resizing: 100
+      new_image_size: 32
+      num_regions: 16
+      lower_limit: 220
+
+states:
+  image:
+    0: [3]
+  sp1:
+    0: [40]
+  sp3:
+    0: [10, 50, 150]
+  sp5:
+    0: [ 270, 280, 320, 400, 460 ]
+  sp10:
+    0: [275, 280, 290, 295, 320, 360, 390, 420, 450, 480]
+  spn:
+    0: [10]
+
+actions:
+  slow:
+    v: [-1, 1]
+    w: [-0.5, 0.5]
+
+rewards:
+  followline_center:
+    from_10: 10
+    from_02: 2
+    from_01: 1
+    penal: -100
+    min_reward: 5_000
+    highest_reward: 100
+  followline_center_v_w_linear:
+    penal: 0
+    min_reward: 1_000
+    highest_reward: 100
+
+carla_environments:
+  follow_lane:
+    env_name: CarlaEnv-v0
+    carla_client: 2000
+    town: [Town01, Town03, Town04]
+    car: model1
+    weather: ClearNoon
+    traffic_pedestrians: False
+    city_lights: False
+    car_lights: False
+    estimated_steps:
+      Town01: 400
+      Town04: 600
+      Town03: 150
+    save_episodes: 5
+    save_every_step: 10000
+    generation: "2"
+    rolename: "hero"
+    gamma: 2.2
+    sync: True
+    postprocessing_strategy: yolop_v1_clean_optimized
+    device: gpu
+    fixed_delta_seconds: 0.1
+    async_forced_delta_seconds: 0
+    reset_threshold: 0.3
+    alternate_pose: True
+    spawn_points:
+      Town04:
+        [
+          [12.93741, 157.040146, 0.09260, 0.1006703, 0.051254, -90.375160],
+          [334.204407, 13.815439, 0.608849, -1.299316, 1.506945, -179.198761],
+          [199.221252, -367.893829, 0.509260, -0.002625, 0.248796, 0.152361],
+          [235.603699, 12.395636, 5.228042, -0.008118, 3.577455, 0.124573],
+          [389.385938, -179.152158, 0.457793, 0.078263, 0.082516, 270.889893],
+          [12.93741, 157.040146, 0.09260, 0.1006703, 0.051254, -90.375160],
+          [278.050293, -368.798950, 0.357949, -2.257110, 0.095828, 16.101439],
+          [-475.506342, 352.208710, 0.357793, 0.072115, 0.051254, 55.662395],
+          [384.381470, -116.060329, 0.507339, 0.008101, 0.031453, 90.310402],
+          [382.505646, -212.934402, 0.407471, -0.000092, 0.046288, 91.120804]
+        ]
+      Town01:
+        [
+          [1.960665, 259.266327, 0.3, 0.141889, 0.022096, 89.392151],
+          [-2.114511, 28.115679, 0.3, 0.153735, 0.173569, -85.910088],
+          [40.865658, -2.057781, 0.3, -0.161072, 0.036166, -179.905731],
+          [1.114511, 28.115679, 0.3, 0.153735, 0.173569, -85.910088]
+        ]
+      Town03:
+        [
+          [124.700043, 59.006218, 0.275307, 0.000000, 0.000000, 179.852554],
+          [124.700043, 62.006218, 0.275307, 0.000000, 0.000000, 179.852554]
+        ]

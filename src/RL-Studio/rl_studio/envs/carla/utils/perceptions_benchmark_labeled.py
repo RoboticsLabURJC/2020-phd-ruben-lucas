@@ -36,14 +36,15 @@ transform=transforms.Compose([
 # detection_mode = 'lane_detector'
 # detection_mode = 'programmatic'
 
-show_images = False
+enable_gui = False
 apply_mask = True
 
 def select_device(logger=None, device='', batch_size=None):
-    # device = 'cpu' or '0' or '0,1,2,3'
+    # device = 'cpu' or '0' or '0,1,2,3' or 'gpu'
     cpu_request = device.lower() == 'cpu'
     if device and not cpu_request:  # if device requested other than 'cpu'
-        os.environ['CUDA_VISIBLE_DEVICES'] = device  # set environment variable
+        if device.lower() != 'gpu':
+            os.environ['CUDA_VISIBLE_DEVICES'] = device  # set environment variable
         assert torch.cuda.is_available(), 'CUDA unavailable, invalid device %s requested' % device  # check availablity
 
     cuda = False if cpu_request else torch.cuda.is_available()
@@ -129,14 +130,14 @@ def post_process(ll_segment):
     # pts = np.array([[300, 250], [-500, 600], [800, 600], [450, 260]], np.int32)
     pts = np.array([[280, 200], [-50, 600], [630, 600], [440, 200]], np.int32)
     cv2.fillPoly(mask, [pts], (255, 255, 255))  # Fill trapeze region with white (255)
-    cv2.imshow("applied_mask", mask) if show_images else None
+    cv2.imshow("applied_mask", mask) if enable_gui else None
 
     # Step 2: Apply the mask to the original image
     ll_segment_masked = cv2.bitwise_and(ll_segment, mask)
     ll_segment_excluding_mask = cv2.bitwise_not(mask)
     # Apply the exclusion mask to ll_segment
     ll_segment_excluded = cv2.bitwise_and(ll_segment, ll_segment_excluding_mask)
-    cv2.imshow("discarded", ll_segment_excluded) if show_images else None
+    cv2.imshow("discarded", ll_segment_excluded) if enable_gui else None
 
     return ll_segment_masked
 
@@ -145,7 +146,7 @@ def post_process_hough_lane_det_v1(ll_segment):
     # Step 4: Perform Hough transform to detect lines
     #ll_segment = cv2.dilate(ll_segment, (3, 3), iterations=4)
     #ll_segment = cv2.erode(ll_segment, (3, 3), iterations=2)
-    cv2.imshow("preprocess", ll_segment) if show_images else None
+    cv2.imshow("preprocess", ll_segment) if enable_gui else None
     #edges = cv2.Canny(ll_segment, 50, 100)
 
     # Reapply HoughLines on the dilated image
@@ -176,7 +177,7 @@ def post_process_hough_lane_det_v1(ll_segment):
     # line_mask = morphological_process(line_mask, kernel_size=5, func_type=cv2.MORPH_CLOSE)
     # kernel = np.ones((3, 3), np.uint8)  # Adjust the size as needed
     # eroded_image = cv2.erode(line_mask, kernel, iterations=1)
-    cv2.imshow("hough", line_mask) if show_images else None
+    cv2.imshow("hough", line_mask) if enable_gui else None
 
     return lines
 
@@ -185,7 +186,7 @@ def post_process_hough_lane_det(ll_segment):
     # Step 4: Perform Hough transform to detect lines
     # ll_segment = cv2.dilate(ll_segment, (3, 3), iterations=4)
     # ll_segment = cv2.erode(ll_segment, (3, 3), iterations=2)
-    cv2.imshow("preprocess", ll_segment) if show_images else None
+    cv2.imshow("preprocess", ll_segment) if enable_gui else None
     # edges = cv2.Canny(ll_segment, 50, 100)
     # Extract coordinates of non-zero points
     nonzero_points = np.argwhere(ll_segment == 255)
@@ -209,7 +210,7 @@ def post_process_hough_lane_det(ll_segment):
     for i in range(len(x)):
         cv2.circle(line_mask, (x[i][0], int(y_pred[i])), 2, (255, 0, 0), -1)
 
-    cv2.imshow("result", line_mask) if show_images else None
+    cv2.imshow("result", line_mask) if enable_gui else None
 
     # Find the minimum and maximum x coordinates
     min_x = np.min(x)
@@ -229,7 +230,7 @@ def post_process_hough_yolop_v1(ll_segment):
     # Step 4: Perform Hough transform to detect lines
     ll_segment = cv2.dilate(ll_segment, (3, 3), iterations=4)
     ll_segment = cv2.erode(ll_segment, (3, 3), iterations=2)
-    cv2.imshow("preprocess", ll_segment) if show_images else None
+    cv2.imshow("preprocess", ll_segment) if enable_gui else None
     lines = cv2.HoughLinesP(
         ll_segment,  # Input edge image
         1,  # Distance resolution in pixels
@@ -251,7 +252,7 @@ def post_process_hough_yolop_v1(ll_segment):
 
     # edges = cv2.Canny(line_mask, 50, 100)
 
-    # cv2.imshow("intermediate_hough", ll_segment) if show_images else None
+    # cv2.imshow("intermediate_hough", ll_segment) if enable_gui else None
 
     # Reapply HoughLines on the dilated image
     lines = cv2.HoughLinesP(
@@ -281,13 +282,13 @@ def post_process_hough_yolop_v1(ll_segment):
     # line_mask = morphological_process(line_mask, kernel_size=5, func_type=cv2.MORPH_CLOSE)
     # kernel = np.ones((3, 3), np.uint8)  # Adjust the size as needed
     # eroded_image = cv2.erode(line_mask, kernel, iterations=1)
-    cv2.imshow("hough", line_mask)  if show_images else None
+    cv2.imshow("hough", line_mask)  if enable_gui else None
 
     return lines
 
 def post_process_hough_yolop(ll_segment):
     # Step 4: Perform Hough transform to detect lines
-    cv2.imshow("preprocess", ll_segment) if show_images else None
+    cv2.imshow("preprocess", ll_segment) if enable_gui else None
 
     # Reapply HoughLines on the dilated image
     lines = cv2.HoughLinesP(
@@ -317,7 +318,7 @@ def post_process_hough_yolop(ll_segment):
     # line_mask = morphological_process(line_mask, kernel_size=5, func_type=cv2.MORPH_CLOSE)
     # kernel = np.ones((3, 3), np.uint8)  # Adjust the size as needed
     # eroded_image = cv2.erode(line_mask, kernel, iterations=1)
-    cv2.imshow("hough", line_mask)  if show_images else None
+    cv2.imshow("hough", line_mask)  if enable_gui else None
 
     return lines
 
@@ -345,7 +346,7 @@ def post_process_hough_programmatic(ll_segment):
 
     edges = cv2.Canny(line_mask, 50, 100)
 
-    cv2.imshow("intermediate_hough", edges)  if show_images else None
+    cv2.imshow("intermediate_hough", edges)  if enable_gui else None
 
     # Reapply HoughLines on the dilated image
     lines = cv2.HoughLinesP(
@@ -375,7 +376,7 @@ def post_process_hough_programmatic(ll_segment):
     # line_mask = morphological_process(line_mask, kernel_size=5, func_type=cv2.MORPH_CLOSE)
     # kernel = np.ones((3, 3), np.uint8)  # Adjust the size as needed
     # eroded_image = cv2.erode(line_mask, kernel, iterations=1)
-    cv2.imshow("hough", line_mask) if show_images else None
+    cv2.imshow("hough", line_mask) if enable_gui else None
 
     return lines
 
@@ -633,7 +634,7 @@ def _extend_line(skeleton, height):
     if len(points) < 900: # Need at least a few points to do anything
         return skeleton, None
 
-    # Create a copy to draw extensions on and a debug visualizer
+    # Create a copy to draw extensions on and a debug enable_guir
     extended_mask = skeleton.copy()
     debug_viz = cv2.cvtColor(skeleton.copy(), cv2.COLOR_GRAY2BGR)
     width = skeleton.shape[1]
@@ -1351,7 +1352,7 @@ def merge_and_extend_lines(lines, ll_segment):
         cv2.line(merged_image, (x1, y1), (x2, y2), (255, 0, 0), 2)
 
     # Display the merged lines
-    cv2.imshow('Merged Lines', merged_image) if show_images else None
+    cv2.imshow('Merged Lines', merged_image) if enable_gui else None
 
     line_mask = np.zeros_like(ll_segment, dtype=np.uint8)  # Ensure dtype is uint8
 
@@ -1430,7 +1431,7 @@ def detect_lines(raw_image, detection_mode, processing_mode, img_path, save_path
         # mask_image = cv2.bitWiseAnd(gray, mask_white)
         blur = cv2.GaussianBlur(gray, (5, 5), 0)
         ll_segment = cv2.Canny(blur, 50, 100)
-        cv2.imshow("raw", ll_segment) if show_images else None
+        cv2.imshow("raw", ll_segment) if enable_gui else None
         processed = post_process(ll_segment)
         if processing_mode == 'none':
             lines = processed
@@ -1448,7 +1449,7 @@ def detect_lines(raw_image, detection_mode, processing_mode, img_path, save_path
     elif detection_mode == 'yolop':
         with torch.no_grad():
             ll_segment = (detect_yolop(raw_image) * 255).astype(np.uint8)
-        cv2.imshow("raw", ll_segment) if show_images else None
+        cv2.imshow("raw", ll_segment) if enable_gui else None
         if processing_mode == 'none':
             lines = ll_segment
         else:
@@ -1459,7 +1460,7 @@ def detect_lines(raw_image, detection_mode, processing_mode, img_path, save_path
             ll_segment, left_mask, right_mask = detect_lane_detector_v3(raw_image)[0]
         ll_segment = np.zeros_like(raw_image)
         ll_segment = lane_detection_overlay(ll_segment, left_mask, right_mask)
-        cv2.imshow("raw", ll_segment) if show_images else None
+        cv2.imshow("raw", ll_segment) if enable_gui else None
         # Extract blue and red channels
         if processing_mode == 'none':
             lines = ll_segment
@@ -1483,7 +1484,7 @@ def detect_lines(raw_image, detection_mode, processing_mode, img_path, save_path
             ll_segment, left_mask, right_mask = detect_lane_detector(raw_image)[0]
         ll_segment = np.zeros_like(raw_image)
         ll_segment = lane_detection_overlay(ll_segment, left_mask, right_mask)
-        cv2.imshow("raw", ll_segment) if show_images else None
+        cv2.imshow("raw", ll_segment) if enable_gui else None
         # Extract blue and red channels
         if processing_mode == 'none':
             lines = ll_segment
@@ -1735,7 +1736,7 @@ def get_ll_seg_image(dists, ll_segment, suffix="",  name='ll_seg'):
             ll_segment_all[0][index][i] = 255
     ll_segment_stacked = np.stack(ll_segment_all, axis=-1)
     # We now show the segmentation and center lane postprocessing
-    cv2.imshow(name + suffix, ll_segment_stacked) if show_images else None
+    cv2.imshow(name + suffix, ll_segment_stacked) if enable_gui else None
     return ll_segment_stacked
 
 def add_midpoints(ll_segment, index, dist):

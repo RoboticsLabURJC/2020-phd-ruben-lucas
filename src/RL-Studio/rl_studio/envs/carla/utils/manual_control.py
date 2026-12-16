@@ -968,7 +968,7 @@ class CameraManager(object):
                         ("x", np.uint16),
                         ("y", np.uint16),
                         ("t", np.int64),
-                        ("pol", np.bool),
+                        ("pol", bool),
                     ]
                 ),
             )

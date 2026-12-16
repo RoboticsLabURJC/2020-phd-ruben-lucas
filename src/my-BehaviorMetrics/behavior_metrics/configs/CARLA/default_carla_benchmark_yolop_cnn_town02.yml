@@ -1,0 +1,71 @@
+Behaviors:
+    Robot:
+        Sensors:
+            Cameras:
+                Camera_0:
+                    Name: 'camera_0'
+                    Topic: '/carla/ego_vehicle/rgb_front/image'
+                Camera_1:
+                    Name: 'camera_1'
+                    Topic: '/carla/ego_vehicle/rgb_view/image'
+            Pose3D:
+                Pose3D_0:
+                    Name: 'pose3d_0'
+                    Topic: '/carla/ego_vehicle/odometry'
+            BirdEyeView:
+                BirdEyeView_0:
+                    Name: 'bird_eye_view_0'
+                    Topic: ''
+            Speedometer:
+                Speedometer_0:
+                    Name: 'speedometer_0'
+                    Topic: '/carla/ego_vehicle/speedometer'
+        Actuators:
+            CARLA_Motors:
+                Motors_0:
+                    Name: 'motors_0'
+                    Topic: '/carla/ego_vehicle/vehicle_control_cmd'
+                    MaxV: 3
+                    MaxW: 0.3
+                    
+        AsyncMode: True 
+        BrainPath: 'brains/CARLA/followlane_yolop/brain_carla_sac_benchmark_yolop_cnn.py'
+        PilotTimeCycle: 300
+        Parameters:
+            GPU: True
+            DetectionMode: 'yolop_v1_clean_optimized'
+            ModelPath: '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/follow_lane_carla_sac_auto_carla_baselines/20260531-005501/model_360000_steps_20260531-233241.zip'
+            # Aligned with YOLOPv2 Retraining setup
+            CameraTransform:
+                Location: [1.5, 0.0, 2.5]
+                Rotation: [-5.0, 0.0, 0.0]
+            CameraFOV: 80
+        Type: 'CARLA'
+    Experiment:
+        SaveBEV: false
+    Simulation:
+        World: configs/CARLA/CARLA_launch_files/town_02_anticlockwise_sync.launch
+        RandomSpawnPoint: False
+    Dataset:
+        In: '/tmp/my_bag.bag'
+        Out: ''
+    Stats:
+        Out: './'
+        PerfectLap: './perfect_bags/lap-simple-circuit.bag'
+    Layout:
+        Frame_0:
+            Name: frame_0
+            Geometry: [1, 1, 1, 1]
+            Data: rgbimage
+        Frame_1:
+            Name: frame_1
+            Geometry: [0, 1, 1, 1]
+            Data: rgbimage
+        Frame_2:
+            Name: frame_2
+            Geometry: [0, 2, 1, 1]
+            Data: rgbimage
+        Frame_3:
+            Name: frame_3
+            Geometry: [1, 2, 1, 1]
+            Data: rgbimage

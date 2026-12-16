@@ -110,6 +110,9 @@ Launch it with `python plot_waypoints.py -t <town>` where `<town>` could be Town
 
 - `get_spectator_location.py` print the location where the current spectator is located in carla with `python get_spectator_location.py` 
 
+### Perception Pipeline
+For a detailed technical explanation of how raw YOLOP neural network outputs are transformed into stable, physically accurate driving paths (including junction severing, skeletonization, and RANSAC fitting), please refer to the [YOLOP Perception Pipeline](./rl_studio/envs/carla/utils/PERCEPTION_PIPELINE.md) documentation.
+
 
 *Note:* If you encounter the problem in which tour simulator crashes after some training time with:
 

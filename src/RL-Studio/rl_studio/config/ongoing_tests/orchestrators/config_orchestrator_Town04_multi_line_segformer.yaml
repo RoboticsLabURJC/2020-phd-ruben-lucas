@@ -1,0 +1,30 @@
+experiments:
+  - config: config/config_training_followlane_bs_sac_multi_line_segformer.yaml
+    carla:
+      carla_client: 4013
+    carla_environments:
+      follow_lane_multi_line:
+        town: [Town04, Town01, Town01]
+        postprocessing_strategy: hybrid_tracking
+    settings:
+      mode: training
+      use_heartbeat: false
+      algorithm: sac
+      task: follow_lane_carla
+      network_backbone: segformer_hybrid
+      states: sp25
+      normalize: true
+      compensated_inits: false
+      initial_std_w: 0.02
+      initial_std_v: 0.02
+      net_arch: [ 128, 128, 128, 128, 128]
+      steps_to_decrease: 3000
+      appended_states: 25
+      stacking: false
+      seed: 888
+      reward_params:
+        punish_deviation: 50
+        deviation_importance: 3 # used as d_reward_power
+        punish_zig_zag_value: 10
+        punish_lateral_velocity: 0
+        beta_1: 0

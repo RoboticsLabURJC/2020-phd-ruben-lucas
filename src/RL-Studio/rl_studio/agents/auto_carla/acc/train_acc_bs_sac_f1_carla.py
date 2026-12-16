@@ -250,6 +250,122 @@ from stable_baselines3.common.policies import ActorCriticPolicy
 from stable_baselines3.common.torch_layers import FlattenExtractor
 
 
+class BestAgentSelectionCallback(BaseCallback):
+    """
+    Evaluates the model across the active training towns and their configured spawn points.
+    The mean cumulative reward is used as the primary metric to save the best model.
+    """
+    def __init__(self, eval_env, eval_freq=10000, save_path="./checkpoints", verbose=1):
+        super(BestAgentSelectionCallback, self).__init__(verbose)
+        self.eval_env = eval_env
+        self.eval_freq = eval_freq
+        self.save_path = save_path
+        self.best_mean_reward = -float('inf')
+
+    def _get_eval_scenarios(self, unwrapped_env):
+        # Extract active training towns
+        training_towns = list(unwrapped_env.config.get("town", [])) or list(unwrapped_env.towns)
+        spawn_points = unwrapped_env.config.get("spawn_points", {}) or {}
+        eval_poses = unwrapped_env.config.get("eval_poses", {}) or {}
+
+        scenarios = []
+        for town in training_towns:
+            town_key = "Town10HD" if town == "Town10" else town
+            num_points = 0
+            if town_key in spawn_points and len(spawn_points[town_key]) > 0:
+                num_points = len(spawn_points[town_key])
+            elif town_key in eval_poses and len(eval_poses[town_key]) > 0:
+                num_points = len(eval_poses[town_key])
+
+            if num_points > 0:
+                for idx in range(min(num_points, 3)):
+                    scenarios.append((town, idx))
+            else:
+                scenarios.append((town, 0))
+
+        if not scenarios:
+            scenarios = [(training_towns[0] if training_towns else "Town04", 0)]
+        return scenarios
+
+    def _on_step(self) -> bool:
+        if self.n_calls % self.eval_freq == 0:
+            logger.info("=" * 80)
+            logger.info(f"===> STARTING BEST AGENT VALIDATION SELECTION (Step: {self.n_calls})")
+            logger.info("=" * 80)
+
+            # Save the original state of the training environment to restore exactly after eval
+            try:
+                unwrapped_env = self.eval_env.envs[0] if hasattr(self.eval_env, 'envs') else self.eval_env
+                orig_config_town = list(unwrapped_env.config.get("town", []))
+                orig_towns = list(unwrapped_env.towns)
+                orig_current_town_index = unwrapped_env.current_town_index
+                orig_use_eval_pose = getattr(unwrapped_env, "use_eval_pose", False)
+                orig_eval_spawn_point = getattr(unwrapped_env, "eval_spawn_point", None)
+                has_saved_state = True
+            except Exception as e:
+                logger.warning(f"Could not save training environment state: {e}")
+                has_saved_state = False
+
+            scenarios = self._get_eval_scenarios(unwrapped_env) if has_saved_state else [("Town04", 0)]
+
+            rewards = []
+            for town, pose_idx in scenarios:
+                logger.info(f"[EVAL] Target Training Town: {town} | Spawn Pose: {pose_idx} | Starting eval episode...")
+                try:
+                    if hasattr(self.eval_env, "env_method"):
+                        self.eval_env.env_method("set_eval_town_and_pose", town, pose_idx)
+                    else:
+                        unwrapped_env.set_eval_town_and_pose(town, pose_idx)
+                except Exception as e:
+                    logger.warning(f"Could not configure eval environment: {e}")
+
+                obs = self.eval_env.reset()
+
+                # Run deterministic episode
+                episode_reward = 0
+                done = False
+                while not done:
+                    action, _ = self.model.predict(obs, deterministic=True)
+                    res = self.eval_env.step(action)
+                    if len(res) == 4:
+                        obs, reward, done_seq, info = res
+                    else:
+                        obs, reward, terminated, truncated, info = res
+                        done_seq = [terminated or truncated]
+                    episode_reward += reward[0] if isinstance(reward, (list, np.ndarray)) else reward
+                    done = done_seq[0] if isinstance(done_seq, (list, np.ndarray)) else done_seq
+
+                logger.info(f"[EVAL] Episode complete. Cumulative Reward: {episode_reward:.2f}")
+                rewards.append(episode_reward)
+
+            mean_reward = np.mean(rewards)
+            logger.info("=" * 80)
+            logger.info(f"===> VALIDATION COMPLETE | Mean Reward across {len(scenarios)} training scenarios: {mean_reward:.2f}")
+            logger.info("=" * 80)
+
+            # Save if it's the new best agent
+            if mean_reward > self.best_mean_reward:
+                self.best_mean_reward = mean_reward
+                os.makedirs(self.save_path, exist_ok=True)
+                self.model.save(f"{self.save_path}/best_model.zip")
+                logger.info(f"🏆 NEW BEST AGENT RECORDED! Mean Reward: {mean_reward:.2f} | Saved to: {self.save_path}/best_model.zip")
+                logger.info("=" * 80)
+
+            # Restore the original state of the training environment so training resumes on the correct maps
+            if has_saved_state:
+                try:
+                    unwrapped_env.config["town"] = orig_config_town
+                    unwrapped_env.towns = orig_towns
+                    unwrapped_env.current_town_index = orig_current_town_index
+                    unwrapped_env.use_eval_pose = orig_use_eval_pose
+                    unwrapped_env.eval_spawn_point = orig_eval_spawn_point
+                    logger.info("Successfully restored original training environment maps and pose configurations.")
+                except Exception as e:
+                    logger.warning(f"Could not restore training environment state: {e}")
+
+        return True
+
+
 class CustomActorCriticPolicy(ActorCriticPolicy): # No se esta usando ahora mismo!!!!
     def __init__(self, *args, **kwargs):
         super(CustomActorCriticPolicy, self).__init__(*args, **kwargs)
@@ -340,115 +456,143 @@ class TrainerFollowLaneSACCarla:
     Simulator: Gazebo
     Framework: TensorFlow
     """
+def __init__(self, config):
 
-    def __init__(self, config):
+    # pynvml.nvmlInit()
+    self.actor_loss = 0
+    self.critic_loss = 0
+    self.algoritmhs_params = LoadAlgorithmParams(config)
+    self.env_params = LoadEnvParams(config)
+    self.global_params = LoadGlobalParams(config)
 
-        # pynvml.nvmlInit()
-        log_path = f"./logs_episode/sac/{time.strftime('%Y%m%d-%H%M%S')}.log"
+    if self.global_params.enable_logs_episode:
+        log_path = f"./logs_episode/{self.global_params.env_name}/sac/{time.strftime('%Y%m%d-%H%M%S')}.log"
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
         file_handler = logging.FileHandler(log_path)
         file_handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
         logger.addHandler(file_handler)
 
-        self.actor_loss = 0
-        self.critic_loss = 0
-        self.algoritmhs_params = LoadAlgorithmParams(config)
-        self.env_params = LoadEnvParams(config)
-        self.global_params = LoadGlobalParams(config)
-        self.environment = LoadEnvVariablesSACCarla(config)
-        logs_dir = f"{self.global_params.logs_tensorboard_dir}/{time.strftime('%Y%m%d-%H%M%S')}"
-        self.tensorboard = ModifiedTensorBoard(
-            log_dir=f"{logs_dir}/sac/overall"
-        )
+    self.environment = LoadEnvVariablesSACCarla(config)
 
-        self.environment.environment["tensorboard"] = self.tensorboard
-        self.environment.environment["tensorboard_logs_dir"] = logs_dir
-        self.environment.environment["compensated_inits"] = self.global_params.compensated_inits
-        self.environment.environment["random_direction"] = self.global_params.random_direction
-        self.environment.environment["random_speeds"] = self.global_params.random_speeds
-        self.environment.environment["seed"] = self.global_params.seed
-        self.environment.environment["algorithm_trained"] = "sac"
+    logs_dir = f"{self.global_params.logs_tensorboard_dir}/{time.strftime('%Y%m%d-%H%M%S')}"
+    self.tensorboard = ModifiedTensorBoard(
+        log_dir=f"{logs_dir}/sac/overall"
+    )
 
-        self.loss = 0
+    self.environment.environment["tensorboard"] = self.tensorboard
+    self.environment.environment["tensorboard_logs_dir"] = logs_dir
+    self.environment.environment["compensated_inits"] = self.global_params.compensated_inits
+    self.environment.environment["random_direction"] = self.global_params.random_direction
+    self.environment.environment["random_speeds"] = self.global_params.random_speeds
+    self.environment.environment["seed"] = self.global_params.seed
+    self.environment.environment["algorithm_trained"] = "sac"
 
-        os.makedirs(f"{self.global_params.models_dir}", exist_ok=True)
-        os.makedirs(f"{self.global_params.logs_dir}", exist_ok=True)
-        os.makedirs(f"{self.global_params.metrics_data_dir}", exist_ok=True)
-        os.makedirs(f"{self.global_params.metrics_graphics_dir}", exist_ok=True)
+    self.loss = 0
 
-        agent_log_file = f"{self.global_params.logs_dir}/{time.strftime('%Y%m%d-%H%M%S')}_baselines_{self.global_params.mode}_{self.global_params.task}_{self.global_params.algorithm}_{self.global_params.agent}_{self.global_params.framework}.log"
-        # self.log = LoggingHandler(agent_log_file)
+    os.makedirs(f"{self.global_params.models_dir}", exist_ok=True)
+    os.makedirs(f"{self.global_params.logs_dir}", exist_ok=True)
+    os.makedirs(f"{self.global_params.metrics_data_dir}", exist_ok=True)
+    os.makedirs(f"{self.global_params.metrics_graphics_dir}", exist_ok=True)
 
-        ## Load Carla server
-        # CarlaEnv.__init__(self)
+    agent_log_file = f"{self.global_params.logs_dir}/{time.strftime('%Y%m%d-%H%M%S')}_baselines_{self.global_params.mode}_{self.global_params.task}_{self.global_params.algorithm}_{self.global_params.agent}_{self.global_params.framework}.log"
+    # self.log = LoggingHandler(agent_log_file)
 
-        self.env = gym.make(self.env_params.env_name, **self.environment.environment)
+    ## Load Carla server
+    # CarlaEnv.__init__(self)
 
-        self.exploration = self.algoritmhs_params.std_dev if self.global_params.mode != "inference" else 0
-        self.n_actions = self.env.action_space.shape[-1]
-        self.all_steps = 0
-        self.current_max_reward = 0
-        self.best_epoch = 0
-        self.episodes_speed = []
-        self.episodes_d_reward = []
-        self.episodes_steer = []
-        self.episodes_reward = []
-        self.step_fps = []
-        self.bad_perceptions = 0
-        self.crash = 0
+    self.env = gym.make(self.env_params.env_name, **self.environment.environment)
 
-        self.all_steps_reward = []
-        self.all_steps_velocity = []
-        self.all_steps_steer = []
-        self.all_steps_state0 = []
-        self.all_steps_state11 = []
+    self.exploration = self.algoritmhs_params.std_dev if self.global_params.mode != "inference" else 0
+    self.n_actions = self.env.action_space.shape[-1]
+    self.all_steps = 0
+    self.current_max_reward = 0
+    self.best_epoch = 0
+    self.episodes_speed = []
+    self.episodes_d_reward = []
+    self.episodes_steer = []
+    self.episodes_reward = []
+    self.step_fps = []
+    self.bad_perceptions = 0
+    self.crash = 0
 
-        self.cpu_usages = 0
-        self.gpu_usages = 0
+    self.all_steps_reward = []
+    self.all_steps_velocity = []
+    self.all_steps_steer = []
+    self.all_steps_state0 = []
+    self.all_steps_state11 = []
 
-        # TODO This must come from config states in yaml
-        state_size = len(self.environment.environment["x_row"]) + 2
-        type(self.env.action_space)
+    self.cpu_usages = 0
+    self.gpu_usages = 0
 
-        self.params = {
-            "policy": "MlpPolicy",
-            "learning_rate": self.environment.environment["critic_lr"],
-            "gamma": self.algoritmhs_params.gamma,
-            "epsilon": self.algoritmhs_params.epsilon,
-            "total_timesteps": 5000000,
+    # TODO This must come from config states in yaml
+    state_size = len(self.environment.environment["x_row"]) + 2
+    type(self.env.action_space)
+
+    self.params = {
+        "policy": "MlpPolicy",
+        "learning_rate": self.environment.environment["critic_lr"],
+        "gamma": self.algoritmhs_params.gamma,
+        "epsilon": self.algoritmhs_params.epsilon,
+        "total_timesteps": 5000000,
+    }
+
+    env = DummyVecEnv([lambda: self.env])
+    # Init Agents
+    if self.environment.environment["mode"] in ["inference", "retraining"]:
+        actor_retrained_model = self.environment.environment['retrain_sac_tf_model_name']
+        logger.info(f"reloading agent {self.environment.environment['retrain_sac_tf_model_name']}")
+        is_retraining = (self.environment.environment["mode"] == "retraining")
+        retrain_learning_starts = int(self.environment.environment.get("learning_starts", 3000)) if is_retraining else 0
+        critic_lr = float(self.environment.environment.get("critic_lr", self.params.get("learning_rate", 0.0001)))
+
+        custom_objects = {
+            "learning_starts": retrain_learning_starts,
+            "learning_rate": critic_lr
         }
+        self.sac_agent = SAC.load(actor_retrained_model, env=self.env, custom_objects=custom_objects)
+        # Set the environment on the loaded model
+        self.sac_agent.set_env(env)
+        if is_retraining:
+            self.sac_agent.learning_starts = retrain_learning_starts
+            logger.info(f"[RETRAINING] Replay buffer warmup enabled: learning_starts set to {retrain_learning_starts} steps.")
 
-        env = DummyVecEnv([lambda: self.env])
-        # Init Agents
-        if self.environment.environment["mode"] in ["inference", "retraining"]:
-            actor_retrained_model = self.environment.environment['retrain_sac_tf_model_name']
-            logger.info(f"reloading agent {self.environment.environment['retrain_sac_tf_model_name']}")
-            self.sac_agent = SAC.load(actor_retrained_model, env=self.env)
-            # Set the environment on the loaded model
-            self.sac_agent.set_env(env)
-        else:
-            # Assuming `self.params` and `self.global_params` are defined properly
-            self.sac_agent = SAC(
-                'MlpPolicy',
-                env,
-                policy_kwargs=dict(
-                    net_arch=dict(
-                        pi=self.global_params.net_arch,  # The architecture for the policy network
-                        qf=self.global_params.net_arch
-                    ),
-                    # activation_fn=nn.ReLU,
-                    # ortho_init=True,
+            # Ensure configured learning rate takes effect on policy and critic optimizers
+            new_lr = critic_lr
+            self.sac_agent.learning_rate = new_lr
+            self.sac_agent.lr_schedule = lambda _: new_lr
+            for optimizer_name in ["actor_optimizer", "critic_optimizer"]:
+                opt = getattr(self.sac_agent.policy, optimizer_name, None)
+                if opt is not None:
+                    for param_group in opt.param_groups:
+                        param_group["lr"] = new_lr
+            if hasattr(self.sac_agent, "ent_coef_optimizer") and self.sac_agent.ent_coef_optimizer is not None:
+                for param_group in self.sac_agent.ent_coef_optimizer.param_groups:
+                    param_group["lr"] = new_lr
+            logger.info(f"[RETRAINING] Overrode optimizer learning rates to configured critic_lr: {new_lr}")
+    else:
+        # Assuming `self.params` and `self.global_params` are defined properly
+        self.sac_agent = SAC(
+            'MlpPolicy',
+            env,
+            policy_kwargs=dict(
+                net_arch=dict(
+                    pi=self.global_params.net_arch,  # The architecture for the policy network
+                    qf=self.global_params.net_arch
                 ),
-                learning_rate=self.params["learning_rate"],
-                buffer_size=500000,
-                batch_size=256,
-                tau=0.002,
-                ent_coef='auto_0.1',
-                target_entropy='auto',
-                gamma=self.params["gamma"],
-                train_freq=2,
-                verbose=0,
-                seed=self.global_params.seed,
-            )
+                # activation_fn=nn.ReLU,
+                # ortho_init=True,
+            ),
+            learning_rate=self.params["learning_rate"],
+            buffer_size=500000,
+            batch_size=256,
+            tau=0.002,
+            ent_coef='auto_0.1',
+            target_entropy='auto',
+            gamma=self.params["gamma"],
+            train_freq=2,
+            verbose=0,
+            seed=self.global_params.seed,
+        )
             
         logger.info(self.sac_agent.policy)
 
@@ -494,13 +638,15 @@ class TrainerFollowLaneSACCarla:
                                                             decay_steps=self.global_params.steps_to_decrease,
                                                             exploration_min=self.global_params.decrease_min,
                                                             verbose=1)
-        # wandb_callback = WandbCallback(gradient_save_freq=100, verbose=2)
-        eval_callback = EvalCallback(
-            self.env,
-            best_model_save_path=f"{self.global_params.models_dir}/{time.strftime('%Y%m%d-%H%M%S')}",
-            eval_freq=100000,
-            deterministic=True,
-            render=False
+        # Construct the evaluation environment wrapper identical to training
+        eval_env = DummyVecEnv([lambda: self.env])
+
+        # Custom BestAgentSelectionCallback: evaluates across active training towns and configured spawn points
+        eval_freq = int(self.environment.environment.get("eval_freq", getattr(self.env_params, "save_every_step", 4000)))
+        eval_callback = BestAgentSelectionCallback(
+            eval_env,
+            eval_freq=eval_freq,
+            save_path=f"{self.global_params.models_dir}/{time.strftime('%Y%m%d-%H%M%S')}"
         )
 
         params = {

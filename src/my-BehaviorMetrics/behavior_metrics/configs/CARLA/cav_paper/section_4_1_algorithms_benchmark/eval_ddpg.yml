@@ -1,0 +1,111 @@
+# CAV Manuscript (MTAP 2026) - Section 4.1: Algorithms Benchmark (DDPG - 12 checkpoints x 2 reps = 24 runs/town)
+Behaviors:
+    Robot:
+        Sensors:
+            Cameras:
+                Camera_0:
+                    Name: 'camera_0'
+                    Topic: '/carla/ego_vehicle/rgb_front/image'
+                Camera_1:
+                    Name: 'camera_1'
+                    Topic: '/carla/ego_vehicle/rgb_view/image'
+            Pose3D:
+                Pose3D_0:
+                    Name: 'pose3d_0'
+                    Topic: '/carla/ego_vehicle/odometry'
+            Speedometer:
+                Speedometer_0:
+                    Name: 'speedometer_0'
+                    Topic: '/carla/ego_vehicle/speedometer'
+            wheel:
+                wheel:
+                    Name: 'wheel'
+                    Topic: '/carla/ego_vehicle/steering_angle'
+        Actuators:
+            CARLA_Motors:
+                Motors_0:
+                    Name: 'motors_0'
+                    Topic: '/carla/ego_vehicle/vehicle_control_cmd'
+                    MaxV: 3
+                    MaxW: 0.5
+        BrainPath:
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_ddpg.py'
+        PilotTimeCycle: 50
+        AsyncMode: False
+        Parameters:
+            Model:
+                - 'ddpg_seed1_run1'
+                - 'ddpg_seed1_run2'
+                - 'ddpg_seed1_run3'
+                - 'ddpg_seed42_run1'
+                - 'ddpg_seed42_run2'
+                - 'ddpg_seed42_run3'
+                - 'ddpg_seed888_run1'
+                - 'ddpg_seed888_run2'
+                - 'ddpg_seed888_run3'
+                - 'ddpg_seed1234_run1'
+                - 'ddpg_seed1234_run2'
+                - 'ddpg_seed1234_run3'
+            Config:
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed1_run1.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed1_run2.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed1_run3.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed42_run1.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed42_run2.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed42_run3.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed888_run1.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed888_run2.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed888_run3.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed1234_run1.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed1234_run2.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/DDPG/config_inference_ddpg_seed1234_run3.yaml'
+            GPU: True
+        Type: 'CARLA'
+    Experiment:
+        Name: "Section 4.1 - DDPG Benchmark"
+        Description: "CAV Paper Section 4.1 DDPG evaluation across Town02, Town06, Town10HD (12 checkpoints x 2 bidirectional runs)"
+        SaveBEV: false
+        UseWorldTimeouts: false
+        Timeout: [1200, 1200, 1200]
+        Repetitions: 2
+    Simulation:
+        World:
+            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise_sync.launch
+            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise_sync.launch
+            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise_sync.launch
+        AlternateDirection: True
+        RandomSpawnPoint: False
+    Dataset:
+        In: '/tmp/my_bag.bag'
+        Out: ''
+    Stats:
+        Out: './'
+        PerfectLap: './perfect_bags/lap-simple-circuit.bag'
+    Layout:
+        Frame_0:
+            Name: frame_0
+            Geometry: [1, 1, 1, 1]
+            Data: rgbimage
+        Frame_1:
+            Name: frame_1
+            Geometry: [0, 1, 1, 1]
+            Data: rgbimage
+        Frame_2:
+            Name: frame_2
+            Geometry: [0, 2, 1, 1]
+            Data: rgbimage
+        Frame_3:
+            Name: frame_3
+            Geometry: [1, 2, 1, 1]
+            Data: rgbimage

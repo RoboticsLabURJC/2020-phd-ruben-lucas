@@ -1,0 +1,41 @@
+experiments:
+
+
+  - config: config/config_training_followlane_bs_sac_f1_carla_hierarchical_acc.yaml
+    carla:
+      carla_client: 2000
+      manager_port: 8039
+    carla_environments:
+      followlane_carla_hierarchical_acc:
+#        town: [Town10HD] # [Town04, Town01, Town03]
+#        town: [Town04]
+        town: [Town03]
+        postprocessing_strategy: clean_optimized_tracking
+        v_goal_planner: "0508_extreme_conservative"
+        pretrained_low_level_model_path: "/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/ongoing_tests/acc/hierarchical_acc/followlane_vgoal/model_200000_steps_20260926-001137.zip"
+    settings:
+#      mode: inference
+      mode: training
+#      mode: training
+      show_telemetry: false
+      use_heartbeat: false
+      algorithm: sac
+      task: follow_lane_carla
+      normalize: true
+      compensated_inits: false
+      initial_std_w: 0.08
+      initial_std_v: 0.08
+      net_arch: [ 128, 128, 128, 128, 128]
+      steps_to_decrease: 3000
+      appended_states: 10
+      stacking: true
+      seed: 888
+      reward_params:
+        deviation_importance: 2 # used as d_reward_power
+        punish_zig_zag_value: 3
+        punish_lateral_velocity: 0
+        punish_deviation: 10
+        beta_1: 0
+    retraining:
+      sac:
+        retrain_sac_tf_model_name: ""

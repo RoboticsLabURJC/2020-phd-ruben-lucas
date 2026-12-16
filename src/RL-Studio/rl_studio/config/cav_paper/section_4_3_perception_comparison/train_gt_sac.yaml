@@ -1,0 +1,186 @@
+# ==============================================================================
+# PAPER REPLICATION: CAV Manuscript (MTAP 2026)
+# Section 4.3: Impact of DL-Based Lane Perception vs Ground Truth - Ground Truth (gt_sac)
+# Table 5 & Figures 10, 11
+#
+# Resulting / Associated Checkpoint:
+#   best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_sac_ground_truth.zip
+# Resulting / Associated Training Log:
+#   best_logs/10points/optimal/sac_10points_optimal/
+# Evaluation Log (BehaviorMetrics):
+#   best_logs/10points/final_tuned_algorithms_excecutions/*brain_carla_sb_sac*
+#
+# Execution:
+#   python rl-studio.py -f config/cav_paper/section_4_3_perception_comparison/train_gt_sac.yaml
+# ==============================================================================
+
+settings:
+  mode: training
+  task: follow_lane_carla
+  algorithm: sac
+  simulator: carla
+  stage: r
+  capture_broken_imgs: False
+  save_every_n_steps: 0
+  environment_set: carla_environments
+  device: cuda
+  env: follow_lane
+  agent: auto_carla
+  actions: slow
+  states: sp10
+  appended_states: 10
+  use_legacy_perfect_obs: true
+  stacking: true
+  use_bev_metric_obs: false
+  master_used_drivable_fallback: false
+  camera_fov: 110
+  use_aligned_yolop_camera: true
+  rewards: followline_center
+  v_goal_planner: "default"
+  # v_goal_planner: "conservative"
+#  reward_mode: "default"
+  reward_mode: "gaussian_legacy"
+  show_telemetry: false
+  framework: baselines
+  total_episodes: 500000
+  training_time: 72
+  models_dir: "./checkpoints"
+  recorder_carla_dir: "./recorders"
+  logs_dir: "./logs"
+  metrics_dir: "./metrics"
+  force_centered_centers: false
+  delay_compensation: true
+  steps_to_decrease: 1000
+  entropy_factor: 0
+  net_arch: [ 128, 128, 128, 128, 128 ]
+  normalize: true
+  compensated_inits: true
+  random_direction: true
+  random_speeds: true
+  initial_std_w: 0.1
+  initial_std_v: 0.1
+  decrease_substraction: 0.003
+  decrease_min: 0.003
+  reward_params:
+    function: pow
+    punish_zig_zag_value: 0.5
+    punish_deviation: 20
+    punish_braking: 2
+    punish_ineffective_vel: 1
+    beta_1: 0
+
+hot_reload_settings:
+  visualize: True
+  debug_waypoints: False
+
+ros:
+  ros_master_uri: "11311"
+  gazebo_master_uri: "11345"
+
+algorithm:
+  sac:
+    gamma: 0.90
+    std_dev: 0.15
+    tau: 0.002
+    episodes_update: 0
+    replay_memory_size: 50_000
+    memory_fraction: 0.20
+    critic_lr: 0.0003
+    actor_lr: 0.0003
+    model_name: sac_Actor_conv2d32x64_Critic_conv2d32x64
+
+agents:
+  auto_carla:
+    camera_params:
+      width: 640
+      height: 480
+      center_image: 320
+      raw_image: False
+      image_resizing: 100
+      new_image_size: 32
+      num_regions: 16
+      lower_limit: 220
+    telemetry:
+      width: 480
+      height: 360
+    loss:
+      limit: 120
+      lower_limit: 220
+
+states:
+  sp10:
+    0: [275, 280, 290, 295, 320, 360, 390, 420, 450, 480]
+
+actions:
+  slow:
+    v: [-1, 1]
+    w: [-0.5, 0.5]
+
+rewards:
+  followline_center:
+    penal: -100
+    min_reward: 5_000
+    highest_reward: 100
+
+retraining:
+  sac:
+    retrain_sac_tf_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/sac/follow_lane_sac_auto_carla_baselines/20261214-222612/best_model.zip
+
+carla_environments:
+  follow_lane:
+    env_name: CarlaEnv-v0
+    town: [Town01, Town04]
+    car: model1
+    weather: ClearNoon
+    traffic_pedestrians: False
+    city_lights: False
+    car_lights: False
+    save_episodes: 5
+    save_every_step: 100
+    init_pose:
+    goal_pose:
+    filter: vehicle.*
+    generation: "2"
+    rolename: "hero"
+    gamma: 2.2
+    sync: True
+    detection_mode: carla_perfect_center
+    fixed_delta_seconds: 0.1
+    async_forced_delta_seconds: 0
+    reset_threshold: 0.3
+    alternate_pose: True
+    estimated_steps:
+      Town01: 200
+      Town04: 200
+      Town03: 150
+    spawn_points:
+      Town04:
+        [
+           [278.050293, -368.798950, 0.357949, -2.257110, 0.095828, 16.101439], #slight to right
+           [12.93741, 157.040146, 0.09260, 0.1006703, 0.051254, -90.375160], # straight
+           [384.381470, -116.060329, 0.507339, 0.008101, 0.031453, 90.310402], # sharp to right
+           [ 334.204407, 13.815439, 0.608849, -1.299316, 1.506945, -179.198761], # long straight
+           [ -475.506342, 352.208710, 0.357793, 0.072115, 0.051254, 55.662395], #slight to left
+        ]
+      Town01:
+        [
+          [ 1.960665, 309.266327, 0.3, 0.141889, 0.022096, 89.392151], # to left from left lane, smooth
+          [ -2.114511, 18.115679, 0.3, 0.153735, 0.173569, -85.910088], # to right from left line, smooth
+          [ 20.865658, -2.057781, 0.3, -0.161072, 0.036166, -179.905731], # to left from right lane, smooth
+          [ 1.114511, 22.115679, 0.3, 0.153735, 0.173569, -85.910088], # to right from right line, smooth
+        ]
+      Town03:
+        [
+          [124.700043, 59.006218, 0.275307, 0.000000, 0.000000, 179.852554],
+          [124.700043, 62.006218, 0.275307, 0.000000, 0.000000, 179.852554]
+        ]
+    waypoints_meters: 5
+    waypoints_init: 839
+    waypoints_target: 959
+    waypoints_lane_id: -1
+    waypoints_road_id: 9
+
+carla:
+  carla_server: localhost
+  carla_client: 2000
+  manager_port: 8029

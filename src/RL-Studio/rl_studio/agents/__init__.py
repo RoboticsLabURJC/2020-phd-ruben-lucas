@@ -161,7 +161,6 @@ class TrainerFactory:
             )
 
             return TrainerFollowLaneSACF1CARLATF(config)
-            return TrainerFollowLaneSACCarla(config)
 
         # =============================
         # FollowLane - F1 - SAC - Carla
@@ -413,6 +412,42 @@ class TrainerFactory:
 
             return TrainerFollowLaneSACCarla(config)
         elif (
+            task == TasksType.FOLLOWLANECARLA.value
+            and agent == AgentsType.AUTOCARLA.value
+            and algorithm == AlgorithmsType.SAC.value
+            and simulator == EnvsType.CARLA.value
+            and framework == FrameworksType.BASELINES_YOLOP.value
+        ):
+            from rl_studio.agents.auto_carla.followlane.train_followlane_bs_sac_f1_carla import (
+                TrainerFollowLaneSACCarla,
+            )
+
+            return TrainerFollowLaneSACCarla(config)
+        elif (
+                task == TasksType.FOLLOWLANECARLA.value
+                and agent == AgentsType.AUTOCARLA.value
+                and algorithm == "sac_jsrl"
+                and simulator == EnvsType.CARLA.value
+                and framework == FrameworksType.BASELINES.value
+        ):
+            from rl_studio.agents.auto_carla.followlane.train_followlane_bs_sac_jsrl import (
+                TrainerFollowLaneSACJSRLCarla,
+            )
+
+            return TrainerFollowLaneSACJSRLCarla(config)
+        elif (
+                task == TasksType.FOLLOWLANECARLA.value
+                and agent == AgentsType.AUTOCARLA.value
+                and algorithm == "sac_lagrangian"
+                and simulator == EnvsType.CARLA.value
+                and framework == FrameworksType.BASELINES.value
+        ):
+            from rl_studio.agents.auto_carla.followlane.train_followlane_sac_lagrangian_carla import (
+                TrainerFollowLaneSACLagrangianCarla,
+            )
+
+            return TrainerFollowLaneSACLagrangianCarla(config)
+        elif (
             task == TasksType.ACC.value
             and agent == AgentsType.AUTOCARLA.value
             and algorithm == AlgorithmsType.SAC.value
@@ -602,9 +637,27 @@ class TrainerFactory:
 
 class InferencerFactory:
     def __new__(cls, config):
-
         agent = config["settings"]["agent"]
         algorithm = config["settings"]["algorithm"]
+
+        if agent == "auto_carla" and algorithm == "sac":
+            from rl_studio.agents.auto_carla.followlane.train_followlane_bs_sac_f1_carla import TrainerFollowLaneSACCarla
+            return TrainerFollowLaneSACCarla(config)
+        if agent == "auto_carla" and algorithm == "sac_lagrangian":
+            from rl_studio.agents.auto_carla.followlane.train_followlane_sac_lagrangian_carla import (
+                TrainerFollowLaneSACLagrangianCarla,
+            )
+
+            return TrainerFollowLaneSACLagrangianCarla(config)
+        if agent == "auto_carla" and algorithm in ("ppo", "ppo_continuous"):
+            from rl_studio.agents.auto_carla.followlane.train_followlane_bs_ppo_f1_carla_tf import TrainerFollowLanePPOCarla
+            return TrainerFollowLanePPOCarla(config)
+        if agent == "auto_carla" and algorithm == "td3":
+            from rl_studio.agents.auto_carla.followlane.train_followlane_bs_td3_f1_carla_tf import TrainerFollowLaneTD3Carla
+            return TrainerFollowLaneTD3Carla(config)
+        if agent == "auto_carla" and algorithm == "ddpg":
+            from rl_studio.agents.auto_carla.followlane.train_followlane_bs_ddpg_f1_carla_tf import TrainerFollowLaneDDPGCarla
+            return TrainerFollowLaneDDPGCarla(config)
         task = config["settings"].get("task")
         simulator = config["settings"].get("simulator")
         framework = config["settings"].get("framework")

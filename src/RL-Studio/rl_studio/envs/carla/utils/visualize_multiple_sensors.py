@@ -46,23 +46,44 @@ class CustomTimer:
 
 class DisplayManager:
     def __init__(self, grid_size, window_size, headless=False):
-        if headless:
+        self.grid_size = grid_size
+        self.window_size = window_size
+        self.sensor_list = []
+        self.headless = headless
+        self.display = None
+        self.font = None
+        
+        self.reinit()
+
+    def reinit(self):
+        if self.headless:
             os.environ["SDL_VIDEODRIVER"] = "dummy"
+        else:
+            # Restore default driver if it was dummy
+            if os.environ.get("SDL_VIDEODRIVER") == "dummy":
+                os.environ.pop("SDL_VIDEODRIVER", None)
 
         pygame.init()
         pygame.font.init()
 
-        self.display = pygame.display.set_mode(
-            window_size, pygame.HWSURFACE | pygame.DOUBLEBUF
-        )
-
-        self.grid_size = grid_size
-        self.window_size = window_size
-        self.sensor_list = []
+        try:
+            self.display = pygame.display.set_mode(
+                self.window_size, pygame.HWSURFACE | pygame.DOUBLEBUF
+            )
+        except pygame.error:
+            # Fallback if display cannot be initialized (e.g. no X server)
+            os.environ["SDL_VIDEODRIVER"] = "dummy"
+            pygame.display.init()
+            self.display = pygame.display.set_mode(
+                self.window_size, pygame.HWSURFACE | pygame.DOUBLEBUF
+            )
 
         self.font = pygame.font.Font(None, 36)
 
-        # self.actor_list = []
+    def set_headless(self, headless):
+        if self.headless != headless:
+            self.headless = headless
+            self.reinit()
 
     def get_window_size(self):
         return [int(self.window_size[0]), int(self.window_size[1])]
@@ -87,6 +108,11 @@ class DisplayManager:
         if not self.render_enabled():
             return
 
+        # Poll Pygame events to notify the OS window manager (X11/GNOME) that the window is active and responsive.
+        # This prevents the window from being flagged as "not responding" and freezing or disappearing
+        # when focus is lost (e.g. when working on another monitor).
+        pygame.event.pump()
+
         for s in self.sensor_list:
             s.render()
 
@@ -95,11 +121,16 @@ class DisplayManager:
 
         pygame.display.flip()
 
+    def stop_sensors(self):
+        for s in self.sensor_list:
+            try:
+                s.stop()
+            except Exception:
+                pass
+
     def destroy(self):
         # print(f"entro en destroy()")
         for s in self.sensor_list:
-            if hasattr(s, 'is_listening'):
-                s.stop()
             s.destroy()
         self.sensor_list = []
 
@@ -107,6 +138,13 @@ class DisplayManager:
         return self.display != None
 
     def render_vehicle_info(self, vehicle):
+        if vehicle is None:
+            return
+        try:
+            if hasattr(vehicle, "is_alive") and not vehicle.is_alive:
+                return
+        except Exception:
+            return
         # Get the vehicle speed, steering angle, and acceleration
         speed_vector = vehicle.get_velocity()
         v_goal = vehicle.v_goal
@@ -122,8 +160,14 @@ class DisplayManager:
         speed_kmh = speed * 3.6  # converting m/s to km/h
         v_goal_kmh = v_goal * 3.6
 
+        # Draw a solid black background box for the HUD text area to prevent text accumulation/bleeding
+        pygame.draw.rect(self.display, (0, 0, 0), pygame.Rect(0, 0, 500, 500))
+
         # Prepare text surface
-        speed_text = self.font.render(f'Speed: {speed_kmh:.2f} | Goal {v_goal_kmh:.2f}', True, (255, 255, 255))
+        if v_goal > 0.0:
+            speed_text = self.font.render(f'Speed: {speed_kmh:.2f} | Goal {v_goal_kmh:.2f}', True, (255, 255, 255))
+        else:
+            speed_text = self.font.render(f'Speed: {speed_kmh:.2f} | Goal N/A', True, (255, 255, 255))
         steering_text = self.font.render(f'Steering: {steering:.2f}', True, (255, 255, 255))
         throttle_text = self.font.render(f'throttle: {throttle:.2f}', True, (255, 255, 255))
         brake_text = self.font.render(f'brake: {brake:.5f}', True, (255, 255, 255))
@@ -147,18 +191,42 @@ class DisplayManager:
         d_reward_text = self.font.render(
             f'd_reward: {d_reward:.2f}', True, (255, 255, 255))
         self.display.blit(d_reward_text, (10, 290))  # position of the acceleration text
-        v_reward = vehicle.v_component
-        v_reward_text = self.font.render(
-            f'v_reward: {v_reward:.2f} | {abs(v_goal_kmh - speed_kmh):.2f}', True, (255, 255, 255))
-        self.display.blit(v_reward_text, (10, 330))  # position of the acceleration text
-        v_punish = vehicle.v_punish
-        v_punish_text = self.font.render(
-            f'v_punish: {v_punish:.2f}', True, (255, 255, 255))
-        self.display.blit(v_punish_text, (10, 370))  # position of the acceleration text
-        zig_zag_punish = vehicle.zig_zag_punish
-        zig_zag_punish_text = self.font.render(
-            f'zig_zag_punish: {zig_zag_punish:.2f}', True, (255, 255, 255))
-        self.display.blit(zig_zag_punish_text, (10, 410))  # position of the acceleration text
+        if v_goal > 0.0:
+            v_reward = vehicle.v_component
+            v_reward_text = self.font.render(
+                f'v_reward: {v_reward:.2f} | {abs(v_goal_kmh - speed_kmh):.2f}', True, (255, 255, 255))
+            self.display.blit(v_reward_text, (10, 330))
+            v_punish = vehicle.v_punish
+            v_punish_text = self.font.render(
+                f'v_punish: {v_punish:.2f}', True, (255, 255, 255))
+            self.display.blit(v_punish_text, (10, 370))
+            zig_zag_punish = vehicle.zig_zag_punish
+            zig_zag_punish_text = self.font.render(
+                f'zig_zag_punish: {zig_zag_punish:.2f}', True, (255, 255, 255))
+            self.display.blit(zig_zag_punish_text, (10, 410))
+            lidar_dist = getattr(vehicle, 'lidar_distance', None)
+            lidar_str = f'{lidar_dist:.2f} m' if lidar_dist is not None else 'N/A'
+            lidar_text = self.font.render(f'LiDAR Dist: {lidar_str}', True, (255, 255, 255))
+            self.display.blit(lidar_text, (10, 450))
+            acc_penalty = getattr(vehicle, 'acc_penalty', None)
+            acc_penalty_str = f'{acc_penalty:.2f} m' if acc_penalty is not None else 'N/A'
+            acc_penalty_rendered = self.font.render(f'acc_penalty: {acc_penalty_str}', True, (255, 255, 255))
+            self.display.blit(acc_penalty_rendered, (10, 490))
+
+        else:
+            # ACC mode: hide irrelevant v_reward / v_punish and show ACC headway & zig-zag
+            zig_zag_punish = vehicle.zig_zag_punish
+            zig_zag_punish_text = self.font.render(
+                f'zig_zag_punish: {zig_zag_punish:.2f}', True, (255, 255, 255))
+            self.display.blit(zig_zag_punish_text, (10, 330))
+            lidar_dist = getattr(vehicle, 'lidar_distance', None)
+            lidar_str = f'{lidar_dist:.2f} m' if lidar_dist is not None else 'N/A'
+            lidar_text = self.font.render(f'LiDAR Dist: {lidar_str}', True, (255, 255, 255))
+            self.display.blit(lidar_text, (10, 370))
+            acc_penalty = getattr(vehicle, 'acc_penalty', None)
+            acc_penalty_str = f'{acc_penalty:.2f} m' if acc_penalty is not None else 'N/A'
+            acc_penalty_rendered = self.font.render(f'acc_penalty: {acc_penalty_str}', True, (255, 255, 255))
+            self.display.blit(acc_penalty_rendered, (10, 490))
         # ------
 
 
@@ -207,6 +275,7 @@ class SensorManager:
             camera_bp.set_attribute("image_size_x", "1280")
             camera_bp.set_attribute("image_size_y", "720")
             camera_bp.set_attribute("fov", "80")
+            camera_bp.set_attribute("enable_postprocess_effects", "True")
 
             for key in sensor_options:
                 camera_bp.set_attribute(key, sensor_options[key])
@@ -230,12 +299,12 @@ class SensorManager:
             camera_bp = self.world.get_blueprint_library().find(
                 "sensor.camera.semantic_segmentation"
             )
-            # disp_size = self.display_man.get_display_size()
-            camera_bp.set_attribute("image_size_x", "640")
-            camera_bp.set_attribute("image_size_y", "512")
+            # Default to 640x512 if not provided in sensor_options
+            camera_bp.set_attribute("image_size_x", str(sensor_options.get("image_size_x", 640)))
+            camera_bp.set_attribute("image_size_y", str(sensor_options.get("image_size_y", 512)))
 
             for key in sensor_options:
-                camera_bp.set_attribute(key, sensor_options[key])
+                camera_bp.set_attribute(key, str(sensor_options[key]))
 
             camera = self.world.spawn_actor(camera_bp, transform, attach_to=attached)
             camera.listen(self.save_semantic_image)
@@ -270,8 +339,7 @@ class SensorManager:
         image.convert(carla.ColorConverter.Raw)
         array = np.frombuffer(image.raw_data, dtype=np.dtype("uint8"))
         array = np.reshape(array, (image.height, image.width, 4))
-        array = array[:, :, :3]
-        array = array[:, :, ::-1]
+        array = np.ascontiguousarray(array[:, :, :3][:, :, ::-1]).copy()
 
         if self.display_man.render_enabled():
             self.surface = pygame.surfarray.make_surface(array.swapaxes(0, 1))
@@ -291,8 +359,7 @@ class SensorManager:
         image.convert(carla.ColorConverter.Raw)
         array = np.frombuffer(image.raw_data, dtype=np.dtype("uint8"))
         array = np.reshape(array, (image.height, image.width, 4))
-        array = array[:, :, :3]
-        array = array[:, :, ::-1]
+        array = np.ascontiguousarray(array[:, :, :3][:, :, ::-1]).copy()
 
         if self.display_man.render_enabled():
             self.surface = pygame.surfarray.make_surface(array.swapaxes(0, 1))
@@ -325,8 +392,7 @@ class SensorManager:
         image.convert(carla.ColorConverter.CityScapesPalette)
         array = np.frombuffer(image.raw_data, dtype=np.dtype("uint8"))
         array = np.reshape(array, (image.height, image.width, 4))
-        array = array[:, :, :3]
-        array = array[:, :, ::-1]
+        array = np.ascontiguousarray(array[:, :, :3][:, :, ::-1]).copy()
 
         if self.display_man.render_enabled():
             self.surface = pygame.surfarray.make_surface(array.swapaxes(0, 1))
@@ -345,8 +411,7 @@ class SensorManager:
         image.convert(carla.ColorConverter.CityScapesPalette)
         array = np.frombuffer(image.raw_data, dtype=np.dtype("uint8"))
         array = np.reshape(array, (image.height, image.width, 4))
-        array = array[:, :, :3]
-        array = array[:, :, ::-1]
+        array = np.ascontiguousarray(array[:, :, :3][:, :, ::-1]).copy()
 
         hsv_nemo = cv2.cvtColor(array, cv2.COLOR_RGB2HSV)
         light_sidewalk = (151, 217, 243)
@@ -445,6 +510,31 @@ class SensorManager:
             offset = self.display_man.get_display_offset(self.display_pos)
             self.display_man.display.blit(self.surface, offset)
 
+    @property
+    def is_listening(self):
+        try:
+            return self.sensor.is_listening
+        except Exception:
+            return False
+
+    def stop(self):
+        if getattr(self, "_stopped", False):
+            return
+        self._stopped = True
+        try:
+            if hasattr(self.sensor, "is_listening") and self.sensor.is_listening:
+                self.sensor.stop()
+            elif hasattr(self.sensor, "stop"):
+                self.sensor.stop()
+        except Exception:
+            pass
+
     def destroy(self):
         # print(f"in DisplayManeger.destroy - self.sensor = {self.sensor}")
-        self.sensor.destroy()
+        self.stop()
+        try:
+            if hasattr(self.sensor, "is_alive") and not self.sensor.is_alive:
+                return
+            self.sensor.destroy()
+        except Exception:
+            pass

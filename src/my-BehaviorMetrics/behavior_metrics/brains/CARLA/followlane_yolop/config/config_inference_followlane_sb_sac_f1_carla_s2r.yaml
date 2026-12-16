@@ -1,0 +1,112 @@
+settings:
+  mode: inference # training, retraining, inference
+  task: follow_lane_carla # follow_line_gazebo, follow_lane_gazebo, autoparking_gazebo
+  algorithm: sac # qlearn, dqn, sac, ppo
+  simulator: carla # openai, carla, gazebo, sumo
+  environment_set: carla_environments # gazebo_environments, carla_environments
+  env: followlane_carla_s2r # Town01, simple, nurburgring, montreal, curves, simple_laser, manual, autoparking
+  agent: auto_carla # auto_carla, autoparkingRL, auto_carla, mountain_car, robot_mesh, cartpole, turtlebot
+  actions: slow # slow, fast, continuous
+  states: sp10 #image, sp1 (simplified perception with 1 point), sp3 (simplified perception with 3 points), spn (simplified perception with n points)
+  rewards: followline_center # followline_center, followline_center_v_w_linear
+  framework: baselines # TensorFlow, Pytorch, baselines
+  total_episodes: 500000
+  training_time: 72
+  models_dir: "./checkpoints"
+  recorder_carla_dir: "./recorders"
+  logs_dir: "./logs"
+  metrics_dir: "./metrics"
+  debug_stats: false
+  show_monitoring: false
+  steps_to_decrease: 15000
+  decrease_substraction: 0.005
+  decrease_min: 0.005
+  inference_distance: 1400 # 200 [Town04] 2000 [Town05] 1400 [Town10HD]
+  reward_params:
+    function: pow
+    punish_zig_zag_value: 10
+    punish_lateral_velocity: 0
+    punish_deviation: 50
+    deviation_importance: 3
+    punish_ineffective_vel: 1
+    beta_1: 0
+
+ros:
+  ros_master_uri: "11311"
+  gazebo_master_uri: "11345"
+
+inference:
+  sac:
+    inference_tf_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/sac/followlane_carla_s2r_sac_auto_carla_baselines/20260919-175923/model_290000_steps_20260920-122309.zip
+
+algorithm:
+  sac:
+    gamma: 0.99
+    tau: 0.02
+    std_dev: 0.15
+    model_name: sac_Actor_conv2d32x64_Critic_conv2d32x64
+    replay_memory_size: 50_000
+    memory_fraction: 0.20
+    critic_lr: 0.0003
+    actor_lr: 0.0001
+    buffer_capacity: 100_000
+    batch_size: 120
+
+agents:
+  auto_carla:
+    camera_params:
+      width: 640
+      height: 480
+      center_image: 320
+      raw_image: False
+      image_resizing: 100
+      new_image_size: 32
+      num_regions: 16
+      lower_limit: 220
+
+states:
+  image:
+    0: [3]
+  sp1:
+    0: [40] #TODO
+  sp3:
+    0: [10, 50, 150]
+  sp5:
+    0: [ 270, 280, 320, 400, 460 ]
+  sp10:
+    0: [180, 190, 200, 220, 260, 290, 300, 320, 330, 340]
+  spn:
+    0: [10]
+
+actions:
+  slow:
+    v: [-1, 1]
+    w: [-0.5, 0.5]
+  continuous:
+    v: [-1, 1]
+    w: [-0.5, 0.5]
+
+rewards:
+  followline_center:
+
+carla_environments:
+  followlane_carla_s2r:
+    env_name: CarlaEnv-v0
+    town: Town04 #Town01, Town02, Town03, Town04, Town05, Town10HD
+    car: model1
+    weather: ClearNoon
+    traffic_pedestrians: False
+    city_lights: False
+    car_lights: False
+    estimated_steps: 5000
+    sync: false
+    fixed_delta_seconds: 0.1
+    async_forced_delta_seconds: 0
+    reset_threshold: 0.3
+    alternate_pose: false
+    waypoints_meters: 5
+
+carla:
+  carla_server: localhost
+  carla_client: 2000
+  manager_port: 8011

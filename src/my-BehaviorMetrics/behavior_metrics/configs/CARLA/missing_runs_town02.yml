@@ -1,0 +1,118 @@
+Behaviors:
+  Robot:
+    Sensors:
+      Cameras:
+        Camera_0:
+          Name: camera_0
+          Topic: /carla/ego_vehicle/rgb_front/image
+        Camera_1:
+          Name: camera_1
+          Topic: /carla/ego_vehicle/rgb_view/image
+        Camera_2:
+          Name: camera_2
+          Topic: /carla/ego_vehicle/semantic_segmentation_front/image
+        Camera_3:
+          Name: camera_3
+          Topic: /carla/ego_vehicle/dvs_front/image
+      Pose3D:
+        Pose3D_0:
+          Name: pose3d_0
+          Topic: /carla/ego_vehicle/odometry
+      BirdEyeView:
+        BirdEyeView_0:
+          Name: bird_eye_view_0
+          Topic: ''
+      Speedometer:
+        Speedometer_0:
+          Name: speedometer_0
+          Topic: /carla/ego_vehicle/speedometer
+      wheel:
+        wheel:
+          Name: wheel
+          Topic: /carla/ego_vehicle/steering_angle
+    Actuators:
+      CARLA_Motors:
+        Motors_0:
+          Name: motors_0
+          Topic: /carla/ego_vehicle/vehicle_control_cmd
+          MaxV: 3
+          MaxW: 0.5
+    BrainPath:
+    - brains/CARLA/followlane/brain_carla_sb_td3_3.py
+    - brains/CARLA/followlane/brain_carla_sb_sac_no_01.py
+    PilotTimeCycle: 50
+    AsyncMode: false
+    Parameters:
+      ImageCropped: true
+      ImageSize: [100, 50]
+      ImageNormalized: true
+      PredictionsNormalized: true
+      GPU: true
+      UseOptimized: true
+      ImageTranform: ''
+    Type: CARLA
+  Experiment:
+    Name: Missing Runs Town02 (TD3_3 + SAC_no_01)
+    Description: Run 1 missing repetition each for TD3 (Town02, Table 4) and SAC_no_01 (Town02, Table 5)
+    Model:
+    - td3
+    - C_0304 (1, 4, 5)
+    SaveBEV: false
+    UseWorldTimeouts: false
+    MaxWaits:
+    - 450
+    Timeout:
+    - 1200
+    Repetitions: 1
+  Simulation:
+    World:
+    - configs/CARLA/CARLA_launch_files/town_02_anticlockwise_sync.launch
+    Task: follow_lane
+    NumRoutes: 0
+    RandomizeRoutes: true
+    RealTimeUpdateRate: 1000
+    RandomSpawnPoint: false
+    SpawnPoints: []
+    NumberOfVehicle: 0
+    NumberOfWalker: 0
+    PercentageWalkerRunning: 0.0
+    PercentageWalkerCrossing: 0.0
+  Dataset:
+    In: /tmp/my_bag.bag
+    Out: ''
+  Stats:
+    Out: ./
+    PerfectLap: ./perfect_bags/lap-simple-circuit.bag
+  Layout:
+    Frame_0:
+      Name: frame_0
+      Geometry:
+      - 1
+      - 1
+      - 1
+      - 1
+      Data: rgbimage
+    Frame_1:
+      Name: frame_1
+      Geometry:
+      - 0
+      - 1
+      - 1
+      - 1
+      Data: rgbimage
+    Frame_2:
+      Name: frame_2
+      Geometry:
+      - 0
+      - 2
+      - 1
+      - 1
+      Data: rgbimage
+    Frame_3:
+      Name: frame_3
+      Geometry:
+      - 1
+      - 2
+      - 1
+      - 1
+      Data: rgbimage

@@ -1,0 +1,134 @@
+Behaviors:
+  Robot:
+    Sensors:
+      Cameras:
+        Camera_0:
+          Name: camera_0
+          Topic: /carla/ego_vehicle/rgb_front/image
+        Camera_1:
+          Name: camera_1
+          Topic: /carla/ego_vehicle/rgb_view/image
+      Pose3D:
+        Pose3D_0:
+          Name: pose3d_0
+          Topic: /carla/ego_vehicle/odometry
+      BirdEyeView:
+        BirdEyeView_0:
+          Name: bird_eye_view_0
+          Topic: ''
+      Speedometer:
+        Speedometer_0:
+          Name: speedometer_0
+          Topic: /carla/ego_vehicle/speedometer
+      wheel:
+        wheel:
+          Name: wheel
+          Topic: /carla/ego_vehicle/steering_angle
+    Actuators:
+      CARLA_Motors:
+        Motors_0:
+          Name: motors_0
+          Topic: /carla/ego_vehicle/vehicle_control_cmd
+          MaxV: 3
+          MaxW: 0.5
+    BrainPath:
+    - brains/CARLA/followlane_yolop/brain_carla_sb_sac_yolop.py
+    PilotTimeCycle: 300
+    AsyncMode: false
+    Parameters:
+      Config:
+# Ground truth models
+      - ModelPath: '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/10points/optimal/sac_bs/seed888/1201/model_1380000_steps_20251202-043918.zip'
+#      - ModelPath: '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/10points/optimal/sac_bs/seed1/decreasing_exp/1011/1011_best_model.zip'
+#      - ModelPath: '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/sac/follow_lane_sac_auto_carla_baselines/20260714-192032/best_model.zip'
+#      - ModelPath: '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/sac/follow_lane_sac_auto_carla_baselines/20260712-163223/best_model.zip'
+# YOLOP MODELS
+#      - ModelPath: '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/sac/follow_lane_sac_auto_carla_baselines/20260711-152357/best_model.zip'
+#      - ModelPath: '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/sac/follow_lane_sac_auto_carla_baselines/20260704-113731/best_model.zip'
+#      - ModelPath: '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/sac/follow_lane_sac_auto_carla_baselines/20260707-193205/best_model.zip'
+        postprocessing_strategy: carla_perfect
+        v_goal_planner: 'gt_vgoal'
+        GPU: true
+        # Aligned with training camera FOV 90 setup
+        CameraTransform:
+          Location: [-2.0, 0.0, 3.0]
+          Rotation: [-3.0, 0.0, 0.0]
+        CameraFOV: 90
+        FixedDeltaSeconds: 0.1
+        VGoalSMALen: 10
+        VGoalEMAAlpha: 0.25
+    Type: CARLA
+  Experiment:
+    Name: SAC vs Landau Benchmarking
+    Description: Legacy Landau Vector SAC
+    SaveBEV: false
+    UseWorldTimeouts: false
+    Timeout:
+    - 1200
+#    - 1200
+#    - 1200
+    Repetitions: 30
+  Simulation:
+    World:
+   # - configs/CARLA/CARLA_launch_files/town_05_anticlockwise_sync.launch
+#    - configs/CARLA/CARLA_launch_files/town_02_anticlockwise_sync.launch
+    - configs/CARLA/CARLA_launch_files/town_06_anticlockwise_sync.launch
+#    - configs/CARLA/CARLA_launch_files/town_10_anticlockwise_sync.launch
+    AlternateDirection: false
+    RandomSpawnPoint: false
+    SpawnPoints:
+      # Town05
+   #   - - "72.73, -207.70, 3.14, -8.36, 0.00, 179.94"
+   #     - "72.73, -207.70, 3.14, -8.36, 0.00, -0.94"
+      # Town02
+#      - - "-7.44, 154.36, 0.5, -0.00, 0.06, -91.28"
+#        - "193.68, 176.90, 0.5, 0, 0, -83.00"
+      # Town06
+      - - "65.02, -23.15, 0.5, 0.00, 0.06, -1.8" # AC
+        - "-193.02, -22.15, 0.5, 0.00, 0.06, 180.29" # CC
+#      - - "10, -40.74, 1, 0.00, -23.78, -88.68" # RoundAbout left
+#        - "-8.72, -47.23, 1, 0.00, -23.78, -88.68 " # RoundAbout right
+#      - - "27.98, 251.00, 0.13, 0.17, 1.01, 185.54" # INTERSECTION CC
+#      - - "-72.39, 250.33, -0.01, -0.00, 0.08, -0.23" # INTERSECTION AC
+      # Town10
+#      - - "109.41, 43.37, 2.51, -2.31, 0.00, 85.94"
+#        - "-114.41, 42.37, 2.51, -2.31, 0.00, 85.91"
+  Dataset:
+    In: /tmp/my_bag.bag
+    Out: ''
+  Stats:
+    Out: ./
+    PerfectLap: ./perfect_bags/lap-simple-circuit.bag
+  Layout:
+    Frame_0:
+      Name: frame_0
+      Geometry:
+      - 1
+      - 1
+      - 1
+      - 1
+      Data: rgbimage
+    Frame_1:
+      Name: frame_1
+      Geometry:
+      - 0
+      - 1
+      - 1
+      - 1
+      Data: rgbimage
+    Frame_2:
+      Name: frame_2
+      Geometry:
+      - 0
+      - 2
+      - 1
+      - 1
+      Data: rgbimage
+    Frame_3:
+      Name: frame_3
+      Geometry:
+      - 1
+      - 2
+      - 1
+      - 1
+      Data: rgbimage

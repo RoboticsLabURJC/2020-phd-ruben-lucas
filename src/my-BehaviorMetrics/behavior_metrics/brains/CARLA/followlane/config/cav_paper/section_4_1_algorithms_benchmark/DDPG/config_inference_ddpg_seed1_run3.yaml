@@ -1,0 +1,29 @@
+settings:
+  mode: inference
+  task: follow_lane_carla
+  algorithm: ddpg
+  simulator: carla
+  environment_set: carla_environments
+  env: follow_lane
+  agent: auto_carla
+  actions: continuous
+  states: sp10
+  rewards: followlane_center
+  framework: baselines
+  inference_distance: 1400
+inference:
+  ddpg:
+    inference_tf_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_1_algorithms_benchmark/DDPG/seed1/1128_best_model.zip
+states:
+  sp10:
+    0: [270, 280, 290, 295, 320, 360, 390, 420, 450, 480]
+actions:
+  continuous:
+    v: [-1, 1]
+    w: [-0.5, 0.5]
+carla_environments:
+  follow_lane:
+    env_name: CarlaEnv-v0
+    sync: true
+    detection_mode: carla_perfect
+    fixed_delta_seconds: 0.1

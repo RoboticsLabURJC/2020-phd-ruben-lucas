@@ -8,7 +8,7 @@ from rl_studio.envs.carla.followlane.simplified_perception import (
 )
 
 
-class FollowLaneCarlaConfig(BaseModel):
+class FollowLaneCarlaConfig:
     def __init__(self, **config):
         self.simplifiedperception = AutoCarlaSimplifiedPerception()
         self.autocarlarewards = AutoCarlaRewards()
@@ -64,8 +64,10 @@ class FollowLaneCarlaConfig(BaseModel):
         self.beta = config["beta_1"]
         self.punish_ineffective_vel = config["punish_ineffective_vel"]
         self.punish_zig_zag_value = config["punish_zig_zag_value"]
+        self.punish_lateral_velocity = config.get("punish_lateral_velocity", 5.0)
         self.misalignment_reward_weight = config.get("misalignment_reward_weight", 1)
         self.punish_deviation = config["punish_deviation"]
-        self.punish_braking = config["punish_braking"]
+        self.punish_braking = config.get("punish_braking") or config.get("deviation_importance") or 2
+        self.deviation_importance = config.get("deviation_importance") or 2
         # self.actor_list = []
         # self.collision_hist = []
