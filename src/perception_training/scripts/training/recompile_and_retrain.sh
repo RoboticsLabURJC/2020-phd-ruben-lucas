@@ -23,7 +23,7 @@ echo ">>> [2/5] Converting standard CARLA data with Lane Lines..."
 python3 -u scripts/dataset_builder/conversion/convert_to_yolop.py \
     --input_dir datasets/raw_data \
     --output_dir datasets/yolop_dataset \
-    --towns Town01,Town02,Town04,Town06 \
+    --towns Town01,Town03,Town04 \
     --include_ll
 
 # 3. Merge real-world TuLane dataset

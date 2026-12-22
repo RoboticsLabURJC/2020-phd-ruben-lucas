@@ -8,7 +8,7 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$PROJECT_ROOT"
 
-TOWNS_STR="Town01,Town02,Town06,Town10HD"
+TOWNS_STR="Town01,Town03,Town04"
 TULANE_PATH="CARLALANE_dataset/CARLANE/TuLane"
 EPOCHS=100
 PHASE1_WEIGHTS="weights/End-to-end.pth"

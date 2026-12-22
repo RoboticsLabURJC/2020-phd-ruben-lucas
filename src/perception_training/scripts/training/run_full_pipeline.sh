@@ -8,7 +8,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$PROJECT_ROOT"
 
 # Parse arguments
-TOWNS_STR="Town01,Town02,Town03,Town04"
+TOWNS_STR="Town01,Town03,Town04"
 CARLA_PORT=2000
 INCLUDE_LL=0
 MULANE_PATH="datasets/MuLane"

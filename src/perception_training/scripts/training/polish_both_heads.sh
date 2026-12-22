@@ -13,7 +13,7 @@ DA_EPOCHS=15
 LL_EPOCHS=30
 DA_LR="0.00002"
 LL_LR="0.00001"
-TOWNS="Town01,Town02,Town04,Town06"
+TOWNS="Town01,Town03,Town04"
 
 echo "=========================================================="
 echo "          YOLOP DUAL-HEAD PRECISION POLISH PIPELINE        "

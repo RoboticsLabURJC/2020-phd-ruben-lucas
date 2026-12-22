@@ -142,6 +142,8 @@ def evaluate_model_on_dataset(weight_path, model_name="YOLOP"):
             ll_iou = calculate_iou(ll_pred, ll_gt)
             
             # 4. Center-line extraction using the custom RL-Studio postprocessing logic
+            p_bench._g_prev_filtered_points = None
+            p_bench._g_consecutive_jumps = 0
             detect_lines_results = p_bench.detect_lines(img_bgr, "yolop_v1_clean_optimized", "none", rgb_path,
                                                         prev_left_contour=None, prev_right_contour=None)
             center_lanes = detect_lines_results[2]

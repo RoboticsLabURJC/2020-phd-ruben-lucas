@@ -124,7 +124,7 @@ def autonomous_optimization_loop(carla_port=2000, max_iterations=3, epochs_per_i
         
         # 1. Active Learning Data Collection (mine failures where vehicle deviates from GT centers)
         log_msg(">>> Step 1/4: Spawning Autopilot in CARLA to mine new failure curves...")
-        collect_cmd = f"python3 scripts/dataset_builder/collection/collect_data.py --port {carla_port} --frames 1000 --out_dir datasets/active_raw_data --eval-failures --weights {baseline_weights} --towns Town01,Town02,Town04,Town06"
+        collect_cmd = f"python3 scripts/dataset_builder/collection/collect_data.py --port {carla_port} --frames 1000 --out_dir datasets/active_raw_data --eval-failures --weights {baseline_weights} --towns Town01,Town03,Town04"
         code, _ = run_cmd(collect_cmd)
         if code != 0:
             log_msg("Warning: Data collection returned non-zero code. Moving to conversion anyway...")
@@ -138,7 +138,7 @@ def autonomous_optimization_loop(carla_port=2000, max_iterations=3, epochs_per_i
                 os.makedirs(os.path.join(project_root, f"datasets/yolop_dataset/{folder}/{split}"), exist_ok=True)
                 
         # Convert raw standard data from read-only pristine raw_data
-        run_cmd("python3 -u scripts/dataset_builder/conversion/convert_to_yolop.py --input_dir datasets/raw_data --output_dir datasets/yolop_dataset --towns Town01,Town02,Town04,Town06 --include_ll")
+        run_cmd("python3 -u scripts/dataset_builder/conversion/convert_to_yolop.py --input_dir datasets/raw_data --output_dir datasets/yolop_dataset --towns Town01,Town03,Town04 --include_ll")
         # Merge TuLane
         run_cmd("python3 scripts/dataset_builder/conversion/merge_external_dataset.py --external_path CARLALANE_dataset/CARLANE/TuLane --yolop datasets/yolop_dataset --exclude_real")
         # Merge original curated failures

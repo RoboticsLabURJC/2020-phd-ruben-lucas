@@ -72,7 +72,7 @@ transform = transforms.Compose([
 # detection_mode = 'lane_detector'
 # detection_mode = 'programmatic'
 
-DEBUG_DRAW = True
+DEBUG_DRAW = False
 
 def select_device(logger=None, device='', batch_size=None):
     # device = 'cpu' or '0' or '0,1,2,3' or 'gpu'
@@ -120,8 +120,8 @@ class CameraConfig(Enum):
 
 CAMERA_CONFIG_PARAMS = {
     CameraConfig.OLD_CAM: {
-        "ONE_LINE_SHIFT_TOP": 110,
-        "ONE_LINE_SHIFT_BOTTOM": 500,
+        "ONE_LINE_SHIFT_TOP": 100,
+        "ONE_LINE_SHIFT_BOTTOM": 470,
         "VANISHING_POINT_Y_NORM": 0.45
     },
     # CameraConfig.NEW_CAM: {
@@ -130,14 +130,14 @@ CAMERA_CONFIG_PARAMS = {
     #     "VANISHING_POINT_Y_NORM": 0.42   # Higher camera (2.5m) and steeper pitch (-10.0) lowers horizon
     # }
     CameraConfig.NEW_CAM: {
-        "ONE_LINE_SHIFT_TOP": 90,  # Compressed vanishing point shift due to wide 110 FOV
-        "ONE_LINE_SHIFT_BOTTOM": 400,  # Compressed bottom lane shift (half of ~600px total lane width)
+        "ONE_LINE_SHIFT_TOP": 70,  # Compressed vanishing point shift due to wide 110 FOV
+        "ONE_LINE_SHIFT_BOTTOM": 300,  # Compressed bottom lane shift (half of ~600px total lane width)
         "VANISHING_POINT_Y_NORM": 0.4  # Higher camera (2.5m) and steeper pitch (-10.0) lowers horizon
     }
 }
 
 # --- 1-LINE WIDTH-SHIFT CALCULATION CONSTANTS ---
-ONE_LINE_SHIFT_TOP = 110
+ONE_LINE_SHIFT_TOP = 100
 ONE_LINE_SHIFT_Y_BASE = 720
 curvature_threshold = 0.5  # Tuned threshold
 effective_angle = 0.0
@@ -145,7 +145,7 @@ ONE_LINE_WIDTH_LIMIT = 0.15
 LENGTH_THRESHOLD = 10
 
 # Default initialization
-ONE_LINE_SHIFT_BOTTOM = 500
+ONE_LINE_SHIFT_BOTTOM = 470
 VANISHING_POINT_Y_NORM = 0.45
 ONE_LINE_SHIFT_TOP_MIN = 5
 active_camera_config = CameraConfig.OLD_CAM
@@ -3170,57 +3170,60 @@ def detect_lanes_yolop_clean_agent(image, save_path_intermediate_dir=None, img_p
 
     t_draw_samp_time = (time.time() - t_draw_samp_start) * 1000.0
     t_draw_over_start = time.time()
-    # Visualization for both paths
-    final_output_viz = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    # Visualization for both paths (skip expensive copy/overlay when headless)
+    if DEBUG_DRAW or save_path_intermediate_dir or capture_broken_imgs:
+        final_output_viz = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
-    if used_drivable_fallback:
-        final_output_viz[drivable_mask > 0] = [128, 0, 128] # Purple overlay
-        
-        if capture_broken_imgs:
-            img_path = f"/home/ruben/Desktop/lane_detection_labels/broken_perc_curated/zero_lines/{int(time.time()*1000)}.png"
-            os.makedirs(os.path.dirname(img_path), exist_ok=True)
-            cv2.imwrite(img_path, image)
-            cv2.imwrite(img_path.replace('.png', '_viz.png'), cv2.cvtColor(final_output_viz, cv2.COLOR_RGB2BGR))
+        if used_drivable_fallback:
+            final_output_viz[drivable_mask > 0] = [128, 0, 128] # Purple overlay
+            
+            if capture_broken_imgs:
+                img_path = f"/home/ruben/Desktop/lane_detection_labels/broken_perc_curated/zero_lines/{int(time.time()*1000)}.png"
+                os.makedirs(os.path.dirname(img_path), exist_ok=True)
+                cv2.imwrite(img_path, image)
+                cv2.imwrite(img_path.replace('.png', '_viz.png'), cv2.cvtColor(final_output_viz, cv2.COLOR_RGB2BGR))
 
-    if DEBUG_DRAW and len(path_points_for_sampling) > 1:
-        # Commented out the green debug line drawing from which center points are extracted per user request
-        # cv2.polylines(final_output_viz, [path_points_for_sampling.reshape((-1, 1, 2)).astype(np.int32)], isClosed=False, color=(0, 255, 0),
-        #               thickness=2)
-        pass
+        if DEBUG_DRAW and len(path_points_for_sampling) > 1:
+            # Commented out the green debug line drawing from which center points are extracted per user request
+            # cv2.polylines(final_output_viz, [path_points_for_sampling.reshape((-1, 1, 2)).astype(np.int32)], isClosed=False, color=(0, 255, 0),
+            #               thickness=2)
+            pass
 
-    if DEBUG_DRAW and len(center_lanes) > 0:
-        # Draw the continuous smoothed curve
-        pts = np.array(center_lanes, dtype=np.int32).reshape((-1, 1, 2))
-        cv2.polylines(final_output_viz, [pts], isClosed=False, color=(255, 255, 0), thickness=3)
-        
-        # Draw raw accepted vs discarded points
-        global _g_last_raw_points, _g_last_point_status, _g_last_filtered_points
-        if _g_last_raw_points is not None and _g_last_point_status is not None:
-            for i in range(10):
-                rx, ry = int(_g_last_raw_points[i, 0]), int(_g_last_raw_points[i, 1])
-                is_accepted = _g_last_point_status[i]
-                
-                if is_accepted:
-                    # Draw used/accepted raw point as a bright green circle
-                    cv2.circle(final_output_viz, (rx, ry), 6, (0, 255, 0), -1)
-                else:
-                    # Draw discarded raw point as a magenta circle with an 'X' cross
-                    cv2.circle(final_output_viz, (rx, ry), 6, (255, 0, 255), 2)
-                    cv2.line(final_output_viz, (rx - 4, ry - 4), (rx + 4, ry + 4), (255, 0, 255), 2)
-                    cv2.line(final_output_viz, (rx + 4, ry - 4), (rx - 4, ry + 4), (255, 0, 255), 2)
+        if DEBUG_DRAW and len(center_lanes) > 0:
+            # Draw the continuous smoothed curve
+            pts = np.array(center_lanes, dtype=np.int32).reshape((-1, 1, 2))
+            cv2.polylines(final_output_viz, [pts], isClosed=False, color=(255, 255, 0), thickness=3)
+            
+            # Draw raw accepted vs discarded points
+            global _g_last_raw_points, _g_last_point_status, _g_last_filtered_points
+            if _g_last_raw_points is not None and _g_last_point_status is not None:
+                for i in range(10):
+                    rx, ry = int(_g_last_raw_points[i, 0]), int(_g_last_raw_points[i, 1])
+                    is_accepted = _g_last_point_status[i]
                     
-                    # Draw the actual previous point held and used in its place as a hollow green circle
-                    if _g_last_filtered_points is not None:
-                        px, py = int(_g_last_filtered_points[i, 0]), int(_g_last_filtered_points[i, 1])
-                        cv2.circle(final_output_viz, (px, py), 6, (0, 255, 0), 2)
-        else:
-            # Fallback (draw simple red dots if status is unavailable)
-            for p in center_lanes:
-                cv2.circle(final_output_viz, (int(p[0]), int(p[1])), 5, (255, 0, 0), -1) 
+                    if is_accepted:
+                        # Draw used/accepted raw point as a bright green circle
+                        cv2.circle(final_output_viz, (rx, ry), 6, (0, 255, 0), -1)
+                    else:
+                        # Draw discarded raw point as a magenta circle with an 'X' cross
+                        cv2.circle(final_output_viz, (rx, ry), 6, (255, 0, 255), 2)
+                        cv2.line(final_output_viz, (rx - 4, ry - 4), (rx + 4, ry + 4), (255, 0, 255), 2)
+                        cv2.line(final_output_viz, (rx + 4, ry - 4), (rx - 4, ry + 4), (255, 0, 255), 2)
+                        
+                        # Draw the actual previous point held and used in its place as a hollow green circle
+                        if _g_last_filtered_points is not None:
+                            px, py = int(_g_last_filtered_points[i, 0]), int(_g_last_filtered_points[i, 1])
+                            cv2.circle(final_output_viz, (px, py), 6, (0, 255, 0), 2)
+            else:
+                # Fallback (draw simple red dots if status is unavailable)
+                for p in center_lanes:
+                    cv2.circle(final_output_viz, (int(p[0]), int(p[1])), 5, (255, 0, 0), -1) 
 
-    if save_path_intermediate_dir:
-        cv2.imwrite(os.path.join(save_path_intermediate_dir, f"{base_name}_hybrid_3_final_output.png"),
-                    cv2.cvtColor(final_output_viz, cv2.COLOR_RGB2BGR))
+        if save_path_intermediate_dir:
+            cv2.imwrite(os.path.join(save_path_intermediate_dir, f"{base_name}_hybrid_3_final_output.png"),
+                        cv2.cvtColor(final_output_viz, cv2.COLOR_RGB2BGR))
+    else:
+        final_output_viz = image
 
     t_end = time.time()
     # print(
@@ -3458,57 +3461,60 @@ def detect_lanes_yolop_clean_optimized_agent(image, save_path_intermediate_dir=N
 
     t_draw_samp_time = (time.time() - t_draw_samp_start) * 1000.0
     t_draw_over_start = time.time()
-    # Visualization for both paths
-    final_output_viz = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    # Visualization for both paths (skip expensive copy/overlay when headless)
+    if DEBUG_DRAW or save_path_intermediate_dir or capture_broken_imgs:
+        final_output_viz = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
-    if used_drivable_fallback:
-        final_output_viz[drivable_mask > 0] = [128, 0, 128] # Purple overlay
-        
-        if capture_broken_imgs:
-            img_path = f"/home/ruben/Desktop/lane_detection_labels/broken_perc_curated/zero_lines/{int(time.time()*1000)}.png"
-            os.makedirs(os.path.dirname(img_path), exist_ok=True)
-            cv2.imwrite(img_path, image)
-            cv2.imwrite(img_path.replace('.png', '_viz.png'), cv2.cvtColor(final_output_viz, cv2.COLOR_RGB2BGR))
+        if used_drivable_fallback:
+            final_output_viz[drivable_mask > 0] = [128, 0, 128] # Purple overlay
+            
+            if capture_broken_imgs:
+                img_path = f"/home/ruben/Desktop/lane_detection_labels/broken_perc_curated/zero_lines/{int(time.time()*1000)}.png"
+                os.makedirs(os.path.dirname(img_path), exist_ok=True)
+                cv2.imwrite(img_path, image)
+                cv2.imwrite(img_path.replace('.png', '_viz.png'), cv2.cvtColor(final_output_viz, cv2.COLOR_RGB2BGR))
 
-    if DEBUG_DRAW and len(path_points_for_sampling) > 1:
-        # Commented out the green debug line drawing from which center points are extracted per user request
-        # cv2.polylines(final_output_viz, [path_points_for_sampling.reshape((-1, 1, 2)).astype(np.int32)], isClosed=False, color=(0, 255, 0),
-        #               thickness=2)
-        pass
+        if DEBUG_DRAW and len(path_points_for_sampling) > 1:
+            # Commented out the green debug line drawing from which center points are extracted per user request
+            # cv2.polylines(final_output_viz, [path_points_for_sampling.reshape((-1, 1, 2)).astype(np.int32)], isClosed=False, color=(0, 255, 0),
+            #               thickness=2)
+            pass
 
-    if DEBUG_DRAW and len(center_lanes) > 0:
-        # Draw the continuous smoothed curve
-        pts = np.array(center_lanes, dtype=np.int32).reshape((-1, 1, 2))
-        cv2.polylines(final_output_viz, [pts], isClosed=False, color=(255, 255, 0), thickness=3)
-        
-        # Draw raw accepted vs discarded points
-        global _g_last_raw_points, _g_last_point_status, _g_last_filtered_points
-        if _g_last_raw_points is not None and _g_last_point_status is not None:
-            for i in range(10):
-                rx, ry = int(_g_last_raw_points[i, 0]), int(_g_last_raw_points[i, 1])
-                is_accepted = _g_last_point_status[i]
-                
-                if is_accepted:
-                    # Draw used/accepted raw point as a bright green circle
-                    cv2.circle(final_output_viz, (rx, ry), 6, (0, 255, 0), -1)
-                else:
-                    # Draw discarded raw point as a magenta circle with an 'X' cross
-                    cv2.circle(final_output_viz, (rx, ry), 6, (255, 0, 255), 2)
-                    cv2.line(final_output_viz, (rx - 4, ry - 4), (rx + 4, ry + 4), (255, 0, 255), 2)
-                    cv2.line(final_output_viz, (rx + 4, ry - 4), (rx - 4, ry + 4), (255, 0, 255), 2)
+        if DEBUG_DRAW and len(center_lanes) > 0:
+            # Draw the continuous smoothed curve
+            pts = np.array(center_lanes, dtype=np.int32).reshape((-1, 1, 2))
+            cv2.polylines(final_output_viz, [pts], isClosed=False, color=(255, 255, 0), thickness=3)
+            
+            # Draw raw accepted vs discarded points
+            global _g_last_raw_points, _g_last_point_status, _g_last_filtered_points
+            if _g_last_raw_points is not None and _g_last_point_status is not None:
+                for i in range(10):
+                    rx, ry = int(_g_last_raw_points[i, 0]), int(_g_last_raw_points[i, 1])
+                    is_accepted = _g_last_point_status[i]
                     
-                    # Draw the actual previous point held and used in its place as a hollow green circle
-                    if _g_last_filtered_points is not None:
-                        px, py = int(_g_last_filtered_points[i, 0]), int(_g_last_filtered_points[i, 1])
-                        cv2.circle(final_output_viz, (px, py), 6, (0, 255, 0), 2)
-        else:
-            # Fallback (draw simple red dots if status is unavailable)
-            for p in center_lanes:
-                cv2.circle(final_output_viz, (int(p[0]), int(p[1])), 5, (255, 0, 0), -1) 
+                    if is_accepted:
+                        # Draw used/accepted raw point as a bright green circle
+                        cv2.circle(final_output_viz, (rx, ry), 6, (0, 255, 0), -1)
+                    else:
+                        # Draw discarded raw point as a magenta circle with an 'X' cross
+                        cv2.circle(final_output_viz, (rx, ry), 6, (255, 0, 255), 2)
+                        cv2.line(final_output_viz, (rx - 4, ry - 4), (rx + 4, ry + 4), (255, 0, 255), 2)
+                        cv2.line(final_output_viz, (rx + 4, ry - 4), (rx - 4, ry + 4), (255, 0, 255), 2)
+                        
+                        # Draw the actual previous point held and used in its place as a hollow green circle
+                        if _g_last_filtered_points is not None:
+                            px, py = int(_g_last_filtered_points[i, 0]), int(_g_last_filtered_points[i, 1])
+                            cv2.circle(final_output_viz, (px, py), 6, (0, 255, 0), 2)
+            else:
+                # Fallback (draw simple red dots if status is unavailable)
+                for p in center_lanes:
+                    cv2.circle(final_output_viz, (int(p[0]), int(p[1])), 5, (255, 0, 0), -1) 
 
-    if save_path_intermediate_dir:
-        cv2.imwrite(os.path.join(save_path_intermediate_dir, f"{base_name}_hybrid_3_final_output.png"),
-                    cv2.cvtColor(final_output_viz, cv2.COLOR_RGB2BGR))
+        if save_path_intermediate_dir:
+            cv2.imwrite(os.path.join(save_path_intermediate_dir, f"{base_name}_hybrid_3_final_output.png"),
+                        cv2.cvtColor(final_output_viz, cv2.COLOR_RGB2BGR))
+    else:
+        final_output_viz = image
 
     t_end = time.time()
     if VERBOSE_TRACING or VERBOSE_TRACING_PER_FRAME:

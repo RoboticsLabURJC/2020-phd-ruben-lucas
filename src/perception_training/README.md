@@ -1,6 +1,12 @@
-# YOLOPv2-Carla Pipeline
+# YOLOP CARLA Fine-Tuning & Perception Benchmark (`perception_training`)
 
-This repository provides an end-to-end automated pipeline for collecting synthetic data from the CARLA simulator, converting it into a YOLOP-compatible format, training a YOLOP model for multi-task perception, and rigorously benchmarking its performance.
+This module implements the vision-based perception fine-tuning and evaluation pipeline for CARLA lane-following control, combining synthetic CARLA data with real-world TuLane samples.
+
+### Pipeline Overview
+- **Training Data (4,000 CARLA frames + TuLane):** Synthetic frames captured in synchronous CARLA (`0.1s`, $1280\times720$, $\text{FOV}_h=110^\circ$) across **Town01, Town03, and Town04** (80%/20% train/val split, `random_state=42`) combined with real-world **TuLane** samples.
+- **Two-Phase Sequential Fine-Tuning:** Tunes the **Encoder + Drivable Area** head first, then tunes only the **Lane-Line** head (`lr0 = 5e-5`, cosine decay, Adam, batch size 2), while keeping the **Detection head** and **BatchNorm running statistics** frozen in `eval()` mode to prevent catastrophic forgetting.
+- **Zero-Overlap Test Evaluation:** Evaluated on **1,000 unseen CARLA frames** from **Town02, Town06, and Town10HD** (94.44% DA IoU, 31.28% LL IoU, 76.11% Global mIoU) and **2,000 real-world TuLane images** (38.92% LL IoU).
+- **Deployment:** Final fine-tuned weights (`End-to-end.pth`) are exported to `src/RL-Studio/rl_studio/envs/carla/utils/yolop/weights/End-to-end.pth` (hosted on Hugging Face at `rlucasz93/cav_ad_benchmark`).
 
 ---
 
@@ -87,6 +93,21 @@ yolopV2-Carla/
 *   `evaluate_demo.py` & `evaluate_town.py`: Fast math validations that compute IoUs for standard CARLA test images.
 *   `visualize_carla_da.py` & `compare_specific_images.py`: Visualization and overlay utilities for qualitative comparison.
 *   `setup_benchmark_env.sh`: Installs benchmark dependencies in the virtual environment.
+
+---
+
+## 🧠 Training Methodology (Sequential Two-Phase Fine-Tuning)
+
+To adapt YOLOP to CARLA's visual domain without catastrophic forgetting of its pretrained representations, fine-tuning is performed **sequentially in two phases** rather than simultaneously:
+
+1. **Data Collection & Zero-Leakage Split**:
+   * **Fine-tuning towns (`Town01, Town03, Town04`)**: Collected in CARLA synchronous mode ($\Delta t = 0.1\text{ s}$) at $1280 \times 720$ resolution ($\text{FOV}_h = 110^\circ$, pose $x=0.3\text{ m}, y=0.0\text{ m}, z=2.5\text{ m}, \text{pitch}=-1.0^\circ$) under randomized dry-asphalt lighting (sun azimuth $[0^\circ, 360^\circ]$, elevation $\{8^\circ, 15^\circ, 25^\circ, 35^\circ, 50^\circ, 75^\circ\}$, cloudiness $[0, 100]\%$, fog $\{0, 5, 15\}$). `convert_to_yolop.py` splits CARLA frames 80%/20% (`random_state=42`) into `train`/`val` and merges real-world TuLane samples.
+   * **Held-out evaluation towns (`Town02, Town06, Town10HD`)**: Strictly excluded from all training/collection scripts to guarantee zero town or frame overlap.
+2. **Preprocessing & Augmentation**:
+   * $1280 \times 720$ RGB images are aspect-ratio resized and letterbox-padded (`auto=True`, gray border `114`) to $640 \times 384$ with ImageNet normalization, plus random perspective ($\pm 10^\circ$ rotation, $0.1$ translation, $0.25$ scale), HSV jitter, and horizontal flip ($p = 0.5$).
+3. **Sequential Phase Freezing (`tools/train.py` & `lib/core/function.py`)**:
+   * **Phase 1 (`--drivable-only`)**: Tunes the **Encoder (`0–16`)** and **Drivable Area Head (`25–33`)** on CARLA data while freezing the **Detection Head (`17–24`)** and **Lane-Line Head (`34–42`)**.
+   * **Phase 2 (`--lane-only`)**: Tunes **only the Lane-Line Head (`34–42`)** on hybrid CARLA + TuLane data using Adam ($\text{LR}_0 = 5 \times 10^{-5}$, cosine decay, 3 warmup epochs, batch size 2), while locking the Encoder, Detection Head, and Drivable Area Head with `requires_grad=False` and explicitly re-applying `module.eval()` after `model.train()` (handling both `model.*` and `module.model.*` DataParallel/DDP prefixes) so BatchNorm running statistics are preserved.
 
 ---
 
