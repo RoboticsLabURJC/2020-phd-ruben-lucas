@@ -56,7 +56,10 @@ model, which provides \textcolor{red}{accurate} 2D coordinate extractions while 
 evaluate the control policies \textcolor{red}{in closed-loop driving tests inside the CARLA simulator across multiple
 independent runs, alongside offline perception validation on the real-world TuLane dataset. Under ideal ground-truth
 waypoints (RQ1), SAC is the only DRL algorithm to achieve 100.0\% strict zero-invasion success across all unseen
-circuits, outperforming PPO, TD3, and DDPG, while delivering up to 26\% higher average speeds and 37\%--50\% tighter
+circuits, outperforming PPO, TD3, and DDPG,
+% TODO (Phase 1 2D-PID re-run): Update Phase 1 Pure Pursuit-PID comparison metrics (speed and P99 lateral bounds) once the 2D-PID re-run finishes.
+\red{\textbf{[TODO: Update Phase 1 2D-PID metrics after re-run.]}}
+while delivering up to 26\% higher average speeds and 37\%--50\% tighter
 worst-case (P99) lateral bounds than a tuned Pure Pursuit-PID baseline. Our ablation study (RQ2) shows that initial
 position variety and exposure to sharp 90-degree curves have the largest impact on generalization, preventing
 persistent lane drift and sharp-turn failures.
@@ -407,7 +410,11 @@ consists of:}
     are stacked ($\mathbf{s}_t = [\mathbf{o}_{t-2}, \mathbf{o}_{t-1}, \mathbf{o}_t] \in \mathbb{R}^{75}$) (initialized
     at $t = 0$ via Stable-Baselines3's standard zero-padded history buffer, $[\mathbf{0}, \mathbf{0}, \mathbf{o}_0]$);
     this temporal stacking helps the policy filter transient frame-to-frame YOLOP detection jitter while keeping the
-    observation structure identical across both conditions.} Depending on the active experimental setup, these
+    observation structure identical across both conditions. \red{In Phase~2, both the ground-truth and YOLOP pipelines
+    apply the same horizon ROI crop ($\approx 0.45H$) and evenly resample 10 waypoints across the visible vertical span
+    $[y_{\min}, H]$. This preserves identical visual lookahead reach across both perception modes while ensuring all 10
+    waypoints remain valid on clear straightaways so that $v_{\text{goal}}$ (Equations~\eqref{eq:v_goal_curvature}--\eqref{eq:v_goal_smooth})
+    cleanly reaches \SI{90}{km/h} without altering progressive curve deceleration.}} Depending on the active experimental setup, these
     coordinates are calculated through two distinct extraction techniques:
     \begin{enumerate}
         \item \textit{Ground-Truth Perception}: The 10 future waypoints are queried as 3D geometric coordinates $(x_i,
@@ -736,7 +743,7 @@ DDPG & 5,000 & \SI{20}{hours} & 2,250 \\
 \label{sec:pid_baseline}
 
 \textcolor{red}{To compare our DRL agents against a strong classical control baseline, we implemented a decoupled Pure
-Pursuit--PID controller with integral anti-windup running on the same $10\text{ Hz}$ ($\Delta t = \SI{100}{ms}$) ROS
+Pursuit-PID controller with integral anti-windup running on the same $10\text{ Hz}$ ($\Delta t = \SI{100}{ms}$) ROS
 loop, target speed planner ($v_{\text{goal}}$), and actuator limits (steering $\in [-0.5, 0.5]$, throttle/brake $\in
 [-1.0, 1.0]$):}
 \begin{itemize}
@@ -748,15 +755,27 @@ loop, target speed planner ($v_{\text{goal}}$), and actuator limits (steering $\
     where positive values apply throttle and negative values apply braking.}
     \item \textcolor{red}{\textbf{Lateral Pure Pursuit-PID:} Computes the geometric Pure Pursuit steering angle error
     $e_{\text{pp}}(t) = \arctan\big(\frac{2 L \sin \alpha}{d_{\text{la}}}\big)$ (wheelbase $L = \SI{2.875}{\meter}$)
-    toward a speed- and curvature-adaptive 3D lookahead point ($d_{\text{la}} \in [\SI{3.0}{\meter},
-    \SI{9.0}{\meter}]$), and passes it through a PD/PID loop:}
+    toward a speed- and curvature-adaptive lookahead point ($d_{\text{la}} \in [\SI{3.0}{\meter},
+    \SI{9.0}{\meter}]$) in vehicle-local road coordinates, and passes it through a PD/PID loop:}
     $$\textcolor{red}{\delta_{\text{steer}}(t) = K_{p, \text{lat}} e_{\text{pp}}(t) + K_{i, \text{lat}} \int_0^t
     e_{\text{pp}}(\tau) d\tau + K_{d, \text{lat}} \frac{d e_{\text{pp}}(t)}{dt}}$$
     \textcolor{red}{with tuned gains $K_{p,\text{lat}} = 1.2$, $K_{i,\text{lat}} = 0.0$, and $K_{d,\text{lat}} = 0.15$.}
 \end{itemize}
 \textcolor{red}{All gains were tuned exclusively on the training towns (Town01, Town03, and Town04) and kept fixed
 during evaluation on the unseen towns (Town02, Town06, Town10HD).}
-\textcolor{red}{Whereas Phase~1 (Table~\ref{tab:algorithms_benchmark_results}) evaluates Pure Pursuit-PID on direct 3D CARLA map waypoints, in Phase~2 (Section~\ref{sec:perception_comparison}) both \texttt{gt\_pid} and \texttt{yolop\_pid} receive the exact same 10 normalized 2D image-plane waypoints $(u, v)$ ($1280 \times 720$, $\text{FOV}_h = 110^\circ$) and target speed planner as \texttt{gt\_sac} and \texttt{yolop\_sac}, ensuring 100\% input parity across all four Phase~2 controllers while keeping all PID gains ($K_{p,v} = 0.35$, $K_{i,v} = 0.08$, $K_{d,v} = 0.05$; $K_{p,\text{lat}} = 1.2$, $K_{i,\text{lat}} = 0.0$, $K_{d,\text{lat}} = 0.15$), wheelbase ($L = \SI{2.875}{\meter}$), and adaptive lookahead range ($d_{\text{la}} \in [\SI{3.0}{\meter}, \SI{9.0}{\meter}]$) fixed. To convert those 2D observations into the controller's steering reference, both \texttt{gt\_pid} and \texttt{yolop\_pid} back-project $(u, v)$ to vehicle-local 3D road coordinates via a precomputed flat-ground camera-to-road homography ($\mathbf{H}_{\text{cam}\to\text{road}} = (\mathbf{K}\mathbf{M}_{\text{road}\to\text{cam}})^{-1}$) derived from the aligned camera intrinsics, height, and pitch. Invalid points ($\le 0$) are filtered out; if no valid 3D projection exists ($x_{\text{local}} > \SI{1.0}{\meter}$), the controller falls back to 2D pixel-space Pure Pursuit ($\operatorname{atan2}(u - W/2, H - v)$), and if all detections are missing, it holds the previous clipped steering command.}
+\textcolor{red}{In both Phase~1 (Table~\ref{tab:algorithms_benchmark_results}) and Phase~2
+(Section~\ref{sec:perception_comparison}, Table~\ref{tab:perception_comparison}), Pure Pursuit-PID receives the exact
+same 10 normalized 2D image-plane waypoints $(u, v)$ ($1280 \times 720$, $\text{FOV}_h = 110^\circ$) and target speed
+planner ($v_{\text{goal}}$) as the DRL agents, ensuring 100\% input parity across all controllers and phases while
+keeping all PID gains ($K_{p,v} = 0.35$, $K_{i,v} = 0.08$, $K_{d,v} = 0.05$; $K_{p,\text{lat}} = 1.2$,
+$K_{i,\text{lat}} = 0.0$, $K_{d,\text{lat}} = 0.15$), wheelbase ($L = \SI{2.875}{\meter}$), and adaptive lookahead range
+($d_{\text{la}} \in [\SI{3.0}{\meter}, \SI{9.0}{\meter}]$) fixed. To convert those 2D observations into the controller's
+steering reference, Pure Pursuit-PID back-projects $(u, v)$ to vehicle-local 3D road coordinates via a precomputed
+flat-ground camera-to-road homography ($\mathbf{H}_{\text{cam}\to\text{road}} =
+(\mathbf{K}\mathbf{M}_{\text{road}\to\text{cam}})^{-1}$) derived from the aligned camera intrinsics, height, and pitch.
+Invalid points ($\le 0$) are filtered out; if no valid 3D projection exists ($x_{\text{local}} > \SI{1.0}{\meter}$), the
+controller falls back to 2D pixel-space Pure Pursuit ($\operatorname{atan2}(u - W/2, H - v)$), and if all detections are
+missing, it holds the previous clipped steering command.}
 
 \subsection{Evaluation Setup}
 \label{sec:evaluation_setup}
@@ -994,10 +1013,11 @@ compiled to objectively determine the most suitable agent for our lane-following
 distribution of these metrics across evaluation episodes is illustrated in Figures \ref{fig:collisionsboxplot},
 \ref{fig:laneinvasionsboxplot}, \ref{fig:positiondeviationmeanboxplot}, and \ref{fig:averagespeedboxplot}.
 
+% TODO (Phase 1 2D-PID re-run): Replace the three PID rows (Town02, Town06, Town10HD) in Table 5 with the new 2D-PID metrics once the re-run finishes.
 \begin{sidewaystable}
 \centering
 \caption{\textcolor{red}{Standardized Benchmark Results of DRL Algorithms across Inference Towns ($\text{Mean} \pm
-\text{SD}$ over all episodes).}}
+\text{SD}$ over all episodes). \textbf{[TODO: Update Phase 1 2D-PID rows after re-run.]}}}
 \label{tab:algorithms_benchmark_results}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -1121,9 +1141,12 @@ Nevertheless, PPO, DDPG, and TD3 occasionally exhibit slightly lower deviation t
 Town10HD, where the layout consists mostly of straights and gentle curves, demonstrating tight lane-center alignment
 when the road network poses minimal control challenges.
 
+% TODO (Phase 1 2D-PID re-run): Update Phase 1 Pure Pursuit-PID metrics and comparison percentages in the paragraph below once the 2D-PID runs finish.
+\red{\textbf{[TODO: Update Phase 1 2D-PID metrics after re-run.]}}
 \textcolor{red}{\textbf{Comparison with the Classical Pure Pursuit-PID Baseline:}
 Table~\ref{tab:algorithms_benchmark_results} also compares the DRL policies against the tuned Pure Pursuit-PID
-controller (Section~\ref{sec:pid_baseline}). With integral anti-windup and access to exact 3D vehicle-frame waypoints,
+controller (Section~\ref{sec:pid_baseline}), operating on the exact same 10 normalized 2D image-plane waypoints via
+flat-ground homography back-projection. With integral anti-windup and noise-free ground-truth waypoints,
 Pure Pursuit-PID is a strong baseline: it achieves 100.0\% strict success with zero collisions and zero lane invasions
 across all three unseen towns while requiring zero GPU training time, and matches SAC's lateral accuracy on the simpler
 Town10HD layout (mean deviation \SI{0.054}{\meter} vs.\ \SI{0.055}{\meter}). However, on complex unseen curvature, SAC
@@ -1131,9 +1154,10 @@ outperforms Pure Pursuit-PID in both efficiency and worst-case tracking precisio
 deviation by 42.1\% (\SI{0.249}{\meter} vs.\ \SI{0.430}{\meter}) and P99 by 37.1\% (\SI{0.465}{\meter} vs.\
 \SI{0.739}{\meter}); in Town06, SAC achieves a 26.1\% higher average speed (\SI{55.46}{km/h} vs.\ \SI{43.99}{km/h})
 while simultaneously cutting P99 deviation in half (\SI{0.254}{\meter} vs.\ \SI{0.507}{\meter}). Moreover, whereas Pure
-Pursuit--PID requires 3D metric coordinates and explicit vehicle geometry (wheelbase $L$), SAC operates directly on 2D
-image-plane waypoints across a 10-point lookahead horizon, enabling seamless transfer to noisy monocular YOLOP
-perception (Section~\ref{sec:perception_comparison}) without 3D reconstruction or manual gain scheduling.}
+Pursuit-PID relies on explicit flat-ground camera-to-road homography and vehicle geometry (wheelbase $L$) with fixed
+gains, SAC learns continuous control directly in 2D image-plane waypoint space across the 10-point lookahead horizon,
+enabling seamless transfer to noisy monocular YOLOP perception (Section~\ref{sec:perception_comparison}) without
+explicit 3D back-projection or manual gain scheduling.}
 
 To gain deeper insight into the driving behavior of the agents, we analyze the distribution of three critical metrics
 across all evaluation runs. These metrics provide evidence of the policy's fine-grained control strategy:
@@ -1567,11 +1591,15 @@ The empirical findings validate both the algorithmic choices and the robustness 
     in this safety-critical domain. Analysis of the velocity and lateral deviation histograms confirmed that the
     best-performing agent (SAC) successfully balanced safe speed tracking with precise lateral control. The policy
     distribution was tightly centered around the lane center while maintaining a safe velocity distribution close to the
-    target speed. \textcolor{red}{Furthermore, benchmarking against a tuned classical Pure Pursuit-PID baseline
-    confirms that while fixed-gain geometric control achieves 100.0\% strict success under ideal 3D ground truth with
+    target speed.
+    % TODO (Phase 1 2D-PID re-run): Update Phase 1 Pure Pursuit-PID comparison metrics in RQ1 conclusions once the 2D-PID re-run finishes.
+    \red{\textbf{[TODO: Update Phase 1 2D-PID metrics after re-run.]}}
+    \textcolor{red}{Furthermore, benchmarking against a tuned classical Pure Pursuit-PID baseline
+    operating on the exact same 2D image-plane waypoints via flat-ground homography confirms that while fixed-gain
+    geometric control achieves 100.0\% strict success under noise-free ground-truth waypoints with
     zero training overhead, SAC delivers up to 26\% higher speeds and 37\%--50\% tighter worst-case (P99) lateral bounds
-    on unseen curved circuits, all while operating directly on 2D image-plane waypoints without explicit vehicle
-    modeling, which is essential for vision-based deployment.}
+    on unseen curved circuits, all while operating directly on 2D image-plane waypoints without explicit 3D
+    back-projection or vehicle modeling, which is essential for vision-based deployment.}
     \item \textbf{Generalization Requirement (RQ2):} \textcolor{red}{Our ablation study shows that generalization
     depends mainly on two complementary factors: \textit{Initial Position Variety (Feature A)}, which teaches the
     controller to recover from off-center positions and avoid lane drift, and \textit{Abrupt Curve Exposure (Feature
