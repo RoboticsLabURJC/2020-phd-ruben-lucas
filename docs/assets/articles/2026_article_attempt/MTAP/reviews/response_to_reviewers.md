@@ -10,7 +10,7 @@
 
 Dear Editor and Reviewers,
 
-We sincerely thank the Associate Editor and all seven reviewers for their thorough and constructive feedback. Your comments helped us resolve several reporting inconsistencies and strengthen the methodological clarity of our study. Below is our point-by-point response detailing the changes made across the manuscript.
+We sincerely thank the Associate Editor and all seven reviewers for their thorough and constructive feedback. Your comments helped us resolve several reporting inconsistencies and strengthen the methodological clarity of our study. Please note that, because we inserted new tables and subsections during the revision (Table 1, Table 6, Section 3.3.8, Section 4.1.1, and Section 4.4), some section and table numbers have shifted relative to the original submission; wherever relevant, we indicate both the revised number/title and the former number. Below is our point-by-point response detailing the changes made across the manuscript.
 
 ---
 
@@ -20,266 +20,514 @@ We sincerely thank the Associate Editor and all seven reviewers for their thorou
 
 **Response:**
 
-Thank you for this suggestion. We have revised Section 1 and Section 2.4 (including a new comparative positioning table, Table 1) to clarify that our contribution goes beyond comparing standard DRL algorithms in isolation. Specifically, we introduce a modular benchmarking framework that isolates continuous control stability from visual perception degradation across three dimensions: (1) training scenario variety, (2) generalization to unseen road geometries, and (3) closed-loop control degradation when replacing ideal ground truth with an onboard YOLOP perception pipeline, benchmarked alongside a tuned classical Pure Pursuit--PID baseline.
+Thank you for this suggestion. We have revised Section 1 (*Introduction*) and Section 2.4 (*Continuous Lane-Following Control Benchmarks*), adding a new comparative positioning table (Table 1, *Comparison of Recent DRL Continuous Control Benchmarks*) to clarify that our contribution goes beyond comparing standard DRL algorithms in isolation. Specifically, we introduce a modular benchmarking framework that isolates continuous control stability from visual perception degradation across three dimensions: (1) training scenario variety, (2) generalization to unseen test circuits, and (3) closed-loop control degradation when replacing ideal ground truth with an onboard YOLOP perception pipeline, benchmarked alongside a tuned classical Pure Pursuit-PID baseline.
+
+---
 
 > **Comment 1.2:** Provide stronger justification and sensitivity analysis for the manually designed reward-function components and their weighting/scaling.
 
 **Response:**
 
-We have expanded Section 3.2.3 by adding a dedicated rationale subsection (*Physical Scaling and Reward Formulation Rationale*) explaining the scaling of each term:
+We have expanded Section 3.2.3 (*Reward Function*) by adding a dedicated rationale paragraph (*Physical Scaling and Reward Formulation Rationale*) explaining the scaling of each term in Equation 4:
 
 * **Velocity objective ($\sigma = \SI{25}{km/h}$):** A minor speed error of $|\Delta v| = \SI{5}{km/h}$ retains $98.0\%$ of the Gaussian peak ($3.0 \cdot \exp(-25/1250) \approx 2.94$), an error of $1\sigma = \SI{25}{km/h}$ retains $60.7\%$ ($1.82$), and at $\pm 2\sigma$ ($|\Delta v| = \SI{50}{km/h}$) the Gaussian decays to $13.5\%$ ($0.41$). This is why the linear progression slope across $[0, \SI{120}{km/h}]$ and the $+1.0$ offset are included to preserve non-vanishing gradients from a standstill. We also corrected a typographical error in the speed-tolerance parameter (from $\SI{12}{km/h}$ to the actual $\sigma = \SI{25}{km/h}$ used in the codebase) for reproducibility.
 * **Curve over-speeding penalty ($P_{\text{over}}$) & centering clamp:** An asymmetric Huber-style cost ($0.04 \cdot \Delta v^2$ for $\Delta v \le \SI{10}{km/h}$ and $4.0 + 0.6 \cdot (\Delta v - 10)$ for $\Delta v > \SI{10}{km/h}$) discourages dangerous cornering speeds and anticipatory pre-acceleration before curve exits while allowing safe deceleration. In addition, $R_{\text{positive}}$ uses $\big(\max(0.0,\, 1.0 - |\text{center\_distance}|)\big)^2$ (with $|\text{center\_distance}|$ in meters) so the quadratic factor never inverts at large lateral offsets, while $R_t$ applies $-P_{\text{stagnation}}$ when $v < \SI{1}{m/s}$ and triggers a $-20$ `done` termination on lane departure or $|\text{center\_distance}| > \SI{1.0}{\meter}$.
 * **Steering smoothness & failure penalty:** The steering rate regularizer is capped at $50\%$ of the forward step reward to dampen actuator jitter without blocking progress, while the $-20$ termination penalty corresponds to roughly 4 to 10 steps of ideal driving (compared to typical completed episode returns of $+500$ to $+1500$).
 
-> **Comment 1.3:**  Clarify the statistical analysis across the 48 training runs and 30 evaluation executions, including confidence intervals or significance testing where appropriate.
+---
+
+> **Comment 1.3:** Clarify the statistical analysis across the 48 training runs and 30 evaluation executions, including confidence intervals or significance testing where appropriate.
 
 **Response:**
 
-We clarified the exact sample sizes for each experimental phase in Section 3.4: $N = 24$ evaluation runs per controller per town in Phase 1 (12 converged checkpoints tested clockwise and anti-clockwise for each of the four DRL algorithms, plus $N = 24$ runs per town for the classical Pure Pursuit--PID baseline; e.g., $22/24$ route completion for TD3 in Town02), $N = 10$ runs per configuration per town in the Phase 1 ablation study, and $N = 30$ runs per controller per town ($90$ runs total per controller) in the Phase 2 perception-control comparison. In Section 4.1, we added non-parametric Kruskal-Wallis tests ($\text{df}=3$), Holm-Bonferroni Mann-Whitney $U$ tests with 95\% bootstrap CIs, and Fisher's exact tests at both episode and model levels. Across Tables 5, 7, and 8, we report both Route Completion and Strict Success rates with exact fractions `(successes/total)` alongside all-episode and completed-only (`[...]`) trajectory metrics so that failure frequencies and survivor bias are explicitly visible.
+We clarified the exact sample sizes for each experimental phase in Section 3.4 (*Evaluation Setup*): $N = 24$ evaluation runs per controller per town in Phase 1 (12 converged checkpoints tested clockwise and anti-clockwise for each of the four DRL algorithms, plus $N = 24$ runs per town for the classical Pure Pursuit-PID baseline; e.g., $22/24$ route completion for TD3 in Town02), $N = 10$ runs per configuration per town in the Phase 1 ablation study, and $N = 30$ runs per controller per town ($90$ runs total per controller) in the Phase 2 perception-control comparison. In Section 4.1 (*Algorithms Benchmark*), we added non-parametric Kruskal-Wallis tests ($\text{df}=3$) at both the episode and independent model ($N_{\text{models}} = 12$) levels, Holm-Bonferroni Mann-Whitney $U$ tests with 95\% bootstrap confidence intervals, and Fisher's exact tests. Across Table 5 (*Standardized Benchmark Results of DRL Algorithms across Inference Towns*, formerly Table 4), Table 7 (*Ablation Study Quantitative Results across Inference Towns*, formerly Table 5), and Table 8 (*Performance Comparison: Ideal Ground-Truth vs. Vision-Based Perception*, formerly Table 6), we report both **Route Completion** and **Strict Success** rates with exact fractions `(successes/total)` alongside all-episode and completed-only (`[...]`) trajectory metrics so that failure frequencies and survivor bias are explicitly visible.
+
+---
 
 > **Comment 1.4:** Explain more rigorously how the "best agent" checkpoint selection may affect the fairness of comparisons among PPO, DDPG, TD3, and SAC.
 
 **Response:**
 
-In Section 3.3.6, we clarified that every algorithm's candidate checkpoints were evaluated deterministically every $10,000$ environment steps on the exact same fixed validation tracks strictly inside the training towns (Town01, Town03, Town04), saving the checkpoint with the highest average validation return without touching the unseen test circuits (Town02, Town06, Town10HD).
+In Section 3.3.6 (*Variability and Agent Selection*), we clarified that every algorithm's candidate checkpoints were evaluated deterministically every $10,000$ environment steps on the exact same fixed validation tracks strictly inside the training towns (Town01, Town03, Town04), saving the checkpoint with the highest average validation return without touching the unseen test circuits (Town02, Town06, Town10HD).
+
+---
 
 > **Comment 1.5:** Strengthen the training-variety ablation by reporting quantitative effects and statistical variability for each individual variety component.
 
 **Response:**
 
-Table 7 (Section 4.2) now reports $\text{Mean} \pm \text{SD}$ across all episodes (alongside completed-only `[...]` values), Route Completion and Strict Success rates, collision counts, and lane-invasion counts for every ablated setup. Section 4.2 also adds a dedicated paragraph (*Factor Interactions and Ablation Scope*) discussing the leave-one-out design and factor coupling between Initial Position Variety (A) and Abrupt Curve Exposure (D).
+Table 7 (*Ablation Study Quantitative Results across Inference Towns*, formerly Table 5) in Section 4.2 (*Variety Contribution*) now reports $\text{Mean} \pm \text{SD}$ (statistical variability), exact denominators (N = 10), Strict Success, and all-episode alongside completed-only [...] values for every ablated setup. Section 4.2 also adds a dedicated paragraph (*Factor Interactions and Ablation Scope*) discussing the leave-one-out design and factor coupling between Initial Position Variety (A) and Abrupt Curve Exposure (D)
+ (e.g., "removing Feature A causes 24.90 lane invasions/ep. in Town06, while removing Feature D drops route completion to 20.0% in both Town02 and Town06").
 
-> **Comment 1.6:** Provide sufficient details of the YOLOP fine-tuning dataset generation, train/test separation, and preprocessing, and reconcile the 31.28% lane-line IoU with downstream driving performance.
+---
 
-**Response:**
-
-We expanded Section 3.5 to cover both points in detail:
-
-* **Dataset, split, and preprocessing:** All synthetic frames were captured in CARLA synchronous mode ($\Delta t = \SI{0.1}{s}$, $1280 \times 720$, $\text{FOV}_h = 110^\circ$, camera pose $x = \SI{0.3}{m}, y = \SI{0.0}{m}, z = \SI{2.5}{m}, \text{pitch} = -1.0^\circ$) under randomized dry-asphalt lighting, sun angles, cloudiness, and fog. The 4,000 fine-tuning frames from Town01, Town03, and Town04 were split 80\%/20\% (`random_state=42`) alongside real-world TuLane samples, while the 1,000 synthetic test images came exclusively from unseen Town02, Town06, and Town10HD (zero town or frame overlap). Images are letterbox-resized to $640 \times 384$ with ImageNet normalization and perspective/HSV/flip augmentations, and fine-tuned with Adam ($\text{lr}_0 = 5 \times 10^{-5}$, cosine decay, 3 warmup epochs, batch size 2) in two sequential phases with the Detection head and BatchNorm statistics frozen in `eval()` mode.
-* **Lane-Line IoU vs. downstream control:** Because lane lines are only a few pixels wide, sub-pixel shifts incur heavy intersection penalties in Lane-Line IoU ($31.28\%$) even when line structure is preserved. Combined with our morphological post-processing (`LinesPost` closing, Zhang-Suen skeletonization, spur pruning, polynomial fitting, `DrivablePost` ego-lane fallback, and 10-row 1D linear interpolation), $95\%$ of frames yield horizontal waypoint errors under $20\text{ px}$ ($\SI{0.13}{\meter}$ to $\SI{0.22}{\meter}$ at near-field $Z = 3\text{--}5\text{ m}$).
-
-> **Comment 1.7:** Avoid broad real-world deployment or sim-to-real claims because the validation remains entirely within CARLA simulation.
+> **Comment 1.6:** Provide sufficient details of the YOLOP fine-tuning dataset generation, train/test separation, and preprocessing to ensure reproducibility and avoid potential simulator-data leakage.
 
 **Response:**
 
-We moderated our wording throughout the Abstract, Section 1, Section 3.1 (clarifying that the ROS bridge emulates distributed software communication constraints prior to physical vehicle testing), and Conclusions, and added Section 4.4 (*Limitations and Scope*) explicitly stating that all closed-loop tests are conducted in obstacle-free CARLA simulation without physical vehicle deployment.
+We expanded Section 3.5 (*DeepLearning-based lane perception*) to document the complete dataset generation, split, preprocessing, and fine-tuning protocol:
 
-> **Comment 1.8:** Compare the proposed framework with relevant classical controllers and recent vision-based/DRL lane-following approaches to establish its practical significance, and add references specific to traffic problems (e.g., Deepika & Pandove, 2024).
+- **Synthetic dataset generation:** All synthetic frames were captured in CARLA in synchronous mode ($\Delta t = \SI{0.1}{s}$) at $1280 \times 720$ resolution ($\text{FOV}_h = 110^\circ$, camera pose $x = \SI{0.3}{m}, y = \SI{0.0}{m}, z = \SI{2.5}{m}, \text{pitch} = -1.0^\circ$) under randomized dry-asphalt lighting (uniform sun azimuth $[0^\circ, 360^\circ]$, sun elevation $\{8^\circ, 15^\circ, 25^\circ, 35^\circ, 50^\circ, 75^\circ\}$, cloudiness $[0, 100]\%$, and fog density $\{0, 5, 15\}$).
+- **Strict train/test separation:** The 4,000 fine-tuning frames collected from the training towns (Town01, Town03, and Town04) were split 80\%/20\% into training and validation subsets using a fixed random seed alongside real-world TuLane samples, whereas the 1,000 synthetic test images were captured exclusively from the unseen test circuits (Town02, Town06, and Town10HD), ensuring zero town or frame overlap.
+- **Preprocessing and two-phase fine-tuning:** Images are aspect-ratio resized and letterbox-padded (gray border 114) to $640 \times 384$ with ImageNet normalization, augmented via random perspective ($\pm 10^\circ$ rotation, $0.1$ translation, $0.25$ scale), HSV jitter, and horizontal flip ($p = 0.5$). Fine-tuning uses Adam ($\text{lr}_0 = 5 \times 10^{-5}$, cosine decay, 3 warmup epochs, batch size 2) in two sequential phases (Encoder and Drivable-Area head first, then Lane-Line head alone so drivable-area gradients do not dominate thin lane markings), keeping the Detection head and Batch Normalization statistics frozen to preserve pretrained features and avoid unstable normalization updates at small batch sizes.
+
+---
+
+> **Comment 1.7:** Reconcile the relatively low lane-line IoU of 31.28% with the strong claims regarding highly accurate perception and robust lane-following performance.
 
 **Response:**
 
-In Section 2.4 (Table 1), we positioned our framework against recent DRL lane-following benchmarks, and in Section 2.2 we cited Deepika & Pandove (2024) on predictive modeling and trajectory risk management at complex junctions. In Section 3.3.8, we added a tuned Pure Pursuit--PID controller with integral anti-windup running on the exact same $10\text{ Hz}$ control loop, target speed planner, and actuator limits, tuned exclusively on the training towns before frozen evaluation on the unseen circuits ($N = 24$ runs/town in Phase 1; $N = 30$ runs/town in Phase 2, reading the exact same 2D image-plane waypoints via flat-ground homography). Quantitative results are reported in Table 5 and Table 8 and analyzed in Sections 4.1, 4.3, and 5: while Pure Pursuit--PID achieves $100.0\%$ strict success under ideal ground truth with zero training cost, SAC achieves $37\%$--$50\%$ lower P99 lateral deviation on unseen curved circuits (Town02 and Town06) and $26.1\%$ higher average speed in Town06 while operating directly on 2D image-plane waypoints, and `yolop_pid` degrades severely under live YOLOP perception in Phase 2 ($32.2\%$ route completion, $15.6\%$ strict success).
+We clarified this reconciliation in Section 3.5 (*DeepLearning-based lane perception*, Table 3, formerly Table 2) and moderated our perception wording in the Abstract and text:
+
+* **Thin-structure IoU sensitivity:** Because lane markings are only a few pixels wide in $1280 \times 720$ frames, even imperceptible sub-pixel boundary shifts incur severe intersection penalties in pixel-level Lane-Line IoU ($31.28\%$) despite structurally intact line geometry.
+* **Post-processing & physical waypoint accuracy:** Our morphological post-processing pipeline (`LinesPost` closing, Zhang-Suen skeletonization, spur pruning, dashed-line joining, polynomial boundary fitting, `DrivablePost` ego-lane connected-component fallback, and 10-row 1D linear interpolation) extracts smooth centerlines from these masks. As quantified via pinhole camera geometry (Equations 5 and 6 in Section 3.5), $95\%$ of evaluated frames achieve horizontal waypoint errors $\Delta u \le 20\text{ px}$, which translates to just $\SI{0.13}{\meter}$-$\SI{0.22}{\meter}$ of physical lateral error in the near field ($Z = 3-5\text{ m}$), which is under $7\%$ of a standard $\SI{3.5}{\meter}$ CARLA lane width.
+
+---
+
+> **Comment 1.8:** Report complete failure cases and clarify how excluding unmarked intersections and unsuccessful/collided episodes from trajectory metrics affects the reported results.
+
+**Response:**
+
+We addressed both survivorship bias and intersection exclusion directly:
+
+* **Complete failure cases & eliminating survivorship bias:** In Section 3.4 (*Evaluation Setup*), we standardized two complementary completion metrics (**Route Completion** and **Strict Success**) with exact `(successes/total)` fractions across Table 5 (formerly Table 4), Table 7 (formerly Table 5), and Table 8 (formerly Table 6). In addition, trajectory metrics (mean lateral deviation, P95/P99 deviation, and longitudinal speed) are now computed across **all valid episodes** (including failed/collided trajectories up to termination) and reported alongside steady-state completed-only values in brackets `[...]`. As discussed in Section 4.1 (*Algorithms Benchmark*), this explicitly exposes the instability masked by completed-only averages (e.g., in Town02, DDPG's mean deviation rises from $\SI{0.097}{\meter}$ on completed runs to $\SI{0.718}{\meter}$ across all runs, and TD3's from $\SI{0.101}{\meter}$ to $\SI{0.573}{\meter}$).
+* **Impact of excluding unmarked intersections (Phase 2):** **[TODO: Complete the updated analysis of unmarked intersection exclusion and Phase 2 failure cases once the re-run of Section 4.3 (`gt_sac`, `yolop_sac`, `gt_pid`, `yolop_pid`) finishes. Note: During this revision, we also identified and fixed a bug in our Phase 2 ground-truth post-processing pipeline (where applying the same horizon ROI crop used in YOLOP to GT reduced the number of processed center points and capped `v_goal` at $\approx \SI{76}{km/h}$), so `gt_sac` now properly reaches $\SI{90}{km/h}$. Final numbers and conclusions for Section 4.3 and Table 8 will be inserted here upon completion of the re-run.]**
+
+---
+
+> **Comment 1.9:** Avoid broad real-world deployment or sim-to-real claims because the validation remains entirely within CARLA simulation.
+
+**Response:**
+
+We moderated our wording throughout the Abstract, Section 1 (*Introduction*), Section 3.1 (*Frameworks*, where we clarified that the ROS bridge emulates distributed software communication constraints prior to physical vehicle testing), and Section 5 (*Conclusions*), and added Section 4.4 (*Limitations and Scope*) explicitly stating that all closed-loop tests are conducted in obstacle-free CARLA simulation without physical vehicle deployment.
+
+---
+
+> **Comment 1.10:** Compare the proposed framework with relevant classical controllers and recent vision-based/DRL lane-following approaches to establish its practical significance.
+
+**Response:**
+
+We addressed both comparisons in the revised manuscript:
+
+* **Recent DRL lane-following approaches:** In Section 2.4 (*Continuous Lane-Following Control Benchmarks*), we added Table 1 (*Comparison of Recent DRL Continuous Control Benchmarks*) positioning our framework against recent DRL lane-following and urban driving studies across multi-seed rigor, input representation, scenario ablation, traffic scope, and middleware constraints.
+* **Classical Pure Pursuit-PID controller:** In Section 3.3.8 (*Classical Control Baseline: Pure Pursuit-PID Controller*), we implemented a tuned Pure Pursuit-PID controller with integral anti-windup running on the exact same $10\text{ Hz}$ control loop, target speed planner ($v_{\text{goal}}$), and actuator limits, tuned exclusively on the training towns before frozen evaluation on the unseen circuits ($N = 24$ runs/town in Phase 1; $N = 30$ runs/town in Phase 2). In Phase 1 (Section 4.1, Table 5, formerly Table 4), while Pure Pursuit-PID achieves $100.0\%$ strict success under ideal 3D ground truth with zero training cost, SAC achieves $37\%$-$50\%$ lower P99 lateral deviation on unseen curved circuits (Town02 and Town06) and $26.1\%$ higher average speed in Town06 while operating directly on 2D image-plane waypoints.
+* **Phase 2 (`gt_pid` vs. `yolop_pid`) comparison:** **[TODO: Insert final Phase 2 PID vs. SAC comparison numbers and conclusions from Table 8 and Section 4.3 after the corrected Section 4.3 experiments finish.]**
+
+---
+
+> **Comment 1.11:** Add more references like - https://doi.org/10.1007/s13177-024-00428-x and specific to traffic problem.
+
+**Response:**
+
+Thank you for this recommendation. In Section 2.2 (Task-Specific Control and Environmental Adaptability), we added the suggested reference (Deepika & Pandove, 2024, doi:10.1007/s13177-024-00428-x) discussing predictive modeling and trajectory risk management at complex junctions, alongside Spatharis & Blekas (2024) on multi-agent reinforcement learning for traffic coordination (complementing our existing coverage of lane-changing and safe car-following benchmarks).
 
 ---
 
 ## Response to Reviewer #2
 
-> **Comment 2.1:** Please add more details to the motivation, technical approach, results analysis, and comparative superiority over the state of the art. Also add the key results to the abstract and the conclusion, and consider the two suggested references.
+> **Comment 2.1:** Please, add more details to the motivation and technical approach.
 
 **Response:**
 
-We have expanded the motivation, technical methodology, and comparative analysis throughout the manuscript:
+We expanded both the motivation and technical methodology:
 
-* **Motivation and SOTA positioning:** We added Table 1 (Section 2.4) positioning our benchmark against recent DRL lane-following studies across multi-seed rigor, scenario-diversity ablation, vision-versus-ground-truth isolation, and middleware constraints. We also incorporated the two suggested references (`Camera Coach`, IJCNN 2023; and `Amina`, *Neural Computing and Applications*, 2024) in Section 1 to contextualize the role of dataset diversity and multimodal deep learning benchmarks across broader domains.
-* **Technical approach:** In Section 3.2.2, we added the mathematical formulation of the lookahead target speed planner ($v_{\text{goal}}^{\text{raw}}$) based on cumulative path curvature ($\Theta_{\text{cum}}$) and moving-average filtering, alongside the full YOLOP fine-tuning and morphological post-processing pipeline in Section 3.5.
-* **Comparative results analysis:** In Sections 4.1 and 4.2, we deepened our analysis explaining why SAC's entropy-regularized exploration avoids policy collapse and outperforms DDPG, TD3, and PPO on sharp unseen curves, supported by multi-level statistical testing, actuation smoothness and speed-matched precision results (Table 6), and a tuned Pure Pursuit--PID baseline (Tables 5 and 8).
-* **Abstract and Conclusions:** We updated both the Abstract and Section 5 to report the key quantitative results for all three research questions (RQ1, RQ2, and RQ3).
+* **Motivation:** In Section 1 (*Introduction*) and Section 2.4 (*Continuous Lane-Following Control Benchmarks*, Table 1), we sharpened the research gap around isolating control algorithm stability, training-scenario diversity, and vision-induced perception noise on a unified 2D waypoint interface.
+* **Technical approach:** In Section 3.2.2 (*Observation Space and Feature Extraction*, Equations 1-3), we added the complete mathematical formulation of the lookahead target speed planner ($v_{\text{goal}}^{\text{raw}}$) based on cumulative path curvature ($\Theta_{\text{cum}}$), lateral offset, and 10-step moving-average smoothing, plus exact observation dimensions and 3-frame stacking. In Section 3.2.3 (*Reward Function*), we added the *Physical Scaling and Reward Formulation Rationale*, and in Section 3.5 (*DeepLearning-based lane perception*), we documented the full YOLOP dataset split, preprocessing, two-phase fine-tuning, morphological post-processing, and pinhole pixel-to-meter error conversion (Equations 5-6).
+
+---
+
+> **Comment 2.2:** Please, add more details to the results analysis.
+
+**Response:**
+
+We substantially deepened the results analysis across Section 4 (*Results and Discussion*):
+
+* **Statistical & behavioral analysis (Section 4.1, *Algorithms Benchmark*):** We added episode-level and model-level Kruskal-Wallis tests, Holm-Bonferroni Mann-Whitney $U$ post-hoc tests with 95\% bootstrap CIs, Fisher's exact tests, and explicit analysis of survivor bias comparing all-episode versus completed-only (`[...]`) metrics in Table 5 (formerly Table 4). We also added Section 4.1.1 (*Control Smoothness and Speed-Matched Precision*) and Table 6 quantifying actuation smoothness (RMS steer/throttle/brake rates) and speed-matched lateral precision across four velocity bins.
+* **Ablation analysis (Section 4.2, *Variety Contribution*):** Table 7 (formerly Table 5) now reports full $\text{Mean} \pm \text{SD}$ and completion fractions across all configurations, accompanied by a new *Factor Interactions and Ablation Scope* paragraph.
+* **Perception-control analysis (Section 4.3, *Impact of DL-based Lane Perception vs. Ground-Truth Perception*):** **[TODO: Finalize the expanded Section 4.3 / Table 8 analysis once the corrected Phase 2 experiments (with the fixed GT horizon ROI / `v_goal` pipeline) complete.]**
+
+---
+
+> **Comment 2.3:** Please, add more details to the comparative results analysis. Please, while doing the comparative results analysis, focus to show why the proposed methods are superior when being compared to the SOTA.
+
+**Response:**
+
+We strengthened our comparative analysis against both prior DRL benchmarks and classical control:
+
+* **Positioning against SOTA DRL benchmarks:** Table 1 (Section 2.4) contrasts our framework against recent DRL lane-following studies, highlighting our 4-seed/48-run multi-seed rigor, 5-factor scenario ablation, unified 2D waypoint isolation of ground-truth vs. YOLOP perception, and ROS Noetic $10\text{ Hz}$ middleware evaluation.
+* **Why SAC outperforms competing DRL algorithms:** In Section 4.1 and Section 4.1.1 (Tables 5 and 6), we explain how SAC's maximum-entropy regularization prevents premature policy collapse into aggressive corner-cutting (unlike deterministic DDPG and TD3) and avoids PPO's curve-overshoot outliers, achieving $100.0\%$ strict success across all unseen circuits and $36\%$-$74\%$ lower RMS steering rate.
+* **Comparison with tuned classical Pure Pursuit-PID:** Added in Section 3.3.8, Table 5, and Table 8. Under ideal Phase 1 ground truth, SAC delivers $37\%$-$50\%$ tighter P99 lateral bounds on curved circuits (Town02, Town06) and $26.1\%$ higher average speed in Town06 while operating directly on 2D image-plane waypoints. **[TODO: Add final Phase 2 `yolop_sac` vs. `yolop_pid` comparative superiority metrics and conclusions after the Section 4.3 re-run completes.]**
+
+---
+
+> **Comment 2.4:** Please, add the key results to the abstract and the conclusion.
+
+**Response:**
+
+We updated both the Abstract and Section 5 (*Conclusions*) to report the key quantitative outcomes for RQ1 (Phase 1 DRL and PID benchmark), RQ2 (training-variety ablation), and RQ3 (Phase 2 perception-control comparison). **[TODO: Synchronize the final RQ3 / Section 4.3 numbers in the Abstract and Section 5 once the re-run of Section 4.3 completes.]**
+
+---
+
+> **Comment 2.5:** The authors may also check the following papers for images analysis and classification:
+>
+> Camera Coach: Activity Recognition and Assessment Using Thermal and RGB Videos, International Joint Conference on Neural Networks 2023 (IJCNN 2023), Gold Coast, Australia, 18-23 June 2023, pp. 1-8. https://ieeexplore.ieee.org/document/10191379
+>
+> Amina: an Arabic multi-purpose integral news articles dataset, Springer Neural Computing and Applications, doi:10.1007/s00521-024-10277-0
+
+**Response:**
+
+Thank you for pointing us to these references. We have incorporated both studies in Section 1 (*Introduction*) to contextualize the broader role of standardized benchmarks, multimodal video analysis, and diverse dataset curation in verifying deep learning generalization.
 
 ---
 
 ## Response to Reviewer #3
 
-> **Comment 3.1:** The abstract reports peaks of 90 km/h without lane departures, whereas Table 8 shows SAC reaches 75.96 km/h with ground truth and 39.60 km/h with vision, with lane invasions in Town06.
+> **Comment 3.1:** The abstract reports peaks of 90 km/h without lane departures, but SAC reaches 75.96 km/h with ground truth and 39.60 km/h with vision in Table 6. The vision agent also records lane invasions and failures in Town06, so "high-speed" and "without lane departures" are not justified.
 
 **Response:**
 
-Thank you for catching this discrepancy. We have revised the Abstract, Section 4.3, and Conclusions to report the exact figures accurately: the ground-truth baseline reaches up to $\SI{90}{km/h}$ on full circuits ($\SI{75.96}{km/h}$ on the pruned perception-evaluation routes) with zero lane departures, while the vision-based controller (`yolop_sac`) achieves a $97.8\%$ ($88/90$) route completion and strict success rate ($100.0\%$ in Town02 and Town10HD, and $93.3\%$ [$28/30$] in Town06) at peak speeds of $\SI{39.60}{km/h}$, averaging $0.022$ collisions and $0.044 \pm 0.30$ lane invasions per episode globally. In Town06, `yolop_sac` averages $\SI{17.66 \pm 5.77}{km/h}$ across all episodes ($[\SI{18.83 \pm 3.78}{km/h}]$ completed) and $\SI{0.520 \pm 1.265}{\meter}$ lateral deviation across all episodes ($[\SI{0.193 \pm 0.083}{\meter}]$ completed). Across all 90 intersection-filtered evaluation runs, global speed drops by $11.5\%$ across all episodes ($\SI{21.83 \pm 5.32}{km/h}$ vs. $\SI{24.66 \pm 5.63}{km/h}$) and $9.6\%$ across completed episodes ($\SI{22.30 \pm 4.35}{km/h}$), while global mean lateral deviation increases from $\SI{12.43 \pm 3.92}{cm}$ (`gt_sac`) to $\SI{17.46 \pm 7.01}{cm}$ on completed runs and $\SI{28.41 \pm 74.32}{cm}$ across all 90 episodes. We also replaced broad "high-speed" claims with "speed-adaptive" where appropriate.
+Thank you for catching this discrepancy. Investigating why `gt_sac` peaked at $\SI{75.96}{km/h}$ instead of $\SI{90}{km/h}$ in the original Table 6 (now Table 8, *Performance Comparison: Ideal Ground-Truth vs. Vision-Based Perception*) led us to uncover a subtle bug in our Phase 2 ground-truth preprocessing: to ensure a fair comparison with YOLOP, we had applied the same horizon ROI crop used in YOLOP post-processing (to prevent minor horizon noise from corrupting ego-lane selection) to the ground-truth waypoints as well, which inadvertently reduced the number of processed center points and capped `v_goal` at $\approx \SI{76}{km/h}$. We have now fixed this bug so that `v_goal` properly reaches $\SI{90}{km/h}$, and we are re-running all Section 4.3 experiments. We also replaced broad "high-speed" and "without lane departures" phrasing with "speed-adaptive" and exact per-phase figures. **[TODO: Insert the final synchronized Abstract, Section 4.3, Table 8, and Conclusions numbers for `gt_sac` and `yolop_sac` once the corrected Section 4.3 experiments finish.]**
 
-> **Comment 3.2:** Clarify the discrepancy between Table 5 (55.46 km/h) and Table 8 (20.40 km/h) for ground-truth SAC in Town06, clarify checkpoint selection and unseen-town claims, clarify `yolop_sac` training observations and $v_{\text{goal}}$, add a classical baseline, and strengthen the statistical, smoothness, and ablation analyses.
+---
+
+> **Comment 3.2:** Ground-truth SAC results differ substantially between Tables 4 and 6 (for example, 55.46 vs. 20.40 km/h in Town06). Figures 14 and 15 appear to match Table 4 for ground truth and differ from Table 6 for vision. These discrepancies undermine the reported 9.5% speed reduction and the main perception conclusion.
 
 **Response:**
 
-We resolved every one of these points in the revised manuscript:
+Thank you for highlighting this. Two factors contributed to the difference between Phase 1 (Table 5, formerly Table 4) and Phase 2 (Table 8, formerly Table 6):
 
-1. **Route differences between Tables 5 and 8:** As explained in Sections 3.4 and 4.3, Phase 1 (Table 5) evaluated full town circuits including long straight highway segments. In Phase 2 (Table 8), unmarked intersections were excluded because a single front-facing camera cannot infer lane markings across open crossroads. Removing these intersections leaves shorter, curvier road segments, which naturally lowers average speeds across both `gt_sac` and `yolop_sac` while ensuring a fair comparison on identical routes.
-2. **Unbiased checkpoint selection & unseen-town wording:** Section 3.3.6 confirms that best checkpoints were selected deterministically every $10,000$ steps on validation tracks strictly inside the training towns (Town01, Town03, Town04), keeping Town02, Town06, and Town10HD isolated for testing. We also replaced "out-of-distribution environments" with "unseen test circuits" and explicitly scoped road-archetype generalization in Section 4.4 (*Limitations and Scope*).
-3. **Training observations for `yolop_sac` and $v_{\text{goal}}$ definition:** In Sections 1 and 3.2, we clarified that `yolop_sac` was trained online using live 2D waypoints predicted by our fine-tuned YOLOP model, while CARLA ground truth was used solely in the reward function ("Perfect Teacher" supervision). Section 3.2.2 (Equations 1--3) now explicitly defines $v_{\text{goal}}$ from cumulative waypoint curvature ($\Theta_{\text{cum}}$), lateral offset, and 10-step moving-average smoothing.
-4. **Classical Pure Pursuit--PID baseline:** Added in Section 3.3.8 and evaluated in both Phase 1 (Table 5) and Phase 2 (Table 8), demonstrating that fixed-gain geometric control matches SAC under ideal ground truth but collapses under live YOLOP perception ($32.2\%$ route completion, $15.6\%$ strict success).
-5. **Statistical rigor, completion metrics, and speed-matched smoothness:** Section 4.1 adds Kruskal-Wallis tests ($\text{df}=3$) at both the episode level ($N = 24$ per town, $72$ pooled) and independent model level ($N_{\text{models}} = 12$ per algorithm pairing CW/CCW runs), alongside Holm-Bonferroni Mann-Whitney $U$ tests with 95\% bootstrap CIs and Fisher's exact tests. Route Completion vs. Strict Success and all-episode alongside completed-only (`[...]`) metrics are standardized across Tables 5, 7, and 8. Table 6 (`tab:smoothness_speed_matched`) and Section 4.1.1 quantify pooled actuation smoothness (SAC achieves the lowest RMS steer rate at $0.0259 \pm 0.0126$) and speed-matched lateral error across four velocity bins (in $[50\text{--}70]\text{ km/h}$, SAC logs $48,036$ steps at $0.069 \pm 0.063\text{ m}$ error).
-6. **Ablation interpretation:** Section 4.2 and Section 5 now state that Initial Position Variety (Feature A) and Abrupt Curve Exposure (Feature D) have the largest impact on reliability while targeting distinct failure modes (lane drift/off-center recovery vs. sharp 90-degree curve survival), and discuss factor interactions explicitly.
+1. **Route differences (pruned unmarked intersections):** As explained in Section 3.4 (*Evaluation Setup*) and Section 4.3 (*Impact of DL-based Lane Perception vs. Ground-Truth Perception*), Phase 1 evaluated full town circuits including long straight highway segments, whereas Phase 2 excluded unmarked intersections where a single front-facing camera cannot infer lane markings across open crossroads.
+2. **Horizon ROI cropping bug in Phase 2 GT:** As noted in our response to Comment 3.1, applying YOLOP's horizon ROI crop to Phase 2 ground truth inadvertently altered the number of center points processed and capped `v_goal` at $\approx \SI{76}{km/h}$.
+
+We have fixed the ROI/`v_goal` bug and are re-running all Section 4.3 evaluations and regenerating Figures 14 and 15 so that Table 8, Figures 14-15, and the main text are 100\% consistent. **[TODO: Update the exact Phase 2 speed-reduction percentage, Table 8 vs. Table 5 explanation, intersection-exclusion impact, and Figures 14-15 reconciliation once the Section 4.3 re-run finishes.]**
+
+---
+
+> **Comment 3.3:** The best checkpoints are selected on Town02, Town06, and Town10, which are then presented as unseen test environments. Model selection should be repeated on separate validation scenarios, followed by a fresh evaluation. The test towns are also deliberately similar to the training towns, which limits the out-of-distribution claim.
+
+**Response:**
+
+We clarified both points in the revised manuscript:
+
+* **Unbiased checkpoint selection:** In Section 3.3.6 (*Variability and Agent Selection*), we corrected the wording to reflect our actual experimental protocol: best checkpoints were selected deterministically every $10,000$ steps on fixed validation tracks strictly inside the training towns (Town01, Town03, Town04), keeping Town02, Town06, and Town10HD completely isolated as unseen test circuits.
+* **Moderating out-of-distribution claims:** We replaced "out-of-distribution environments" with "unseen test circuits" throughout the manuscript and explicitly scoped road-archetype generalization in Section 4.4 (*Limitations and Scope*), acknowledging that Town02, Town06, and Town10HD test generalization across unseen instances of matching urban/highway archetypes rather than extreme rural or off-road terrain.
+
+---
+
+> **Comment 3.4:** The manuscript is contradictory about whether the vision policy was trained on ground truth or YOLOP observations. It also never defines how v_goal is computed. Without these details, the claimed isolation of perception noise and the learned-risk-aversion explanation cannot be assessed.
+
+**Response:**
+
+We resolved both ambiguities:
+
+* **Training protocol for `yolop_sac`:** In Section 1 (*Introduction*) and Section 3.2 (*Problem Formulation and Setup*), we explicitly clarified that `yolop_sac` was trained online using live 2D waypoints predicted by our fine-tuned YOLOP model, while CARLA ground truth was used solely inside the reward function ("Perfect Teacher" supervision).
+* **Mathematical definition of $v_{\text{goal}}$:** In Section 3.2.2 (*Observation Space and Feature Extraction*, Equations 1-3), we added the exact formulation of $v_{\text{goal}}^{\text{raw}}$ from cumulative waypoint curvature ($\Theta_{\text{cum}}$), distant-waypoint deviation ($P_{\text{dev}}$), lateral offset ($|d_{\text{center}}|$), and the 10-step moving-average smoothing buffer ($\mathcal{B}$).
+
+---
+
+> **Comment 3.5:** The paper argues that DRL is preferable to PID, Pure Pursuit, and MPC but does not compare against them. Because the task provides centerline waypoints, these baselines are essential to show that DRL offers a real advantage.
+
+**Response:**
+
+We implemented a tuned decoupled Pure Pursuit-PID controller with integral anti-windup in Section 3.3.8 (*Classical Control Baseline: Pure Pursuit-PID Controller*), tuned strictly on the training towns and evaluated under the exact same $10\text{ Hz}$ ROS loop, target speed planner ($v_{\text{goal}}$), and actuator limits. In Phase 1 (Table 5, formerly Table 4), Pure Pursuit-PID achieves $100.0\%$ strict success under ideal 3D ground truth with zero GPU training cost, while SAC delivers $37\%$-$50\%$ tighter P99 lateral bounds on curved circuits (Town02, Town06) and $26.1\%$ higher average speed in Town06 operating directly on 2D image-plane waypoints. **[TODO: Insert final Phase 2 `gt_pid` vs. `yolop_pid` results and conclusions from Table 8 and Section 4.3 once the corrected Section 4.3 re-run completes.]**
+
+---
+
+> **Comment 3.6:** Reported sample sizes are inconsistent: 30 runs are stated, while the tables imply about 24, 23, 10, or 9. Repeated episodes from the same policies are treated as independent, and an omnibus Kruskal-Wallis test cannot establish that SAC differs from each competitor. Seed-level analysis, pairwise corrected tests, effect sizes, and confidence intervals are needed.
+
+**Response:**
+
+We resolved all sample-size and statistical concerns in Section 3.4 (*Evaluation Setup*) and Section 4.1 (*Algorithms Benchmark*):
+
+* **Exact sample sizes:** Section 3.4 explicitly documents $N = 24$ runs per controller per town in Phase 1 (12 checkpoints $\times$ 2 directions), $N = 10$ runs per setup per town in the ablation study, and $N = 30$ runs per controller per town in Phase 2, with exact `(successes/total)` fractions reported in Tables 5, 7, and 8.
+* **Model-level & post-hoc statistics:** Section 4.1 now runs non-parametric Kruskal-Wallis tests ($\text{df}=3$, reporting $H$, $p$, and effect size $\epsilon^2$) both at the episode level ($N = 24$/town, $72$ pooled) and at the independent model level ($N_{\text{models}} = 12$ per algorithm, pairing CW/CCW runs per checkpoint). Pairwise Holm-Bonferroni Mann-Whitney $U$ tests with 95\% bootstrap confidence intervals and Fisher's exact tests confirm that SAC significantly outperforms DDPG ($+33.3\%$, $p_{\text{Holm}} = 1.06 \times 10^{-5}$), PPO ($+22.2\%$, $p_{\text{Holm}} = 1.68 \times 10^{-4}$), and TD3 ($+19.4\%$, $p_{\text{Holm}} = 1.76 \times 10^{-4}$) on pooled Strict Success, with parallel reductions in lane invasions (all $p_{\text{Holm}} \le 1.83 \times 10^{-4}$).
+
+---
+
+> **Comment 3.7:** A run can count as successful with 24.9 lane invasions, while deviation and speed are computed only on successful runs. SAC is also the slowest agent in Town02 and Town06, so its safety advantage may simply reflect lower speed. Strict success rates, all-run analysis, speed-matched comparisons, and smoothness metrics are required.
+
+**Response:**
+
+We addressed every part of this comment:
+
+* **Strict Success & all-run analysis:** Across Tables 5, 7, and 8, we separated **Route Completion** from **Strict Success** (requiring zero collisions, zero lane invasions, and zero stagnation; thus, Setup 1 in Town06 with $24.90$ lane invasions now reports $0.0\%$ Strict Success) and computed all trajectory metrics across **all episodes** alongside completed-only `[...]` values.
+* **Smoothness & speed-matched precision:** We added Section 4.1.1 (*Control Smoothness and Speed-Matched Precision*) and Table 6 (*Pooled Control Smoothness and Speed-Matched Lateral Deviation across All 288 DRL Phase 1 Runs*). Across all 288 runs, SAC achieves the lowest RMS steering rate ($0.0259 \pm 0.0126$, roughly $4\times$ lower than DDPG and $36\%$-$40\%$ lower than TD3/PPO) and lowest RMS throttle/brake rates. In the $[50-70]\text{ km/h}$ speed bin, SAC logs $48,036$ steps (more than PPO or DDPG) at $0.069 \pm 0.063\text{ m}$ lateral error, confirming that its safety advantage is not merely an artifact of slow driving.
+
+---
+
+> **Comment 3.8:** Removing abrupt-curve exposure yields lower average success and more collisions than removing initial position variety, contradicting the claim that the latter is unequivocally most important. Some removals even improve certain metrics, and the design does not test interactions or separate geometry from experience distribution.
+
+**Response:**
+
+We revised Section 4.2 (*Variety Contribution*) and Section 5 (*Conclusions*) to remove the claim that Initial Position Variety is unequivocally most important. Instead, we show that **Initial Position Variety (Feature A)** and **Abrupt Curve Exposure (Feature D)** have the largest impact on reliability while targeting distinct failure modes (off-center recovery / preventing persistent lane drift vs. surviving sharp $90^\circ$ turns). We also added a dedicated paragraph (*Factor Interactions and Ablation Scope*) in Section 4.2 acknowledging the one-factor-at-a-time leave-one-out scope and explicitly discussing factor coupling between geometry and starting-state experience distributions.
 
 ---
 
 ## Response to Reviewer #4
 
-> **Comment 4.1:** The manuscript is well-executed. The main limitation is that validation is restricted to simulation environments without dynamic traffic or real-world experiments.
+> **Comment 4.1:** The manuscript presents a strong and well-executed benchmark of DRL algorithms (PPO, DDPG, TD3, and SAC) for autonomous lane following using YOLOP perception and the CARLA simulator. The experimental design is comprehensive, including statistical validation, ablation studies, latency analysis, and perception-to-control evaluation.
+>
+> The results clearly demonstrate the superiority of SAC and provide valuable insights into training diversity and robust autonomous driving control. The benchmark analyses are well supported by experimental evidence.
+>
+> The main limitation is that validation is restricted to simulation environments without dynamic traffic or real-world experiments. These limitations should be discussed more explicitly.
 
 **Response:**
 
-Thank you for your positive feedback. We have added a dedicated Section 4.4 (*Limitations and Scope*) and explicitly stated these boundaries in Section 1 and Section 5, framing our simulation benchmark as a controlled baseline prior to multi-agent traffic and physical vehicle deployment. To support reproducibility, we have published our source code on GitHub (`https://github.com/RoboticsLabURJC/2020-phd-ruben-lucas`) and our evaluation logs, latency records, and trained model checkpoints on Hugging Face (`https://huggingface.co/datasets/roboticslaburjc/cav_followlane_benchmark` and `https://huggingface.co/roboticslaburjc/cav_followlane_benchmark/`).
+Thank you for your positive feedback. We have added a dedicated Section 4.4 (*Limitations and Scope*) and explicitly stated these boundaries in Section 1 (*Introduction*) and Section 5 (*Conclusions*), framing our simulation benchmark as a controlled baseline prior to multi-agent traffic and physical vehicle deployment. To support reproducibility, we have published our source code on GitHub (`https://github.com/RoboticsLabURJC/2020-phd-ruben-lucas`) and our evaluation logs, latency records, and trained model checkpoints on Hugging Face (`https://huggingface.co/datasets/roboticslaburjc/cav_followlane_benchmark` and `https://huggingface.co/roboticslaburjc/cav_followlane_benchmark/`).
 
 ---
 
 ## Response to Reviewer #5
 
-> **Comment 5.1:** Reconcile the numerical contradictions, address the validation-test overlap in checkpoint selection, clarify the Phase 2 training-versus-inference pipeline, add a classical baseline and standard deviations in tables, explain the TuLane Global mIoU drop, fix the YOLOPv2 naming inconsistency, clean up figure titles, and release code/weights.
+> **Comment 5.1:** First, there are critical numerical contradictions across the manuscript: the Abstract claims that the best-performing SAC agent reaches peaks of 90 km/h without lane departures, whereas Table 6 reports a maximum speed of 39.60 km/h for yolop_sac and non-zero lane invasions and collisions in Town06 (93.3% success rate). Similarly, the gt_sac metrics in Table 6 (e.g., 20.40 km/h average speed in Town06) directly contradict both Table 4 (55.46 km/h) and Figure 15, and the training step units in Table 1 and Figure 4 (e.g., 2,500 steps for SAC) conflict with Section 3.3.6, which states that checkpoints are evaluated every 10,000 training steps.
 
 **Response:**
 
-We have addressed every one of these points:
+We addressed every numerical and unit inconsistency:
 
-* **Numerical consistency & Phase 2 pipeline:** All Abstract, Section 4.3, Table 5, Table 8, and Conclusions numbers are now fully synchronized, explaining the route pruning between Table 5 and Table 8 and clarifying that `yolop_sac` was trained online on live YOLOP waypoints with ground-truth reward supervision (see Response to Comments 3.1 and 3.2).
-* **Unbiased checkpoint selection & convergence units:** Section 3.3.6 confirms that checkpoints were selected deterministically every $10,000$ steps on validation tracks strictly inside the training towns (Town01, Town03, Town04). Table 2 now uses consistent **Episodes** units, and Section 3.3.7 reconciles episode counts with the 10,000-step validation interval ($2,500$ episodes $\approx 0.75\text{--}1.0 \times 10^6$ steps).
-* **Classical baseline & variability measures:** Added the tuned Pure Pursuit--PID baseline in Section 3.3.8, Table 5, and Table 8, and reported $\text{Mean} \pm \text{SD}$ across all result tables (Tables 5, 6, 7, and 8).
-* **TuLane Global mIoU artifact corrected:** Thank you for flagging the earlier TuLane Global mIoU drop ($34.72\%$ to $29.18\%$). Inspecting our evaluation script revealed that this drop was a metric artifact: Global mIoU is computed as an unweighted 3-class mean (background, drivable area, lane lines), and because TuLane provides lane-line annotations only (no drivable-area ground truth), passing an all-zero dummy drivable-area ground-truth mask penalized every predicted road pixel as a background false negative, so the more complete road segmentation of the fine-tuned model artificially lowered Background IoU. We have corrected Table 3 to mark TuLane Global mIoU as `—` (with an explanatory footnote) and updated Section 3.5 to report the valid real-world Lane Line IoU gain of $+8.20\%$ ($30.72\%$ to $38.92\%$).
-* **Consistent terminology, clean figures, and public release:** We standardized the naming to `YOLOP` throughout Table 4 and the main text, removed auto-generated plot titles from the histogram figure files (`combined_Town02_Opt_speeds.png` and `combined_Town02_Opt_position_deviations_with_sign.png`), and released all code (`https://github.com/RoboticsLabURJC/2020-phd-ruben-lucas`) and logs/checkpoints (`https://huggingface.co/datasets/roboticslaburjc/cav_followlane_benchmark` and `https://huggingface.co/roboticslaburjc/cav_followlane_benchmark/`).
+* **Training convergence units:** Table 2 (*Training Convergence and Computational Cost of DRL Algorithms*, formerly Table 1) and Figure 4 now use consistent **Episodes** units, and Section 3.3.7 (*Training Convergence and Computational Cost*) explicitly reconciles episode counts with the 10,000-step validation interval ($2,500$ episodes $\approx 0.75-1.0 \times 10^6$ environment steps, i.e., 75-100 validation intervals).
+* **Phase 1 vs. Phase 2 speed & ROI bug fix:** As detailed in our responses to Comments 3.1 and 3.2, Phase 2 (Table 8, formerly Table 6) evaluates intersection-filtered segments rather than the full loops in Phase 1 (Table 5, formerly Table 4). Furthermore, auditing the $\SI{75.96}{km/h}$ peak in `gt_sac` revealed a preprocessing bug where applying YOLOP's horizon ROI crop to Phase 2 ground truth reduced the number of processed center points and capped `v_goal` at $\approx \SI{76}{km/h}$. We have fixed this bug so `v_goal` reaches $\SI{90}{km/h}$ and are re-running all Section 4.3 experiments and regenerating Figures 14-15. **[TODO: Synchronize all final Abstract, Section 4.3, Table 8, Figure 14-15, and Conclusions figures once the Section 4.3 re-run finishes.]**
+
+---
+
+> **Comment 5.2:** Second, there is a validation leakage issue: Section 3.4 describes Town02, Town06, and Town10HD as "completely unseen inference circuits," yet Section 3.3.6 states that best-agent checkpoint selection was performed using validation episodes inside those exact three towns.
+
+**Response:**
+
+Thank you for flagging this wording error. In Section 3.3.6 (*Variability and Agent Selection*), we clarified that best-agent checkpoint selection was performed deterministically every $10,000$ steps on fixed validation tracks strictly inside the **training towns** (Town01, Town03, and Town04), leaving Town02, Town06, and Town10HD completely unseen prior to final evaluation.
+
+---
+
+> **Comment 5.3:** Third, the training protocol for yolop_sac is ambiguous—Sections 1 and 3.2 imply that ground-truth-trained policies are deployed directly on YOLOP outputs, whereas Section 4.3.1 states that the agent was trained using realistic YOLOP perception. The authors must reconcile all numerical discrepancies, clarify the exact training-versus-inference pipeline for Phase 2, and address the validation-test overlap.
+
+**Response:**
+
+We revised Section 1 (*Introduction*) and Section 3.2 (*Problem Formulation and Setup*) to state unambiguously that `yolop_sac` was trained online using live 2D waypoints predicted by our fine-tuned YOLOP model, while CARLA ground truth was used exclusively in the reward function ("Perfect Teacher" supervision). Section 3.2.2 (*Observation Space and Feature Extraction*) also clarifies the exact Phase 1 ($\mathbf{s}_t \in \mathbb{R}^{25}$) versus Phase 2 ($\mathbf{s}_t \in \mathbb{R}^{75}$, 3-frame stacking) observation pipelines.
+
+---
+
+> **Comment 5.4:** To further strengthen the scientific rigor and presentation of the study, the authors should include a classical control baseline (e.g., Pure Pursuit or PID) operating on the identical 2D waypoint observation space to contextualize the practical value of DRL in obstacle-free lane following, and report standard deviations alongside means in Tables 4, 5, and 6.
+
+**Response:**
+
+We implemented a tuned decoupled Pure Pursuit-PID controller in Section 3.3.8 (*Classical Control Baseline: Pure Pursuit-PID Controller*) evaluated in both Phase 1 (Table 5, formerly Table 4) and Phase 2 (Table 8, formerly Table 6, reading the exact same 10 normalized 2D image-plane waypoints via flat-ground homography), and added $\text{Mean} \pm \text{SD}$ across all result tables (Tables 5, 6, 7, and 8). **[TODO: Finalize Phase 2 `gt_pid` vs. `yolop_pid` results and conclusions in Table 8 and Section 4.3 after the corrected Section 4.3 re-run finishes.]**
+
+---
+
+> **Comment 5.5:** In Table 2, the authors should also acknowledge and explain the drop in real-world TuLane Global mIoU (from 34.72% to 29.18%) rather than highlighting only the Lane Line IoU gain, and resolve the naming inconsistency between YOLOP (main text) and YOLOPv2 (Table 3).
+
+**Response:**
+
+* **TuLane Global mIoU artifact corrected:** Auditing our segmentation evaluation script revealed that the earlier TuLane Global mIoU drop ($34.72\%$ to $29.18\%$) was a metric artifact: Global mIoU is an unweighted 3-class mean (background, drivable area, lane lines), and because TuLane lacks drivable-area ground truth, passing an all-zero dummy drivable-area mask penalized every predicted road pixel as a background false negative, artificially depressing Background IoU for the better-performing fine-tuned model. We have corrected Table 3 (*Overall Perception Backbone Benchmark: Baseline YOLOP vs. Fine-Tuned YOLOP*, formerly Table 2) to mark TuLane Global mIoU as `—` (with an explanatory footnote) and updated Section 3.5 to report the valid real-world Lane Line IoU gain of $+8.20\%$ ($30.72\%$ to $38.92\%$).
+* **Consistent terminology:** We standardized naming to `YOLOP` throughout Table 4 (*Computational Execution Time Breakdown of the Perception-Action Pipeline*, formerly Table 3) and the main text.
+
+---
+
+> **Comment 5.6:** Finally, several presentation issues should be cleaned up—including replacing the raw auto-generated plot titles in Figures 10 and 11 (e.g., "Experiment speed histograms Histogram")—and the authors are strongly encouraged to release their custom training configurations, YOLOP fine-tuning weights, and evaluation scripts in a public repository to ensure reproducibility.
+
+**Response:**
+
+We removed the raw auto-generated plot titles from Figures 10 and 11 (`combined_Town02_Opt_speeds.png` and `combined_Town02_Opt_position_deviations_with_sign.png`), and released all custom source code, training configurations, routes, seeds, Pure Pursuit-PID controller, and analysis scripts on GitHub (`https://github.com/RoboticsLabURJC/2020-phd-ruben-lucas`) as well as evaluation logs, latency records, trained DRL checkpoints, and fine-tuned YOLOP weights on Hugging Face (`https://huggingface.co/datasets/roboticslaburjc/cav_followlane_benchmark` and `https://huggingface.co/roboticslaburjc/cav_followlane_benchmark/`), documented in the *Availability of Data and Materials* and *Code Availability* sections.
 
 ---
 
 ## Response to Reviewer #6
 
-> **Comment 6.1:** Explain why lane-line IoU improves while overall mIoU decreases after YOLOP fine-tuning.
+> **Comment 6.1:** 1. Explain why lane-line IoU improves while overall mIoU decreases after YOLOP fine-tuning.
 
 **Response:**
 
-Thank you for catching this. Auditing our segmentation evaluation script revealed that the earlier TuLane Global mIoU drop ($34.72\%$ to $29.18\%$) was an evaluation artifact rather than a real-world regression. Global mIoU is computed as an unweighted 3-class mean (background, drivable area, lane lines), and because TuLane lacks drivable-area ground truth, the script passed an all-zero dummy drivable-area mask. As a result, the fine-tuned model's more complete road-surface segmentation was penalized as false negatives against the background class, artificially pulling down 3-class mIoU even though real-world Lane Line IoU improved by $+8.20\%$ ($30.72\%$ to $38.92\%$). We have corrected Table 3 to report `—` for TuLane Global mIoU (with a footnote defining 3-class Global mIoU) and updated Section 3.5 accordingly.
+Thank you for catching this. Auditing our segmentation evaluation script revealed that the earlier TuLane Global mIoU drop ($34.72\%$ to $29.18\%$) was an evaluation artifact rather than a real-world regression. Global mIoU is computed as an unweighted 3-class mean (background, drivable area, lane lines), and because TuLane lacks drivable-area ground truth, the script passed an all-zero dummy drivable-area mask. As a result, the fine-tuned model's more complete road-surface segmentation was penalized as false negatives against the background class, artificially pulling down 3-class mIoU even though real-world Lane Line IoU improved by $+8.20\%$ ($30.72\%$ to $38.92\%$). We have corrected Table 3 (*Overall Perception Backbone Benchmark*, formerly Table 2) to report `—` for TuLane Global mIoU (with a footnote defining 3-class Global mIoU) and updated Section 3.5 (*DeepLearning-based lane perception*) accordingly.
 
-> **Comment 6.2:** Resolve inconsistencies between the abstract, experimental tables, and reported performance claims.
+---
 
-**Response:**
-
-All quantitative claims across the Abstract, Section 4.1, Section 4.3, Tables 5--8, and Section 5 have been audited and synchronized (see Response to Comment 3.1).
-
-> **Comment 6.3:** Provide complete statistical test results, including sample sizes, p-values, and variability measures.
+> **Comment 6.2:** 2. Resolve inconsistencies between the abstract, experimental tables, and reported performance claims.
 
 **Response:**
 
-Section 4.1 now reports exact sample sizes ($N = 24$/town, $72$ pooled per DRL algorithm; $N_{\text{models}} = 12$ independent checkpoints), Kruskal-Wallis $H$, $\text{df}$, $p$, and $\epsilon^2$, Holm-Bonferroni Mann-Whitney $U$ tests with 95\% bootstrap CIs, and Fisher's exact tests, alongside $\text{Mean} \pm \text{SD}$ in all result tables (Tables 5, 6, 7, and 8).
+We audited all quantitative claims across the Abstract, Section 4.1, Section 4.3, Tables 5-8, and Section 5. As explained in our response to Comment 3.1, this audit also uncovered and resolved a horizon ROI cropping bug in Phase 2 ground-truth preprocessing that had capped `v_goal` at $\approx \SI{76}{km/h}$. **[TODO: Complete final synchronization of all Section 4.3 / Table 8 / Abstract / Conclusions numbers once the corrected Phase 2 re-run finishes.]**
 
-> **Comment 6.4:** Justify the hyperparameters and training budgets used for comparing the four algorithms.
+---
 
-**Response:**
-
-Sections 3.3.1--3.3.5 document the shared 5-layer MLP architecture, Adam learning rate, $\gamma = 0.90$, identical 72-hour maximum wall-clock budget, native Stable-Baselines3 update mechanics (`train_freq=1`, `gradient_steps=1`, replay buffer $10^6$, minibatch $256$ for off-policy agents vs. 10 epochs / batch size $1024$ for PPO), and preliminary tuning sweeps conducted strictly on the training towns.
-
-> **Comment 6.5:** Clarify the number of training runs, random seeds, evaluation episodes, and checkpoint-selection criteria.
+> **Comment 6.3:** 3. Provide complete statistical test results, including sample sizes, p-values, and variability measures.
 
 **Response:**
 
-Section 3.3.6 specifies the 4 fixed seeds (`1, 42, 888, 1234`), 3 independent runs per seed ($48$ total baseline runs), and deterministic checkpoint selection every $10,000$ steps on training-town validation routes. Section 3.4 explicitly lists evaluation episode counts for every phase ($N = 24$/town in Phase 1, $N = 10$/town in the ablation, $N = 30$/town in Phase 2).
+Section 4.1 (*Algorithms Benchmark*) now reports exact sample sizes ($N = 24$/town, $72$ pooled per DRL algorithm; $N_{\text{models}} = 12$ independent checkpoints), Kruskal-Wallis $H$, $\text{df} = 3$, $p$, and $\epsilon^2$, Holm-Bonferroni Mann-Whitney $U$ tests with 95\% bootstrap CIs, and Fisher's exact tests, alongside $\text{Mean} \pm \text{SD}$ in all result tables (Tables 5, 6, 7, and 8).
 
-> **Comment 6.6:** Evaluate robustness under challenging conditions, such as missing lane markings, illumination changes, and severe perception errors.
+---
 
-**Response:**
-
-Section 3.3 and Section 3.5 document the randomized daytime-to-sunset lighting, cast shadows, cloudiness ($[0, 100]\%$), and fog conditions used during training and YOLOP fine-tuning, as well as explicit missing-point (`-1`) encoding and the `DrivablePost` ego-lane connected-component fallback when lane markings are absent. Section 3.5 (Equations 7--8) translates the $20$-pixel waypoint error into physical lateral error ($\SI{0.13}{\meter}$--$\SI{0.22}{\meter}$ at near-field $Z = 3\text{--}5\text{ m}$), and Section 4.4 (*Limitations and Scope*) candidly defines the boundaries regarding unmarked junctions and severe night or heavy-rain occlusions.
-
-> **Comment 6.7:** Validate the reported effects of training-scenario diversity through experiments across multiple random seeds as ablation study.
+> **Comment 6.4:** 4. Justify the hyperparameters and training budgets used for comparing the four algorithms.
 
 **Response:**
 
-Each ablated configuration in Table 7 was evaluated across $N = 10$ independent runs per unseen town ($30$ runs per setup across 3 towns) with full $\text{Mean} \pm \text{SD}$ and exact completion fractions reported. In Section 4.2 (*Factor Interactions and Ablation Scope*), we explicitly acknowledge that our leave-one-out ablation captures primary main effects while running a full multi-seed $2^5$ factorial ablation grid across synchronous CARLA remains computationally prohibitive and is left for future work. We also refined our conclusions to show that Initial Position Variety (Feature A) and Abrupt Curve Exposure (Feature D) have the largest impact on reliability while addressing distinct failure modes.
+Sections 3.3.1-3.3.5 document the shared 5-layer MLP architecture ($128$ units, ReLU), Adam learning rate ($3 \times 10^{-4}$), $\gamma = 0.90$, identical 72-hour maximum wall-clock budget, native Stable-Baselines3 update mechanics (`train_freq=1`, `gradient_steps=1`, replay buffer $10^6$, minibatch $256$ for off-policy agents vs. 10 epochs / batch size $1024$ for PPO), and preliminary tuning sweeps conducted strictly on the training towns.
 
-> **Comment 6.8:** Clarify YOLOP model versions, inference configurations, filtering procedures, and their interactions with the control system.
+---
+
+> **Comment 6.5:** 5. Clarify the number of training runs, random seeds, evaluation episodes, and checkpoint-selection criteria.
 
 **Response:**
 
-We standardized naming to `YOLOP` throughout the manuscript and expanded Section 3.5 to document the exact preprocessing ($640 \times 384$ letterbox, ImageNet normalization), two-phase Adam fine-tuning with frozen Detection/BatchNorm statistics, morphological post-processing (`LinesPost` closing, Zhang-Suen skeletonization, spur pruning, polynomial fitting; `DrivablePost` closing fallback; 10-row linear interpolation), and how 3-frame observation stacking ($\mathbf{s}_t \in \mathbb{R}^{75}$) interacts with the SAC controller to dampen frame-to-frame perception jitter.
+Section 3.3.6 (*Variability and Agent Selection*) specifies the 4 fixed seeds (`1, 42, 888, 1234`), 3 independent runs per seed ($48$ total baseline runs), and deterministic checkpoint selection every $10,000$ steps on training-town validation routes. Section 3.4 (*Evaluation Setup*) explicitly lists evaluation episode counts for every phase ($N = 24$/town in Phase 1, $N = 10$/town in the ablation, $N = 30$/town in Phase 2).
+
+---
+
+> **Comment 6.6:** 6. Evaluate robustness under challenging conditions, such as missing lane markings, illumination changes, and severe perception errors.
+
+**Response:**
+
+Section 3.3 (*Training Setup*) and Section 3.5 (*DeepLearning-based lane perception*) document the randomized daytime-to-sunset lighting, cast shadows, cloudiness ($[0, 100]\%$), and fog conditions used during training and YOLOP fine-tuning, as well as explicit missing-point (`-1`) encoding and the `DrivablePost` ego-lane connected-component fallback when lane markings are absent. Section 3.5 (Equations 5-6) translates the $20$-pixel waypoint error into physical lateral error ($\SI{0.13}{\meter}$-$\SI{0.22}{\meter}$ at near-field $Z = 3-5\text{ m}$), and Section 4.4 (*Limitations and Scope*) candidly defines the boundaries regarding unmarked junctions and severe night or heavy-rain occlusions.
+
+---
+
+> **Comment 6.7:** 7. Validate the reported effects of training-scenario diversity through experiments across multiple random seeds as ablation study.
+
+**Response:**
+
+Each ablated configuration in Table 7 (*Ablation Study Quantitative Results across Inference Towns*, formerly Table 5) was evaluated across $N = 10$ independent runs per unseen town ($30$ runs per setup across 3 towns) with full $\text{Mean} \pm \text{SD}$ and exact completion fractions reported. In Section 4.2 (*Variety Contribution*, paragraph *Factor Interactions and Ablation Scope*), we explicitly acknowledge that our leave-one-out ablation captures primary main effects while running a full multi-seed $2^5$ factorial ablation grid across synchronous CARLA remains computationally prohibitive and is left for future work. We also refined our conclusions to show that Initial Position Variety (Feature A) and Abrupt Curve Exposure (Feature D) have the largest impact on reliability while addressing distinct failure modes.
+
+---
+
+> **Comment 6.8:** 8. Clarify YOLOP model versions, inference configurations, filtering procedures, and their interactions with the control system.
+
+**Response:**
+
+We standardized naming to `YOLOP` throughout the manuscript and expanded Section 3.5 (*DeepLearning-based lane perception*) to document the exact preprocessing ($640 \times 384$ letterbox, ImageNet normalization), two-phase Adam fine-tuning with frozen Detection/BatchNorm statistics, morphological post-processing (`LinesPost` closing, Zhang-Suen skeletonization, spur pruning, polynomial fitting; `DrivablePost` closing fallback; 10-row linear interpolation), and how 3-frame observation stacking ($\mathbf{s}_t \in \mathbb{R}^{75}$, Section 3.2.2) interacts with the SAC controller to dampen frame-to-frame perception jitter.
 
 ---
 
 ## Response to Reviewer #7
 
-> **Comment 7.1 (Major Comment 1):** Reconcile experimental design and sample size descriptions across Sections 3.3.6, 3.4, and 4.1.
+> **Comment 7.1 (Major Comment 1):** 1. Experimental design and sample sizes: The manuscript provides inconsistent descriptions of the training and evaluation procedures across Sections 3.3.6, 3.4, and 4.1. Please reconcile these descriptions and clearly report the number of independent runs, episodes, and observations for each algorithm, evaluation circuit, and experiment.
 
 **Response:**
 
-Section 3.4 now provides an explicit itemized breakdown of $N$ for every phase: $N = 24$ runs per controller per town in Phase 1 (12 converged checkpoints $\times$ 2 directions for each DRL policy, plus $N = 24$ for PID), $N = 10$ runs per configuration per town in the ablation study, and $N = 30$ runs per controller per town ($90$ total) in Phase 2. All numbers match Tables 5, 6, 7, and 8.
+Section 3.4 (*Evaluation Setup*) now provides an explicit itemized breakdown of $N$ for every phase: $N = 24$ runs per controller per town in Phase 1 (12 converged checkpoints $\times$ 2 directions for each DRL policy, plus $N = 24$ for Pure Pursuit-PID), $N = 10$ runs per configuration per town in the ablation study, and $N = 30$ runs per controller per town ($90$ total) in Phase 2. All numbers match Tables 5, 6, 7, and 8.
 
-> **Comment 7.2 (Major Comment 2):** Provide complete statistical analysis (test statistics, df, sample sizes, p-values, effect sizes, post-hoc tests, CIs) and address survivorship bias.
+---
 
-**Response:**
-
-Please see our detailed response to Comment 1.3 and Comment 3.2 (item 5): Section 4.1 now reports complete episode-level and model-level Kruskal-Wallis tests ($H$, $\text{df} = 3$, $p$, $\epsilon^2$), Holm-Bonferroni Mann-Whitney $U$ tests with 95\% bootstrap CIs, and Fisher's exact tests. All result tables report both Route Completion and Strict Success alongside all-episode and completed-only (`[...]`) trajectory metrics to eliminate survivorship bias.
-
-> **Comment 7.3 (Major Comment 3):** Clarify how comparable training budgets, environment interactions, gradient updates, hyperparameter tuning, and computational resources were ensured across PPO, DDPG, TD3, and SAC.
+> **Comment 7.2 (Major Comment 2):** 2. Statistical analysis: The statistical comparisons, including the Kruskal-Wallis tests, require more complete reporting. Please provide test statistics, degrees of freedom, exact sample sizes, p-values, effect sizes, and appropriate post-hoc comparisons. Confidence intervals and corrections for multiple comparisons should also be considered. Furthermore, excluding failed episodes from trajectory-based metrics may introduce survivorship bias; failure rates should therefore be reported alongside these metrics.
 
 **Response:**
 
-In Sections 3.3.1--3.3.6, we documented the fairness controls across all 48 baseline training runs:
+Please see our detailed responses to Comments 1.3, 3.6, and 3.7: Section 4.1 (*Algorithms Benchmark*) now reports complete episode-level and model-level Kruskal-Wallis tests ($H$, $\text{df} = 3$, $p$, $\epsilon^2$), Holm-Bonferroni Mann-Whitney $U$ tests with 95\% bootstrap CIs, and Fisher's exact tests. All result tables (Tables 5, 7, and 8) report both **Route Completion** and **Strict Success** with exact fractions alongside all-episode and completed-only (`[...]`) trajectory metrics to eliminate survivorship bias.
+
+---
+
+> **Comment 7.3 (Major Comment 3):** 3. Fairness of algorithm comparisons: Please clarify how comparable training budgets, environment interactions, gradient updates, hyperparameter tuning, and computational resources were ensured across PPO, DDPG, TD3, and SAC. Algorithm-specific settings, exploration strategies, and model-selection procedures should also be sufficiently documented.
+
+**Response:**
+
+In Sections 3.3.1-3.3.6, we documented the fairness controls across all 48 baseline training runs:
 
 * **Shared architecture and wall-clock budget:** All algorithms used identical 5-layer MLPs ($128$ units per layer, ReLU), Adam learning rates ($3 \times 10^{-4}$), discount factor ($\gamma = 0.90$), state normalization, synchronous CARLA step ($\Delta t = \SI{0.1}{s}$), and a unified maximum training budget of $\SI{72}{hours}$ per run on identical workstation hardware.
 * **Native update dynamics:** We preserved Stable-Baselines3's standard update mechanics for each paradigm: one gradient update per environment step (`train_freq=1`, `gradient_steps=1` after `learning_starts=100`) with a replay buffer capacity of $1 \times 10^6$ transitions and minibatch size of $256$ for all off-policy algorithms (DDPG, TD3, SAC), compared to rollout batch updates ($10$ epochs per rollout, minibatch size $1024$) for on-policy PPO.
 * **Unbiased tuning and model selection:** Hyperparameters were tuned via identical preliminary sweeps exclusively on the training towns, and best checkpoints were chosen deterministically on internal training-town validation routes.
 
-> **Comment 7.4 (Major Comment 4):** Explain the TuLane Global mIoU decrease (34.72% to 29.18%) and qualify real-world perception claims.
+---
+
+> **Comment 7.4 (Major Comment 4):** 4. Perception performance and generalization: Table 2 indicates that although fine-tuning substantially improves segmentation performance in CARLA, global mIoU on the real-world TuLane dataset decreases from 34.72% to 29.18%. This discrepancy requires explanation, particularly regarding class-level performance and generalization. Claims concerning improved real-world perception should be appropriately qualified.
 
 **Response:**
 
-Please see our response to Comment 6.1: auditing our evaluation script revealed that the earlier TuLane Global mIoU decrease ($34.72\%$ to $29.18\%$) was caused by scoring predicted drivable-area pixels against an all-zero dummy ground-truth mask on TuLane (which lacks drivable-area labels). We have corrected Table 3 to mark TuLane Global mIoU as `—` with an explanatory footnote defining 3-class Global mIoU, retained the valid real-world Lane Line IoU improvement ($+8.20\%$, from $30.72\%$ to $38.92\%$), and qualified our real-world claims to offline perception validation alongside closed-loop CARLA simulation.
+Please see our response to Comment 6.1: auditing our evaluation script revealed that the earlier TuLane Global mIoU decrease ($34.72\%$ to $29.18\%$) was caused by scoring predicted drivable-area pixels against an all-zero dummy ground-truth mask on TuLane (which lacks drivable-area labels). We have corrected Table 3 (*Overall Perception Backbone Benchmark*, formerly Table 2) to mark TuLane Global mIoU as `—` with an explanatory footnote defining 3-class Global mIoU, retained the valid real-world Lane Line IoU improvement ($+8.20\%$, from $30.72\%$ to $38.92\%$), and qualified our real-world claims to offline perception validation alongside closed-loop CARLA simulation.
 
-> **Comment 7.5 (Major Comments 5 & 7):** Translate the 20-pixel waypoint error into physical lateral displacement and clarify the real-time latency pipeline.
+---
+
+> **Comment 7.5 (Major Comment 5):** 5. Waypoint estimation accuracy: The reported waypoint localization error of approximately 20 pixels in 95% of images does not directly establish acceptable physical positioning accuracy. Please explain the relationship between pixel-level errors and lateral displacement, considering camera geometry and perspective, and provide further validation if possible.
 
 **Response:**
 
-In Section 3.5 (Equations 7 and 8), we added the pinhole geometric conversion showing near-field lateral errors of $\SI{0.13}{\meter}$ to $\SI{0.22}{\meter}$ ($Z = 3\text{--}5\text{ m}$) and far-field errors of $\SI{0.67}{\meter}$ to $\SI{0.89}{\meter}$ ($Z = 15\text{--}20\text{ m}$). We also optimized the evaluation pipeline and updated Table 4 with full latency percentiles measured across $N = 395$ frames, reducing total average cycle latency to $\SI{58.84}{ms}$ (median: $\SI{51.03}{ms}$, P95: $\SI{93.23}{ms}$, P99: $\SI{108.39}{ms}$), including ROS communication and state normalization overhead of $\SI{2.41}{ms}$, confirming real-time execution within our $\SI{100}{ms}$ control time step through the 95th percentile. Specifically, we implemented three profiling-driven optimizations:
+In Section 3.5 (*DeepLearning-based lane perception*, Equations 5 and 6), we added the pinhole geometric conversion $\Delta X(Z) = (\Delta u \cdot Z) / f_x$ with $f_x = W / (2 \tan(\text{FOV}_h / 2)) \approx 448.13\text{ px}$ ($W = 1280\text{ px}$, $\text{FOV}_h = 110^\circ$). Evaluating this relation shows that a $20$-pixel horizontal error corresponds to just $\SI{0.13}{\meter}$-$\SI{0.22}{\meter}$ in the near field ($Z = 3-5\text{ m}$, under $7\%$ of a $\SI{3.5}{\meter}$ CARLA lane width) and $\SI{0.67}{\meter}$-$\SI{0.89}{\meter}$ in the far field ($Z = 15-20\text{ m}$), where immediate steering relies primarily on the more accurate near-field waypoints.
+
+---
+
+> **Comment 7.6 (Major Comment 6):** 6. Scenario-diversity ablation: The substantial performance reductions observed when initial-position variety or abrupt-curve exposure is removed are interesting. However, please clarify the number of independent runs and the statistical reliability of these results. Potential interactions between scenario-design factors should also be discussed.
+
+**Response:**
+
+We clarified the exact run counts and denominators ($N = 10$ per configuration per town) in Section 3.4 (*Evaluation Setup*) and directly inside Table 7 (*Ablation Study Quantitative Results across Inference Towns*, formerly Table 5) in Section 4.2 (*Variety Contribution*), alongside $\text{Mean} \pm \text{SD}$ over all episodes. We also added a dedicated paragraph (*Factor Interactions and Ablation Scope*) in Section 4.2 discussing how our leave-one-out design captures primary main effects while acknowledging multi-factor interactions (such as the coupling between Initial Position Variety (A) and Abrupt Curve Exposure (D) when starting near sharp corners), which are left for future factorial exploration due to simulation cost.
+
+---
+
+> **Comment 7.7 (Major Comment 7):** 7. Real-time performance: The reported average processing latency of 88 ms per frame is close to the 100 ms simulation time step. Please provide latency variability, including median and high-percentile values, and report whether any deadlines were missed. It should also be clarified whether the measurement includes the complete perception-to-action pipeline and communication overhead.
+
+**Response:**
+
+We optimized the evaluation pipeline and expanded Table 4 (*Computational Execution Time Breakdown of the Perception-Action Pipeline*, formerly Table 3) in Section 3.5 to report Mean, Median, P95, and P99 latencies across $N = 395$ consecutive frames for the complete perception-to-action loop, including SAC policy inference ($\SI{3.06}{ms}$) and ROS communication and state normalization overhead ($\SI{2.41}{ms}$). Total average cycle latency dropped from $\SI{88}{ms}$ to $\SI{58.84}{ms}$ (median: $\SI{51.03}{ms}$, P95: $\SI{93.23}{ms}$, P99: $\SI{108.39}{ms}$), confirming real-time execution within the $\SI{100}{ms}$ control time step through the 95th percentile, with rare P99 tail spikes driven by complex-frame coordinate extraction. Specifically, we implemented three profiling-driven optimizations:
 
 * **Eliminated per-frame GPU cache flushes:** Removed unnecessary GPU memory clearing on every step to prevent synchronization stalls.
 * **Disabled evaluation-mode debug overhead:** Skipped per-frame debug overlays, intermediate image copies, and non-essential ground-truth error queries during evaluation.
 * **Localized lane-component extraction:** Restricted lane-segment searches to each component's local region rather than repeatedly scanning the full image, cutting coordinate extraction mean latency from $\SI{45.9}{ms}$ to $\SI{15.00}{ms}$.
 
-> **Comment 7.6 (Major Comment 6):** Clarify the number of independent runs, statistical reliability, and potential interactions between scenario-design factors in the ablation study.
+---
+
+> **Comment 7.8 (Major Comment 8):** 8. Ground-truth versus vision-based control: The degradation observed with YOLOP-based perception, particularly the increase in lateral deviation and reduction in speed, requires further discussion. Please clarify whether the policies were trained using ground-truth observations, vision-based observations, or both, and explain the corresponding training and evaluation procedures.
 
 **Response:**
 
-We clarified the exact run counts and denominators ($N = 10$ per configuration per town) in Section 3.4 and directly inside Table 7 (Section 4.2). We also added a dedicated paragraph (*Factor Interactions and Ablation Scope*) in Section 4.2 discussing how our leave-one-out design captures primary main effects while acknowledging multi-factor interactions, such as the coupling between Initial Position Variety (A) and Abrupt Curve Exposure (D) when starting near sharp corners, which are left for future factorial exploration due to simulation cost.
+Section 1 (*Introduction*), Section 3.2 (*Problem Formulation and Setup*), and Section 4.3 (*Impact of DL-based Lane Perception vs. Ground-Truth Perception*) now explicitly distinguish Phase 1 (ground-truth training and evaluation) from Phase 2 (`yolop_sac` trained online on live YOLOP 2D waypoints with ground-truth reward supervision, compared against `gt_sac`, `gt_pid`, and `yolop_pid` on identical intersection-free routes). As noted in our response to Comment 3.1, we also fixed a horizon ROI cropping bug in Phase 2 ground-truth preprocessing that had capped `v_goal` at $\approx \SI{76}{km/h}$ and are re-running all Section 4.3 experiments. **[TODO: Insert final Phase 2 speed and lateral-deviation degradation analysis from Table 8 and Section 4.3 once the re-run finishes.]**
 
-> **Comment 7.7 (Major Comment 8):** Clarify ground-truth versus vision-based training and evaluation procedures and discuss the observed degradation.
+---
 
-**Response:**
-
-Sections 1, 3.2, and 4.3 now explicitly distinguish Phase 1 (ground-truth training and evaluation) from Phase 2 (`yolop_sac` trained online on live YOLOP 2D waypoints with ground-truth reward supervision, compared against `gt_sac`, `gt_pid`, and `yolop_pid` on identical intersection-free routes), and quantify both the speed reduction and lateral-deviation increase across all 90 episodes.
-
-> **Comment 7.8 (Major Comment 9):** Justify the reward-function coefficients, discuss how the reward formulation may influence algorithm ranking, and moderate real-world deployment claims.
+> **Comment 7.9 (Major Comment 9):** 9. Reward design and generalization: Please justify the reward-function coefficients and discuss how the selected reward formulation may influence the relative ranking of the algorithms. Moreover, since the experiments are conducted in CARLA without realistic dynamic traffic participants, claims concerning real-world deployment, safety, and robustness should be moderated.
 
 **Response:**
 
-In addition to the reward-scaling rationale in Section 3.2.3, we added a discussion in Section 4.1 explaining how the multiplicative lateral centering factor $(1 - |\text{center\_distance}|)^2$ and the asymmetric Huber curve penalty ($P_{\text{over}}$) penalize aggressive corner-cutting in deterministic policies (DDPG, TD3) while favoring the smoother, entropy-regularized speed adaptation of SAC. We also moderated our hardware claims in Section 3.1 and added Section 4.4 (*Limitations and Scope*).
+In addition to the *Physical Scaling and Reward Formulation Rationale* added in Section 3.2.3 (*Reward Function*), we added a discussion in Section 4.1 (*Algorithms Benchmark*) explaining how the multiplicative lateral centering factor $\big(\max(0, 1 - |\text{center\_distance}|)\big)^2$ and the asymmetric Huber curve penalty ($P_{\text{over}}$) penalize aggressive corner-cutting in deterministic policies (DDPG, TD3) while favoring the smoother, entropy-regularized speed adaptation of SAC. We also moderated our hardware claims in Section 3.1 (*Frameworks*) and added Section 4.4 (*Limitations and Scope*).
 
-> **Comment 7.9 (Major Comment 10):** Release implementation, CARLA configurations, seeds, checkpoints, YOLOP weights, and evaluation scripts in a public repository.
+---
 
-**Response:**
-
-We updated the *Availability of Data and Materials* and *Code Availability* declarations to point to our public repositories: source code, training configurations, CARLA routes, random seeds, Pure Pursuit--PID controller, and analysis scripts are available at `https://github.com/RoboticsLabURJC/2020-phd-ruben-lucas`, and evaluation logs, latency records, trained DRL checkpoints, and fine-tuned YOLOP weights are hosted on Hugging Face at `https://huggingface.co/datasets/roboticslaburjc/cav_followlane_benchmark` and `https://huggingface.co/roboticslaburjc/cav_followlane_benchmark/`.
-
-> **Comment 7.10 (Minor Comments 11 & 12):** Clarify convergence steps in Table 2 relative to Figure 4, and distinguish the 90 km/h ground-truth peak from the 39.60 km/h vision-based peak.
+> **Comment 7.10 (Major Comment 10):** 10. Reproducibility and data availability: The statement that implementation details and datasets are available upon request is insufficient for independent verification. The authors are encouraged to provide the implementation, CARLA configurations, scenario-generation procedures, random seeds, trained model checkpoints, YOLOP weights, and evaluation scripts in a publicly accessible repository.
 
 **Response:**
 
-Section 3.3.7 now defines `Convergence Episodes` in Table 2 as the episode at which deterministic training-town validation return reaches and remains within 95\% of its asymptotic plateau in Figure 4, reconciling 2,500 episodes with $0.75\text{--}1.0 \times 10^6$ environment steps (75--100 validation intervals). The Abstract, Section 4.3, and Conclusions clearly separate the $\SI{90}{km/h}$ full-circuit ground-truth target ($\SI{75.96}{km/h}$ on pruned routes) from the $\SI{39.60}{km/h}$ vision-based peak.
+We updated the *Availability of Data and Materials* and *Code Availability* declarations to point to our public repositories: source code, training configurations, CARLA routes, random seeds, Pure Pursuit-PID controller, and analysis scripts are available at `https://github.com/RoboticsLabURJC/2020-phd-ruben-lucas`, and evaluation logs, latency records, trained DRL checkpoints, and fine-tuned YOLOP weights are hosted on Hugging Face at `https://huggingface.co/datasets/roboticslaburjc/cav_followlane_benchmark` and `https://huggingface.co/roboticslaburjc/cav_followlane_benchmark/`.
 
-> **Comment 7.11 (Minor Comment 13):** Improve the explanation of the segmentation, latency, and evaluation tables, including exact counts and denominators alongside reported percentages.
+---
 
-**Response:**
-
-We added exact success-to-total fractions `(successes/total)` next to all percentage rates in the algorithm benchmark (Table 5), scenario ablation (Table 7, including `20.0% (2/10)` for Setup 4 in Town02), and perception comparison (Table 8) tables, expanded the Section 3.5 discussion of Table 3's CARLA and TuLane segmentation results, and expanded Table 4 (Section 3.5) to report Mean, Median, P95, and P99 latencies across $N = 395$ evaluated frames.
-
-> **Comment 7.12 (Minor Comment 14):** Strengthen the identification of the research gap and clarify the contribution relative to existing continuous-control studies.
+> **Comment 7.11 (Minor Comment 11):** 11. Please clarify how the convergence steps reported in Table 1 are defined and how they relate to the training curves in Figure 4.
 
 **Response:**
 
-We condensed the opening motivation in Section 1 to focus directly on modular continuous control under perception uncertainty, and added Table 1 (Section 2.4) comparing our study against recent DRL lane-following benchmarks across multi-seed rigor, scenario-diversity ablation, vision-versus-ground-truth isolation, and classical PID comparison.
+Section 3.3.7 (*Training Convergence and Computational Cost*) now defines `Convergence Episodes` in Table 2 (formerly Table 1) as the episode at which deterministic training-town validation return reaches and remains within 95\% of its asymptotic plateau in Figure 4, reconciling 2,500 episodes with $0.75-1.0 \times 10^6$ environment steps (75-100 validation intervals).
 
-> **Comment 7.13 (Minor Comment 15):** Clarify the observation dimensions, coordinate normalization, waypoint-buffer representation, reward components and units, and exploration strategies used by each algorithm.
+---
+
+> **Comment 7.12 (Minor Comment 12):** 12. The peak speed of 90 km/h reported in the abstract should be distinguished from the maximum speed achieved by the vision-based controller (39.60 km/h).
 
 **Response:**
 
-We updated Section 3.2.2 to explicitly specify the observation dimensions, normalization, and temporal stacking across phases:
+We revised the Abstract, Section 4.3 (*Impact of DL-based Lane Perception vs. Ground-Truth Perception*), and Section 5 (*Conclusions*) to clearly distinguish the $\SI{90}{km/h}$ ground-truth target speed from the vision-based controller's peak speed. As noted in Comment 3.1, we also fixed the Phase 2 ground-truth horizon ROI cropping bug that had previously capped `gt_sac` at $\SI{75.96}{km/h}$ so that `gt_sac` now reaches $\SI{90}{km/h}$. **[TODO: Insert the final peak-speed figures for `gt_sac` and `yolop_sac` from Table 8 once the Section 4.3 re-run completes.]**
+
+---
+
+> **Comment 7.13 (Minor Comment 13):** 13. Please improve the explanation and interpretation of Tables 2-6, particularly the real-world segmentation results, latency measurements, evaluation percentages, sample sizes, and lateral-deviation results. Exact counts and denominators should accompany the reported percentages.
+
+**Response:**
+
+We added exact success-to-total fractions `(successes/total)` next to all percentage rates in Table 5 (*Algorithms Benchmark*, formerly Table 4), Table 7 (*Ablation Study*, formerly Table 5, including `20.0% (2/10)` for Setup 4 in Town02), and Table 8 (*Perception Comparison*, formerly Table 6), expanded the Section 3.5 (*DeepLearning-based lane perception*) discussion of Table 3's CARLA and TuLane segmentation results (formerly Table 2), and expanded Table 4 (formerly Table 3) to report Mean, Median, P95, and P99 latencies across $N = 395$ evaluated frames. **[TODO: Finalize Table 8 explanation once the corrected Section 4.3 re-run completes.]**
+
+---
+
+> **Comment 7.14 (Minor Comment 14):** 14. The Introduction and Related Work sections could be more focused. Please strengthen the identification of the research gap and clarify the contribution of this benchmark relative to existing continuous-control and autonomous lane-following studies.
+
+**Response:**
+
+We condensed the opening motivation in Section 1 (*Introduction*) to focus directly on modular continuous control under perception uncertainty, and added Table 1 (*Comparison of Recent DRL Continuous Control Benchmarks*) in Section 2.4 (*Continuous Lane-Following Control Benchmarks*) contrasting our study against recent DRL lane-following benchmarks across multi-seed rigor, scenario-diversity ablation, vision-versus-ground-truth isolation, and middleware constraints.
+
+---
+
+> **Comment 7.15 (Minor Comment 15):** 15. Please clarify the observation dimensions, coordinate normalization, waypoint-buffer representation, reward components and units, and exploration strategies used by each algorithm.
+
+**Response:**
+
+We updated Section 3.2.2 (*Observation Space and Feature Extraction*) to explicitly specify the observation dimensions, normalization, and temporal stacking across phases:
 
 * **Normalized Single-Frame Observation ($\mathbf{o}_t \in \mathbb{R}^{25}$):** Each frame concatenates $20$ normalized 2D pixel coordinates ($[u_0, \dots, u_9, v_0, \dots, v_9]$ divided by camera resolution), $3$ normalized kinematic variables ($\theta_{\text{steer}} \in [-1, 1]$, $v / v_{\text{base}}$, and $v_{\text{goal}} / v_{\text{base}}$), and $2$ previous control actions ($\mathbf{a}_{t-1}$).
 * **Frame-Stacking Representation:** Phase 1 uses single-frame noise-free observations ($\mathbf{s}_t \in \mathbb{R}^{25}$), whereas Phase 2 (`gt_sac` vs. `yolop_sac`) stacks the last $3$ consecutive observation frames ($\mathbf{s}_t = [\mathbf{o}_{t-2}, \mathbf{o}_{t-1}, \mathbf{o}_t] \in \mathbb{R}^{75}$, initialized at $t=0$ via Stable-Baselines3's zero-padded history buffer $[\mathbf{0}, \mathbf{0}, \mathbf{o}_0]$) to dampen frame-to-frame visual perception jitter while maintaining an identical input structure across both conditions.
-* **Reward Units & Exploration:** Reward component units and scaling (including $|\text{center\_distance}|$ in meters, the $\max(0.0, 1.0 - |\text{center\_distance}|)^2$ clamp, and $|\text{center\_distance}| > \SI{1.0}{\meter}$ termination) are detailed in Section 3.2.3, and algorithm-specific exploration strategies are documented in Sections 3.3.2--3.3.5.
+* **Reward Units & Exploration:** Reward component units and scaling (including $|\text{center\_distance}|$ in meters, the $\max(0.0, 1.0 - |\text{center\_distance}|)^2$ clamp, and $|\text{center\_distance}| > \SI{1.0}{\meter}$ termination) are detailed in Section 3.2.3 (*Reward Function*), and algorithm-specific exploration strategies are documented in Sections 3.3.2-3.3.5.
 
 ---
 

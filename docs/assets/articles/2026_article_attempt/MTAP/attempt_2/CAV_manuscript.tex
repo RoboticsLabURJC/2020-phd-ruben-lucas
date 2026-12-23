@@ -57,13 +57,15 @@ evaluate the control policies \textcolor{red}{in closed-loop driving tests insid
 independent runs, alongside offline perception validation on the real-world TuLane dataset. Under ideal ground-truth
 waypoints (RQ1), SAC is the only DRL algorithm to achieve 100.0\% strict zero-invasion success across all unseen
 circuits, outperforming PPO, TD3, and DDPG, while delivering up to 26\% higher average speeds and 37\%--50\% tighter
-worst-case (P99) lateral bounds than a tuned Pure Pursuit--PID baseline. Our ablation study (RQ2) shows that initial
+worst-case (P99) lateral bounds than a tuned Pure Pursuit-PID baseline. Our ablation study (RQ2) shows that initial
 position variety and exposure to sharp 90-degree curves have the largest impact on generalization, preventing
 persistent lane drift and sharp-turn failures.
+% TODO (Section 4.3 re-run): Update RQ3 gt_sac vs. yolop_sac speeds, success rates, and Phase 2 Pure Pursuit-PID numbers once the fixed-ROI / v_goal experiments finish.
+\red{\textbf{[TODO: Update RQ3 Phase 2 numbers (gt\_sac, yolop\_sac, gt\_pid, yolop\_pid) after Section 4.3 re-run.]}}
 When transitioning to live YOLOP vision (RQ3), perception noise increases lateral deviation and lowers speed (average
 dropping from \SI{24.66}{km/h} to \SI{21.83}{km/h}, and peak speed from \SI{75.96}{km/h} to \SI{39.60}{km/h} across
 pruned intersection-free routes), yet SAC maintains a 97.8\% route completion and strict success rate, whereas the
-tuned Pure Pursuit--PID baseline, despite achieving 100.0\% strict success under ground truth, collapses to 32.2\% route
+tuned Pure Pursuit-PID baseline, despite achieving 100.0\% strict success under ground truth, collapses to 32.2\% route
 completion and 15.6\% strict success under the same live YOLOP waypoints.
 Overall, this provides a practical benchmark for comparing training strategies and understanding the
 trade-offs between safety, speed, and perception noise before deploying on a physical vehicle.}}
@@ -288,11 +290,11 @@ perception noise on a unified 2D waypoint space.}
 \toprule
 \textbf{Study} & \textbf{DRL Algorithms} & \textbf{Multi-Seed} & \textbf{Perception / Input} & \textbf{Scenario Ablation} & \textbf{Traffic Scope} & \textbf{Middleware} \\
 \midrule
-\citet{hua2022exploration} & DDPG variants & N/R$^*$ & Simulator state (TORCS) & No & Isolated & Simulator API \\
-\citet{liu2024highspeed} & SAC, PPO, DDPG & N/R$^*$ & Polynomial lane net & No & Isolated & Simulator API \\
-\citet{sabbir2025comparative} & PPO, DDQN & N/R$^*$ & Front RGB camera & No & Multi-agent & N/R$^*$ \\
-\citet{park2025comparative} & DDPG, SAC, TD3, PPO, TQC, CrossQ & N/R$^*$ & Simulator state & No & Urban rules & Simulator API \\
-\textbf{Ours} & \textbf{PPO, SAC, TD3, DDPG} & \textbf{4 seeds (48 runs)} & \textbf{Unified 2D waypoints (GT vs. YOLOP)} & \textbf{Yes (5 factors)} & \textbf{Isolated} & \textbf{ROS Noetic (10 Hz)} \\
+\citet{hua2022exploration} & ESI-DDPG, DDPG, TD3, SAC & 10 seeds & Simulator state (TORCS) & No & Isolated & Simulator API \\
+\citet{liu2024highspeed} & SAC (vs.\ IL, MPC) & N/R$^*$ & Simulator state (TORCS) & No & Isolated & Simulator API \\
+\citet{sabbir2025comparative} & PPO, Double DQN & N/R$^*$ & Vehicle / lane state & No & Isolated & N/R$^*$ \\
+\citet{park2025comparative} & DDPG, SAC, TD3, PPO, TQC, CrossQ & N/R$^*$ & Simulator state (CARLA) & No & Urban rules & Simulator API \\
+\textbf{Ours} & \textbf{PPO, SAC, TD3, DDPG} & \textbf{4 seeds (48 runs)} & \textbf{Unified 2D waypoints (GT vs.\ YOLOP)} & \textbf{Yes (5 factors)} & \textbf{Isolated} & \textbf{ROS Noetic (10 Hz)} \\
 \bottomrule
 \multicolumn{7}{l}{\scriptsize $^*$N/R: Not explicitly reported in the manuscript.}
 \end{tabular}
@@ -730,7 +732,7 @@ DDPG & 5,000 & \SI{20}{hours} & 2,250 \\
 \end{tabular}
 \end{table}
 
-\subsubsection{\red{Classical Control Baseline: Pure Pursuit--PID Controller}}
+\subsubsection{\red{Classical Control Baseline: Pure Pursuit-PID Controller}}
 \label{sec:pid_baseline}
 
 \textcolor{red}{To compare our DRL agents against a strong classical control baseline, we implemented a decoupled Pure
@@ -744,7 +746,7 @@ loop, target speed planner ($v_{\text{goal}}$), and actuator limits (steering $\
     e_v(t)}{dt}}$$
     \textcolor{red}{with tuned gains $K_{p,v} = 0.35$, $K_{i,v} = 0.08$, $K_{d,v} = 0.05$, and integral clamp $\pm 5.0$,
     where positive values apply throttle and negative values apply braking.}
-    \item \textcolor{red}{\textbf{Lateral Pure Pursuit--PID:} Computes the geometric Pure Pursuit steering angle error
+    \item \textcolor{red}{\textbf{Lateral Pure Pursuit-PID:} Computes the geometric Pure Pursuit steering angle error
     $e_{\text{pp}}(t) = \arctan\big(\frac{2 L \sin \alpha}{d_{\text{la}}}\big)$ (wheelbase $L = \SI{2.875}{\meter}$)
     toward a speed- and curvature-adaptive 3D lookahead point ($d_{\text{la}} \in [\SI{3.0}{\meter},
     \SI{9.0}{\meter}]$), and passes it through a PD/PID loop:}
@@ -754,7 +756,7 @@ loop, target speed planner ($v_{\text{goal}}$), and actuator limits (steering $\
 \end{itemize}
 \textcolor{red}{All gains were tuned exclusively on the training towns (Town01, Town03, and Town04) and kept fixed
 during evaluation on the unseen towns (Town02, Town06, Town10HD).}
-\textcolor{red}{Whereas Phase~1 (Table~\ref{tab:algorithms_benchmark_results}) evaluates Pure Pursuit--PID on direct 3D CARLA map waypoints, in Phase~2 (Section~\ref{sec:perception_comparison}) both \texttt{gt\_pid} and \texttt{yolop\_pid} receive the exact same 10 normalized 2D image-plane waypoints $(u, v)$ ($1280 \times 720$, $\text{FOV}_h = 110^\circ$) and target speed planner as \texttt{gt\_sac} and \texttt{yolop\_sac}, ensuring 100\% input parity across all four Phase~2 controllers while keeping all PID gains ($K_{p,v} = 0.35$, $K_{i,v} = 0.08$, $K_{d,v} = 0.05$; $K_{p,\text{lat}} = 1.2$, $K_{i,\text{lat}} = 0.0$, $K_{d,\text{lat}} = 0.15$), wheelbase ($L = \SI{2.875}{\meter}$), and adaptive lookahead range ($d_{\text{la}} \in [\SI{3.0}{\meter}, \SI{9.0}{\meter}]$) fixed. To convert those 2D observations into the controller's steering reference, both \texttt{gt\_pid} and \texttt{yolop\_pid} back-project $(u, v)$ to vehicle-local 3D road coordinates via a precomputed flat-ground camera-to-road homography ($\mathbf{H}_{\text{cam}\to\text{road}} = (\mathbf{K}\mathbf{M}_{\text{road}\to\text{cam}})^{-1}$) derived from the aligned camera intrinsics, height, and pitch. Invalid points ($\le 0$) are filtered out; if no valid 3D projection exists ($x_{\text{local}} > \SI{1.0}{\meter}$), the controller falls back to 2D pixel-space Pure Pursuit ($\operatorname{atan2}(u - W/2, H - v)$), and if all detections are missing, it holds the previous clipped steering command.}
+\textcolor{red}{Whereas Phase~1 (Table~\ref{tab:algorithms_benchmark_results}) evaluates Pure Pursuit-PID on direct 3D CARLA map waypoints, in Phase~2 (Section~\ref{sec:perception_comparison}) both \texttt{gt\_pid} and \texttt{yolop\_pid} receive the exact same 10 normalized 2D image-plane waypoints $(u, v)$ ($1280 \times 720$, $\text{FOV}_h = 110^\circ$) and target speed planner as \texttt{gt\_sac} and \texttt{yolop\_sac}, ensuring 100\% input parity across all four Phase~2 controllers while keeping all PID gains ($K_{p,v} = 0.35$, $K_{i,v} = 0.08$, $K_{d,v} = 0.05$; $K_{p,\text{lat}} = 1.2$, $K_{i,\text{lat}} = 0.0$, $K_{d,\text{lat}} = 0.15$), wheelbase ($L = \SI{2.875}{\meter}$), and adaptive lookahead range ($d_{\text{la}} \in [\SI{3.0}{\meter}, \SI{9.0}{\meter}]$) fixed. To convert those 2D observations into the controller's steering reference, both \texttt{gt\_pid} and \texttt{yolop\_pid} back-project $(u, v)$ to vehicle-local 3D road coordinates via a precomputed flat-ground camera-to-road homography ($\mathbf{H}_{\text{cam}\to\text{road}} = (\mathbf{K}\mathbf{M}_{\text{road}\to\text{cam}})^{-1}$) derived from the aligned camera intrinsics, height, and pitch. Invalid points ($\le 0$) are filtered out; if no valid 3D projection exists ($x_{\text{local}} > \SI{1.0}{\meter}$), the controller falls back to 2D pixel-space Pure Pursuit ($\operatorname{atan2}(u - W/2, H - v)$), and if all detections are missing, it holds the previous clipped steering command.}
 
 \subsection{Evaluation Setup}
 \label{sec:evaluation_setup}
@@ -775,7 +777,7 @@ the trained agents were subjected to evaluation on three completely unseen infer
     \item \textcolor{red}{\textbf{Algorithm Benchmarking (Section \ref{sec:algorithms_benchmark}, Table
     \ref{tab:algorithms_benchmark_results}):} $N = 24$ runs per algorithm on each circuit (12 converged checkpoints
     tested in both clockwise and anti-clockwise directions for each DRL policy, and $N = 24$ runs per town for the
-    classical Pure Pursuit--PID baseline).}
+    classical Pure Pursuit-PID baseline).}
     \item \textcolor{red}{\textbf{Scenario Variety Ablation (Section \ref{sec:ablation_study}, Table
     \ref{tab:ablation_benchmark_results}):} $N = 10$ runs per ablated setup on each town.}
     \item \textcolor{red}{\textbf{Perception-Control Comparison (Section \ref{sec:perception_comparison}, Table
@@ -815,7 +817,9 @@ we excluded specific unmarked intersections in both Town06 and Town10HD where th
 the center lane due to the complete lack of \textcolor{red}{road} markings or where lines belonging to adjacent/cross
 paths confuse the \textcolor{red}{camera} post-processing pipeline. Since this work focuses strictly on continuous
 lane-following control, navigating through completely unstructured intersections without explicit camera cues is
-considered out of scope and would confound the evaluation of control stability. \textcolor{red}{Removing these unmarked
+considered out of scope and would confound the evaluation of control stability. % TODO (Section 4.3 re-run): Re-verify the unmarked intersection exclusion impact on average speeds and town speed rankings between Table 5 and Table 8 after fixing the GT horizon ROI / v_goal bug.
+\red{\textbf{[TODO: Re-verify intersection-exclusion impact on speeds and town rankings after Section 4.3 re-run.]}}
+\textcolor{red}{Removing these unmarked
 intersections leaves shorter road segments with fewer long straights than the full loops tested in Section
 \ref{sec:algorithms_benchmark}, which naturally lowers average speeds and changes the relative speed ranking across
 towns between Table \ref{tab:algorithms_benchmark_results} and Table \ref{tab:perception_comparison}.}
@@ -834,14 +838,14 @@ mode ($\Delta t = \SI{0.1}{s}$) at $1280 \times 720$ resolution with $\text{FOV}
 \SI{0.3}{m}, y = \SI{0.0}{m}, z = \SI{2.5}{m}, \text{pitch} = -1.0^\circ)$ under randomized dry-asphalt lighting
 (uniform sun azimuth $[0^\circ, 360^\circ]$, sun elevation $\{8^\circ, 15^\circ, 25^\circ, 35^\circ, 50^\circ,
 75^\circ\}$, cloudiness $[0, 100]\%$, and fog density $\{0, 5, 15\}$). The 4,000 fine-tuning frames from Town01, Town03,
-and Town04 were split 80\%/20\% into training and validation subsets (\texttt{random\_state=42}) alongside real-world
+and Town04 were split 80\%/20\% into training and validation subsets alongside real-world
 TuLane samples, while the 1,000 synthetic test images came exclusively from Town02, Town06, and Town10HD, ensuring zero
 town or frame overlap. During preprocessing, $1280 \times 720$ RGB images are aspect-ratio resized and letterbox-padded
 (gray border 114) to $640 \times 384$ with ImageNet normalization, using random perspective ($\pm 10^\circ$ rotation,
 0.1 translation, 0.25 scale), HSV jitter, and horizontal flip ($p = 0.5$) augmentations. Fine-tuning uses Adam
 ($\text{lr}_0 = 5 \times 10^{-5}$ with cosine decay, 3 warmup epochs, batch size 2) in two sequential phases (tuning the
 Encoder and Drivable-Area head first, followed by the Lane-Line head alone), keeping the Detection head and Batch
-Normalization statistics frozen in \texttt{eval()} mode to adapt to simulator textures without losing real-world object
+Normalization statistics frozen to adapt to simulator textures without losing real-world object
 detection and normalization properties.}
 
 The fine-tuned YOLOP model was rigorously benchmarked against the baseline YOLOP model across both synthetic CARLA test
@@ -1117,13 +1121,13 @@ Nevertheless, PPO, DDPG, and TD3 occasionally exhibit slightly lower deviation t
 Town10HD, where the layout consists mostly of straights and gentle curves, demonstrating tight lane-center alignment
 when the road network poses minimal control challenges.
 
-\textcolor{red}{\textbf{Comparison with the Classical Pure Pursuit--PID Baseline:}
-Table~\ref{tab:algorithms_benchmark_results} also compares the DRL policies against the tuned Pure Pursuit--PID
+\textcolor{red}{\textbf{Comparison with the Classical Pure Pursuit-PID Baseline:}
+Table~\ref{tab:algorithms_benchmark_results} also compares the DRL policies against the tuned Pure Pursuit-PID
 controller (Section~\ref{sec:pid_baseline}). With integral anti-windup and access to exact 3D vehicle-frame waypoints,
-Pure Pursuit--PID is a strong baseline: it achieves 100.0\% strict success with zero collisions and zero lane invasions
+Pure Pursuit-PID is a strong baseline: it achieves 100.0\% strict success with zero collisions and zero lane invasions
 across all three unseen towns while requiring zero GPU training time, and matches SAC's lateral accuracy on the simpler
 Town10HD layout (mean deviation \SI{0.054}{\meter} vs.\ \SI{0.055}{\meter}). However, on complex unseen curvature, SAC
-outperforms Pure Pursuit--PID in both efficiency and worst-case tracking precision: in Town02, SAC reduces P95 lateral
+outperforms Pure Pursuit-PID in both efficiency and worst-case tracking precision: in Town02, SAC reduces P95 lateral
 deviation by 42.1\% (\SI{0.249}{\meter} vs.\ \SI{0.430}{\meter}) and P99 by 37.1\% (\SI{0.465}{\meter} vs.\
 \SI{0.739}{\meter}); in Town06, SAC achieves a 26.1\% higher average speed (\SI{55.46}{km/h} vs.\ \SI{43.99}{km/h})
 while simultaneously cutting P99 deviation in half (\SI{0.254}{\meter} vs.\ \SI{0.507}{\meter}). Moreover, whereas Pure
@@ -1397,7 +1401,7 @@ even when starting from rest.
 
 Following the establishment of the performance baseline using ground-truth data, we evaluate the impact of realistic
 vision-based perception on the best-performing DRL algorithm (SAC). This section addresses RQ3 by comparing the ideal
-control ceiling (\texttt{gt\_sac}) against the post-processed perception-based controller (\texttt{yolop\_sac})\red{, alongside the classical Pure Pursuit--PID baseline (\texttt{gt\_pid} vs.\ \texttt{yolop\_pid})}. Both
+control ceiling (\texttt{gt\_sac}) against the post-processed perception-based controller (\texttt{yolop\_sac})\red{, alongside the classical Pure Pursuit-PID baseline (\texttt{gt\_pid} vs.\ \texttt{yolop\_pid})}. Both
 configurations utilize the exact same observation space (10 coordinates in images representing the centerlane and
 kinematics), allowing us to isolate the effects of perception noise.
 
@@ -1407,6 +1411,8 @@ Performance is evaluated across 30 independent executions in Town02, Town06, and
 ability to maintain lateral precision and longitudinal stability. The comparative results are presented in Table
 \ref{tab:perception_comparison}.
 
+% TODO (Section 4.3 re-run): Update route-pruning speed comparison (e.g., gt_sac Town06 speed) and document the fixed GT horizon ROI / v_goal bug once Section 4.3 experiments complete.
+\red{\textbf{[TODO: Update intersection-exclusion speed comparison and Table 8 after Section 4.3 re-run.]}}
 \textcolor{red}{\textit{Evaluation Route Definition and Speed Differences with Section \ref{sec:algorithms_benchmark}:}
 As noted in Section \ref{sec:evaluation_setup}, a single front-facing camera cannot reliably infer a lane centerline
 through unmarked intersections. For this reason, unmarked crossroads in Town06 and Town10HD were excluded from this
@@ -1417,6 +1423,7 @@ between Table \ref{tab:algorithms_benchmark_results} and Table \ref{tab:percepti
 segments). Testing all four controllers on the exact same segments ensures a fair, direct comparison
 of perception noise.}
 
+% TODO (Section 4.3 re-run): Replace all gt_sac, yolop_sac, gt_pid, and yolop_pid rows in Table 8 with the re-run metrics.
 \begin{sidewaystable}
 \centering
 \caption{\textcolor{red}{Performance Comparison: Ideal Ground-Truth (\texttt{gt\_sac}, \texttt{gt\_pid}) vs.\ Vision-Based Perception (\texttt{yolop\_sac}, \texttt{yolop\_pid}) ($\text{Mean} \pm \text{SD}$ over all episodes, $N = 30$ per town).}}
@@ -1452,11 +1459,12 @@ of perception noise.}
 }
 \end{sidewaystable}
 
+% TODO (Section 4.3 re-run): Regenerate Figures 14 and 15 (perception_position_deviation_mean_boxplot.png and perception_average_speed_boxplot.png) from the re-run logs so they match the updated Table 8.
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.9\textwidth]{figures/perception_position_deviation_mean_boxplot.png}
     \caption{Comparative boxplot of mean lateral deviations between gt\_sac and yolop\_sac across 30 independent runs in
-    Town02, Town06, and Town10HD.}
+    Town02, Town06, and Town10HD. \red{\textbf{[TODO: Regenerate figure after Section 4.3 re-run.]}}}
     \label{fig:perception_position_deviation_mean_boxplot}
 \end{figure}
 
@@ -1464,10 +1472,12 @@ of perception noise.}
     \centering
     \includegraphics[width=0.9\textwidth]{figures/perception_average_speed_boxplot.png}
     \caption{Comparative boxplot of average speeds between gt\_sac and yolop\_sac across 30 independent runs in Town02,
-    Town06, and Town10HD.}
+    Town06, and Town10HD. \red{\textbf{[TODO: Regenerate figure after Section 4.3 re-run.]}}}
     \label{fig:perception_average_speed_boxplot}
 \end{figure}
 
+% TODO (Section 4.3 re-run): Update all gt_sac vs. yolop_sac completion rates, collision/invasion averages, speed reductions, and lateral deviation numbers below.
+\red{\textbf{[TODO: Update gt\_sac vs.\ yolop\_sac analysis and numbers below after Section 4.3 re-run.]}}
 The empirical findings confirm that the vision-based closed-loop controller successfully transfers to unseen test
 environments. The yolop\_sac agent achieved an outstanding 97.8\% \red{route completion and strict success rate (88/90)}
 across all 90 runs, with an incredibly safe record: exactly 100.0\% \red{strict success} in Town02 and Town10HD, and
@@ -1509,9 +1519,11 @@ invasions, and reaching peak velocities of up to \SI{39.60}{km/h} on straightawa
 high-performance fine-tuned multi-task backbone with a robust off-policy DRL controller results in highly capable,
 autonomous lane-following behavior.
 
+% TODO (Section 4.3 re-run): Update Phase 2 Pure Pursuit-PID (gt_pid vs. yolop_pid) numbers and conclusions after the re-run finishes.
+\red{\textbf{[TODO: Update gt\_pid vs.\ yolop\_pid numbers and conclusions below after Section 4.3 re-run.]}}
 \textcolor{red}{\textbf{Classical Baseline under Vision Noise (\texttt{gt\_pid} vs.\ \texttt{yolop\_pid}):} To test
 whether a classical controller can match SAC's resilience under realistic perception, Table~\ref{tab:perception_comparison}
-also reports the tuned Pure Pursuit--PID controller on the same intersection-free routes, consuming the exact same 2D image-plane waypoints as SAC and back-projecting them to 3D via flat-ground homography. While this projection works cleanly on noise-free ground-truth waypoints (\texttt{gt\_pid} achieves 100.0\% strict success, 90/90, across all three towns, confirming that its gains remain well-tuned on the pruned segments), perspective-to-ground back-projection amplifies frame-to-frame YOLOP image-plane jitter into large 3D lookahead errors (\texttt{yolop\_pid}), compounding the steering oscillations. Under live YOLOP perception, \texttt{yolop\_pid} degrades severely: overall route completion falls to 32.2\% (29/90) and strict success to 15.6\%
+also reports the tuned Pure Pursuit-PID controller on the same intersection-free routes, consuming the exact same 2D image-plane waypoints as SAC and back-projecting them to 3D via flat-ground homography. While this projection works cleanly on noise-free ground-truth waypoints (\texttt{gt\_pid} achieves 100.0\% strict success, 90/90, across all three towns, confirming that its gains remain well-tuned on the pruned segments), perspective-to-ground back-projection amplifies frame-to-frame YOLOP image-plane jitter into large 3D lookahead errors (\texttt{yolop\_pid}), compounding the steering oscillations. Under live YOLOP perception, \texttt{yolop\_pid} degrades severely: overall route completion falls to 32.2\% (29/90) and strict success to 15.6\%
 (14/90), failing completely in Town02 (0.0\%, 0/30; 1.97 collisions/ep.) and recording 0.0\% strict success in Town06
 (16.7\% completion, 5/30) and 46.7\% in Town10HD (80.0\% completion, 24/30). Because fixed-gain Pure Pursuit tracks a
 single lookahead target directly without moderating its peak velocity (still reaching \SI{82.70}{km/h}--\SI{85.28}{km/h}),
@@ -1555,7 +1567,7 @@ The empirical findings validate both the algorithmic choices and the robustness 
     in this safety-critical domain. Analysis of the velocity and lateral deviation histograms confirmed that the
     best-performing agent (SAC) successfully balanced safe speed tracking with precise lateral control. The policy
     distribution was tightly centered around the lane center while maintaining a safe velocity distribution close to the
-    target speed. \textcolor{red}{Furthermore, benchmarking against a tuned classical Pure Pursuit--PID baseline
+    target speed. \textcolor{red}{Furthermore, benchmarking against a tuned classical Pure Pursuit-PID baseline
     confirms that while fixed-gain geometric control achieves 100.0\% strict success under ideal 3D ground truth with
     zero training overhead, SAC delivers up to 26\% higher speeds and 37\%--50\% tighter worst-case (P99) lateral bounds
     on unseen curved circuits, all while operating directly on 2D image-plane waypoints without explicit vehicle
@@ -1565,7 +1577,8 @@ The empirical findings validate both the algorithmic choices and the robustness 
     controller to recover from off-center positions and avoid lane drift, and \textit{Abrupt Curve Exposure (Feature
     D)}, which is essential for surviving sharp turns without hitting barriers. Features B, C, and E provide additional
     balance between driving speed and safe cornering margins.}
-    \item \textbf{Impact of Realistic Perception (RQ3):} The transition from perfect ground truth to a vision-based
+    % TODO (Section 4.3 re-run): Update all RQ3 conclusions (gt_sac vs. yolop_sac speed/deviation drops, peak speeds, intersection-exclusion framing, and gt_pid vs. yolop_pid conclusions) once Section 4.3 experiments finish.
+    \item \textbf{Impact of Realistic Perception (RQ3):} \red{\textbf{[TODO: Update RQ3 conclusions, gt\_sac vs.\ yolop\_sac metrics, and Phase 2 PID conclusions after Section 4.3 re-run.]}} The transition from perfect ground truth to a vision-based
     pipeline using our fine-tuned multi-task YOLOP model introduces unavoidable noise in the extracted 2D coordinates.
     Closed-loop evaluation \red{over the intersection-filtered evaluation segments} shows that we achieved a highly
     robust agent capable of driving safely without invading contiguous lanes, maintaining an outstanding 97.8\%
@@ -1582,7 +1595,7 @@ The empirical findings validate both the algorithmic choices and the robustness 
         lateral deviation from the lane center increased from \SI{12.43 \pm 3.92}{cm} (\texttt{gt\_sac}) to
         \SI{17.46 \pm 7.01}{cm} (+5.03~cm) across completed episodes, and \SI{28.41 \pm 74.32}{cm}
         (+15.98~cm) across all 90 episodes when including the two failed Town06 turnaround trajectories.}
-        \item \textcolor{red}{\textit{DRL outperforms classical control under vision noise:} While the tuned Pure Pursuit--PID
+        \item \textcolor{red}{\textit{DRL outperforms classical control under vision noise:} While the tuned Pure Pursuit-PID
         baseline matches SAC's 100.0\% strict success (90/90) under ideal ground truth (\texttt{gt\_pid}), switching to the
         same live YOLOP waypoints (\texttt{yolop\_pid}) causes its global route completion to collapse to 32.2\% (29/90) and
         strict success to 15.6\% (14/90). This confirms that noise-aware DRL training with temporal observation stacking
