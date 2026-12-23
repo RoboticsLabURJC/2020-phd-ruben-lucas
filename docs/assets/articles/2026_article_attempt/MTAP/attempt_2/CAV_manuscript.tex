@@ -55,13 +55,17 @@ policy architecture. To obtain reliable coordinates in images from visual inputs
 model, which provides \textcolor{red}{accurate} 2D coordinate extractions while maintaining real-time performance. We
 evaluate the control policies \textcolor{red}{in closed-loop driving tests inside the CARLA simulator across multiple
 independent runs, alongside offline perception validation on the real-world TuLane dataset. Under ideal ground-truth
-waypoints, SAC is the only DRL algorithm to achieve 100.0\% strict zero-invasion success across all unseen circuits,
-outperforming PPO, TD3, and DDPG, while delivering up to 26\% higher speeds and 37\%--50\% tighter worst-case lateral
-bounds than a tuned Pure Pursuit--PID baseline. Our results show that even though camera-based
-perception noise increases lateral deviation, the best-performing SAC agent continues to drive safely: the ground-truth
-baseline reaches up to \SI{90}{km/h} on full circuits (\SI{75.96}{km/h} on the pruned perception-evaluation routes) with
-no lane departures, while the vision-based controller achieves a 97.8\% route completion rate at peak speeds of
-\SI{39.60}{km/h}. Overall, this provides a practical benchmark for comparing training strategies and understanding the
+waypoints (RQ1), SAC is the only DRL algorithm to achieve 100.0\% strict zero-invasion success across all unseen
+circuits, outperforming PPO, TD3, and DDPG, while delivering up to 26\% higher average speeds and 37\%--50\% tighter
+worst-case (P99) lateral bounds than a tuned Pure Pursuit--PID baseline. Our ablation study (RQ2) shows that initial
+position variety and exposure to sharp 90-degree curves have the largest impact on generalization, preventing
+persistent lane drift and sharp-turn failures.
+When transitioning to live YOLOP vision (RQ3), perception noise increases lateral deviation and lowers speed (average
+dropping from \SI{24.66}{km/h} to \SI{21.83}{km/h}, and peak speed from \SI{75.96}{km/h} to \SI{39.60}{km/h} across
+pruned intersection-free routes), yet SAC maintains a 97.8\% route completion and strict success rate, whereas the
+tuned Pure Pursuit--PID baseline, despite achieving 100.0\% strict success under ground truth, collapses to 32.2\% route
+completion and 15.6\% strict success under the same live YOLOP waypoints.
+Overall, this provides a practical benchmark for comparing training strategies and understanding the
 trade-offs between safety, speed, and perception noise before deploying on a physical vehicle.}}
 
 \keywords{Autonomous Driving, Deep Reinforcement Learning, Lane Following, Algorithm Benchmarking, YOLOP}
@@ -126,10 +130,14 @@ and handle rare, safety-critical scenarios; and compared to Model Predictive Con
 accurate vehicle models. These advantages make DRL uniquely well-suited for continuous, context-dependent control, such
 as the lane-following task addressed in this work.
 
-However, the rapid adoption of DRL has outpaced its systematic evaluation. The literature is replete with applications
-of DRL algorithms, yet the rationale for selecting one over another is often ad-hoc or weakly justified. Furthermore,
-the impact of critical training methodologies and the diversity of training scenarios on final policy performance and
-generalization is seldom rigorously benchmarked, creating a critical knowledge gap for researchers and practitioners.
+\textcolor{red}{Across broader deep learning domains, including multimodal thermal-RGB video analysis
+\citep{cameracoach2023thermal} and large-scale dataset curation for text classification \citep{amina2024arabic},
+standardized benchmarks and diverse training data have proven essential for verifying model generalization.} However,
+in autonomous driving, the rapid adoption of DRL has outpaced its systematic evaluation. The literature is replete with
+applications of DRL algorithms, yet the rationale for selecting one over another is often ad-hoc or weakly justified.
+Furthermore, the impact of critical training methodologies and the diversity of training scenarios on final policy
+performance and generalization is seldom rigorously benchmarked, creating a critical knowledge gap for researchers and
+practitioners.
 
 To address these gaps, this work is structured around three core research questions, which also represent the primary
 scientific contributions of this paper:
@@ -384,13 +392,13 @@ hyperparameter sweeps which confirmed that the narrower range led to faster and 
 
 To establish a fair and rigorous comparison, we employ an identical, unified observation space structure within each
 experimental phase, decoupling perception features from the neural network policy by feeding normalized, high-level
-geometric and kinematic vectors into the MLP. Each single-frame observation vector $\mathbf{o}_t \in \mathbb{R}^{25}$
-consists of:
+geometric and kinematic vectors into the MLP. \red{Each single-frame observation vector $\mathbf{o}_t \in \mathbb{R}^{25}$
+consists of:}
 
 \begin{itemize}
     \item \textbf{Future Waypoints ($\mathbf{w}_{1..10}$, \textcolor{red}{20 dimensions}):} A sequence of the next ten
-    lookahead waypoints representing the estimated centerlane on the camera sensor plane, ordered as $[u_0, \dots, u_9,
-    v_0, \dots, v_9]$ and normalized by the camera image resolution $(W, H)$ (with undetected points encoded as $-1$).
+    lookahead waypoints representing the estimated centerlane on the camera sensor plane, \red{ordered as $[u_0, \dots, u_9,
+    v_0, \dots, v_9]$ and normalized by the camera image resolution $(W, H)$ (with undetected points encoded as $-1$)}.
     \textcolor{red}{In the Phase~1 ground-truth algorithm benchmark, single-frame observations are used ($\mathbf{s}_t =
     \mathbf{o}_t \in \mathbb{R}^{25}$), as simulator coordinates are completely noise-free. In the Phase~2
     perception-control comparison (\texttt{gt\_sac} vs.\ \texttt{yolop\_sac}), the last 3 consecutive observation frames
@@ -414,10 +422,10 @@ consists of:
     Because both techniques utilize the exact same observation space structure, we can directly evaluate the performance
     degradation caused solely by perception noise, without modifying the underlying DRL network configurations or reward
     function.
-    \item \textbf{Kinematic Observation (\textcolor{red}{3 dimensions}):} This includes the normalized steering angle
-    ($\theta_{\text{steer}} \in [-1, 1]$) and the normalized Velocity State Representation (scaled by the maximum cruise
-    speed $v_{\text{base}} = \SI{25.0}{m/s}$):
-        $$s_{\text{velocity}} = [v / v_{\text{base}}, \, v_{\text{goal}} / v_{\text{base}}]$$
+    \item \textbf{Kinematic Observation (\textcolor{red}{3 dimensions}):} This includes the \red{normalized} steering angle
+    \red{($\theta_{\text{steer}} \in [-1, 1]$)} and the \red{normalized} Velocity State Representation \red{(scaled by the maximum cruise
+    speed $v_{\text{base}} = \SI{25.0}{m/s}$)}:
+        $$\red{s_{\text{velocity}} = [v / v_{\text{base}}, \, v_{\text{goal}} / v_{\text{base}}]}$$
         \textcolor{red}{where $v$ is the vehicle's current speed and $v_{\text{goal}}$ is the target speed. Giving the
         network both values lets it infer the speed error while accounting for how vehicle dynamics change at different
         speeds.}
@@ -434,8 +442,8 @@ consists of:
         \end{equation}
         \textcolor{red}{Starting from a base cruise speed of $v_{\text{base}} = \SI{25.0}{m/s}$ ($\SI{90}{km/h}$), we
         reduce the target speed whenever the cumulative turn angle goes above $\SI{65}{\degree}$, when distant waypoints
-        curve away from the center ($N_{\text{dev}}$), or when the vehicle drifts laterally ($|d_{\text{center}}|$\red{,
-        measured in meters}):}
+        curve away from the center ($N_{\text{dev}}$), or when the vehicle drifts laterally ($|d_{\text{center}}|$,
+        measured in meters):}
         \begin{equation}
         \label{eq:v_goal}
         \textcolor{red}{v_{\text{goal}}^{\text{raw}} = \text{clip}\Big(v_{\text{base}} - 1.02 \cdot \max(0,
@@ -746,6 +754,7 @@ loop, target speed planner ($v_{\text{goal}}$), and actuator limits (steering $\
 \end{itemize}
 \textcolor{red}{All gains were tuned exclusively on the training towns (Town01, Town03, and Town04) and kept fixed
 during evaluation on the unseen towns (Town02, Town06, Town10HD).}
+\textcolor{red}{Whereas Phase~1 (Table~\ref{tab:algorithms_benchmark_results}) evaluates Pure Pursuit--PID on direct 3D CARLA map waypoints, in Phase~2 (Section~\ref{sec:perception_comparison}) both \texttt{gt\_pid} and \texttt{yolop\_pid} receive the exact same 10 normalized 2D image-plane waypoints $(u, v)$ ($1280 \times 720$, $\text{FOV}_h = 110^\circ$) and target speed planner as \texttt{gt\_sac} and \texttt{yolop\_sac}, ensuring 100\% input parity across all four Phase~2 controllers while keeping all PID gains ($K_{p,v} = 0.35$, $K_{i,v} = 0.08$, $K_{d,v} = 0.05$; $K_{p,\text{lat}} = 1.2$, $K_{i,\text{lat}} = 0.0$, $K_{d,\text{lat}} = 0.15$), wheelbase ($L = \SI{2.875}{\meter}$), and adaptive lookahead range ($d_{\text{la}} \in [\SI{3.0}{\meter}, \SI{9.0}{\meter}]$) fixed. To convert those 2D observations into the controller's steering reference, both \texttt{gt\_pid} and \texttt{yolop\_pid} back-project $(u, v)$ to vehicle-local 3D road coordinates via a precomputed flat-ground camera-to-road homography ($\mathbf{H}_{\text{cam}\to\text{road}} = (\mathbf{K}\mathbf{M}_{\text{road}\to\text{cam}})^{-1}$) derived from the aligned camera intrinsics, height, and pitch. Invalid points ($\le 0$) are filtered out; if no valid 3D projection exists ($x_{\text{local}} > \SI{1.0}{\meter}$), the controller falls back to 2D pixel-space Pure Pursuit ($\operatorname{atan2}(u - W/2, H - v)$), and if all detections are missing, it holds the previous clipped steering command.}
 
 \subsection{Evaluation Setup}
 \label{sec:evaluation_setup}
@@ -770,7 +779,8 @@ the trained agents were subjected to evaluation on three completely unseen infer
     \item \textcolor{red}{\textbf{Scenario Variety Ablation (Section \ref{sec:ablation_study}, Table
     \ref{tab:ablation_benchmark_results}):} $N = 10$ runs per ablated setup on each town.}
     \item \textcolor{red}{\textbf{Perception-Control Comparison (Section \ref{sec:perception_comparison}, Table
-    \ref{tab:perception_comparison}):} $N = 30$ runs per policy on each town (90 runs total per agent).}
+    \ref{tab:perception_comparison}):} $N = 30$ runs per controller (\texttt{gt\_sac}, \texttt{yolop\_sac},
+    \texttt{gt\_pid}, and \texttt{yolop\_pid}) on each town (90 runs total per controller).}
 \end{itemize}
 
 During these evaluation runs, the performance and safety of the frozen control policies were measured using
@@ -846,7 +856,7 @@ overall evaluation metrics are presented in Table \ref{tab:perception_benchmark}
 \begin{tabular}{lccc}
 \hline
 \textbf{Model \& Domain} & \textbf{Drivable Area} & \textbf{Lane Line} & \textbf{Global} \\
- & \textbf{IoU (DA)} & \textbf{IoU (LL)} & \textbf{mIoU} \\
+ & \textbf{IoU (DA)} & \textbf{IoU (LL)} & \textbf{mIoU$^\dagger$} \\
 \hline
 \textbf{CARLA Simulation (1,000 Images)} & & & \\
 \quad Baseline YOLOP & 30.40\% & 1.14\% & 37.82\% \\
@@ -854,10 +864,11 @@ overall evaluation metrics are presented in Table \ref{tab:perception_benchmark}
 \quad \textit{Improvement ($\Delta$)} & \textbf{+64.04\%} & \textbf{+30.14\%} & \textbf{+38.29\%} \\
 \hline
 \textbf{TuLane Real-World (2,000 Images)} & & & \\
-\quad Baseline YOLOP & — & 30.72\% & 34.72\% \\
-\quad Fine-Tuned YOLOP & — & 38.92\% & 29.18\% \\
+\quad Baseline YOLOP & — & 30.72\% & \red{—} \\
+\quad Fine-Tuned YOLOP & — & 38.92\% & \red{—} \\
 \quad \textit{Improvement ($\Delta$)} & — & \textbf{+8.20\%} & — \\
 \hline
+\multicolumn{4}{@{}l@{}}{\scriptsize \red{$^\dagger$Unweighted 3-class mean (background, drivable area, lane lines). TuLane lacks drivable-area GT.}}
 \end{tabular}
 \end{table}
 
@@ -871,12 +882,10 @@ The benchmark results highlight several critical outcomes:
     globally. Note that while 31.28\% may appear low in standard object detection, it is a highly competitive metric for
     Lane Line IoU. Because lane lines are extremely thin structures (often only a few pixels wide), even imperceptible
     sub-pixel shifts cause severe intersection penalties, making structurally perfect lines score numerically low.
-    \item \textcolor{red}{\textbf{Cross-Domain TuLane Performance and Domain Trade-off:} Fine-tuning preserved and even
-    improved real-world lane-line detection on TuLane by \textbf{+8.20\%} (from 30.72\% to 38.92\%). However, overall
-    Global mIoU dropped from 34.72\% to 29.18\% because real-world TuLane roads include multi-lane highway shoulders,
-    guardrails, and varied asphalt textures that differ from CARLA, causing more conservative drivable-area masks.
-    Importantly, since our centerlane extractor relies primarily on lane-line markings (using the drivable area only as
-    a secondary bound), this trade-off does not hurt waypoint extraction or driving control.}
+    \item \textcolor{red}{\textbf{Cross-Domain TuLane Performance:} Because the TuLane benchmark provides lane-line
+    annotations only (without drivable-area ground truth), 3-class Global mIoU is undefined on TuLane and omitted from
+    Table~\ref{tab:perception_benchmark}. On the annotated lane-line class, fine-tuning preserved cross-domain
+    generalization and improved real-world TuLane Lane Line IoU by \textbf{+8.20\%} (from 30.72\% to 38.92\%).}
 \end{itemize}
 
 \begin{figure}[htbp]
@@ -937,32 +946,36 @@ breakdown of the average processing times across the different pipeline stages i
 
 \begin{table}[htbp]
 \centering
-\caption{Computational Execution Time Breakdown of the Perception-Action Pipeline ($N = 395$ frames)}
+\caption{\textcolor{red}{Computational Execution Time Breakdown of the Perception-Action Pipeline ($N = 395$ frames)}}
 \label{tab:computational_complexity}
-\begin{tabular}{lcccc}
-\hline
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+{\color{red}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
 \textbf{Pipeline Component} & \textbf{Mean (ms)} & \textbf{Median (ms)} & \textbf{P95 (ms)} & \textbf{P99 (ms)} \\
-\hline
-Multi-Task \textcolor{red}{YOLOP} Inference & 21.07 & 20.35 & 27.38 & 35.27 \\
+\midrule
+Multi-Task YOLOP Inference & 21.07 & 20.35 & 27.38 & 35.27 \\
 Lane Marking Post-Processing (\textit{LinesPost}) & 9.13 & 8.77 & 11.62 & 13.41 \\
 Drivable Area Post-Processing (\textit{DrivablePost}) & 8.17 & 7.86 & 10.39 & 12.23 \\
 Centerlane \& Boundary Coordinate Extraction & 15.00 & 6.52 & 47.82 & 54.95 \\
 SAC Policy Inference & 3.06 & 2.16 & 7.38 & 9.14 \\
 ROS Communication \& State Normalization & 2.41 & 2.25 & 4.16 & 5.60 \\
-\hline
+\midrule
 \textbf{Total Perception-Action Latency} & \textbf{58.84} & \textbf{51.03} & \textbf{93.23} & \textbf{108.39} \\
-\hline
-\end{tabular}
+\bottomrule
+\end{tabular*}
+}
 \end{table}
 
-The benchmark results ($N = 395$ frames) demonstrate that the entire perception-to-action cycle takes an average of
+\textcolor{red}{The benchmark results ($N = 395$ frames) demonstrate that the entire perception-to-action cycle takes an average of
 \textbf{\SI{58.84}{ms}} per frame (median \SI{51.03}{ms}). Since our control loop operates at a frequency of
 \SI{10}{FPS} with a fixed time-step $\Delta t = \SI{100}{ms}$, the processing latency fits comfortably within the
 real-time computational budget through the 95th percentile (\SI{93.23}{ms}). Rare tail-latency spikes at the 99th
 percentile (\SI{108.39}{ms}) marginally exceed the \SI{100}{ms} budget and are driven primarily by variance in
 centerlane and boundary coordinate extraction on visually complex frames (median \SI{6.52}{ms} vs.\ P99 \SI{54.95}{ms}).
 Overall, these results confirm that the pipeline executes continuous control actions reliably with minimal risk of
-control lag or sensor desynchronization.
+control lag or sensor desynchronization.}
 
 \section{Results and Discussion}
 
@@ -984,6 +997,7 @@ distribution of these metrics across evaluation episodes is illustrated in Figur
 \label{tab:algorithms_benchmark_results}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
+{\color{red}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccc@{}}
 \toprule
 \textbf{Algorithm} & \textbf{\red{Route}} & \textbf{Strict} & \textbf{Collisions} & \textbf{Lane Inv.} & \textbf{Avg. Speed}$^\dagger$ & \textbf{Mean Dev.}$^\dagger$ & \textbf{P95 Dev.}$^\dagger$ & \textbf{P99 Dev.}$^\dagger$ \\
@@ -991,7 +1005,7 @@ distribution of these metrics across evaluation episodes is illustrated in Figur
 \midrule
 \textbf{Town02} & & & & & & & & \\
 \quad DDPG & \stk{75.0\%}{(18/24)} & \stk{50.0\%}{(12/24)} & 0.42$\pm$0.88 & 1.50$\pm$2.15 & \stk{34.04$\pm$12.38}{[38.53$\pm$9.44]} & \stk{0.718$\pm$1.561}{[0.097$\pm$0.021]} & \stk{1.691$\pm$2.591}{[0.350$\pm$0.135]} & \stk{1.862$\pm$2.512}{[0.573$\pm$0.216]} \\
-\quad PPO  & \stk{91.7\%}{(22/24)} & \stk{50.0\%}{(12/24)} & 0.08$\pm$0.28 & 1.83$\pm$2.41 & \stk{36.05$\pm$5.71}{[37.45$\pm$3.23]} & \stk{0.217$\pm$0.425}{[0.098$\pm$0.139]} & \stk{0.651$\pm$1.225}{[0.329$\pm$0.582]} & \stk{1.016$\pm$1.179}{[0.727$\pm$0.688]} \\
+\quad PPO  & \stk{91.7\%}{(22/24)} & \stk{50.0\%}{(12/24)} & 0.08$\pm$0.28 & 1.83$\pm$2.41 & \stk{\textbf{36.05$\pm$5.71}}{[37.45$\pm$3.23]} & \stk{0.217$\pm$0.425}{[0.098$\pm$0.139]} & \stk{0.651$\pm$1.225}{[0.329$\pm$0.582]} & \stk{1.016$\pm$1.179}{[0.727$\pm$0.688]} \\
 \quad SAC  & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{\stk{100.0\%}{(24/24)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 32.89$\pm$4.73 & \textbf{0.074$\pm$0.021} & \textbf{0.249$\pm$0.098} & \textbf{0.465$\pm$0.200} \\
 \quad TD3  & \stk{91.7\%}{(22/24)} & \stk{66.7\%}{(16/24)} & 0.12$\pm$0.45 & 1.00$\pm$1.89 & \stk{33.14$\pm$9.84}{[35.09$\pm$7.60]} & \stk{0.573$\pm$1.898}{[0.101$\pm$0.019]} & \stk{1.032$\pm$2.798}{[0.321$\pm$0.101]} & \stk{1.479$\pm$3.388}{[0.657$\pm$0.278]} \\
 \quad \textcolor{red}{PID} & \textcolor{red}{\textbf{\stk{100.0\%}{(24/24)}}} & \textcolor{red}{\textbf{\stk{100.0\%}{(24/24)}}} & \textcolor{red}{\textbf{0.00$\pm$0.00}} & \textcolor{red}{\textbf{0.00$\pm$0.00}} & \textcolor{red}{34.77$\pm$1.21} & \textcolor{red}{0.097$\pm$0.012} & \textcolor{red}{0.430$\pm$0.041} & \textcolor{red}{0.739$\pm$0.180} \\
@@ -1013,6 +1027,7 @@ distribution of these metrics across evaluation episodes is illustrated in Figur
 \multicolumn{9}{@{}l@{}}{\scriptsize $^\dagger$Values in brackets $[\cdot]$ report completed episodes only; omitted when
 \red{Route Completion} is 100\%.}
 \end{tabular*}
+}
 \end{sidewaystable}
 
 \begin{figure}[htbp]
@@ -1111,7 +1126,7 @@ Town10HD layout (mean deviation \SI{0.054}{\meter} vs.\ \SI{0.055}{\meter}). How
 outperforms Pure Pursuit--PID in both efficiency and worst-case tracking precision: in Town02, SAC reduces P95 lateral
 deviation by 42.1\% (\SI{0.249}{\meter} vs.\ \SI{0.430}{\meter}) and P99 by 37.1\% (\SI{0.465}{\meter} vs.\
 \SI{0.739}{\meter}); in Town06, SAC achieves a 26.1\% higher average speed (\SI{55.46}{km/h} vs.\ \SI{43.99}{km/h})
-while simultaneously cutting P99 deviation in half (\SI{0.254}{\meter} vs.\ \SI{0.507}{\meter}). Crucially, whereas Pure
+while simultaneously cutting P99 deviation in half (\SI{0.254}{\meter} vs.\ \SI{0.507}{\meter}). Moreover, whereas Pure
 Pursuit--PID requires 3D metric coordinates and explicit vehicle geometry (wheelbase $L$), SAC operates directly on 2D
 image-plane waypoints across a 10-point lookahead horizon, enabling seamless transfer to noisy monocular YOLOP
 perception (Section~\ref{sec:perception_comparison}) without 3D reconstruction or manual gain scheduling.}
@@ -1125,9 +1140,9 @@ across all evaluation runs. These metrics provide evidence of the policy's fine-
     longitudinal control behavior. They confirm if an agent is successfully tracking the high target speed while
     minimizing periods of unnecessary braking or aggressive acceleration, which would be detrimental to comfort and
     efficiency. Town02 was used for this evaluation, since it contains both long straights and sharp curves.
-    It shows that both SAC and PPO policies frequently slows down close to 20kmh when facing a curve, while the other
-    algorithms takes them around 30kmh. At the same time, SAC reach speeds of 85kmh while TD3 and DDPG often surpasses
-    90kmh, which suggests a more aggressive driving than SAC and PPO.
+    It shows that both SAC and PPO policies frequently slow down close to \SI{20}{km/h} when facing a curve, while the other
+    algorithms take them around \SI{30}{km/h}. At the same time, SAC reaches speeds of \SI{85}{km/h} while TD3 and DDPG often surpass
+    \SI{90}{km/h}, which suggests more aggressive driving than SAC and PPO.
 
     \item \textbf{Lateral Deviation Histograms (Figure \ref{fig:lateraldeviationhistograms}):} These figures quantify
     the quality of the policy's lateral control, showing the frequency distribution of the distance from the lane
@@ -1151,7 +1166,7 @@ across all evaluation runs. These metrics provide evidence of the policy's fine-
     shows the \textit{average speed per waypoint} across all executions for each algorithm, with the \textit{standard
     deviation} indicated by a shadow area, allowing evaluation of both consistency and average performance. Town10 was
     chosen to clearly show their behavior due to it being the simplest and easier to interpret.
-    The plot demonstrate that SAC keep slightly slower speeds both in straights and curves and maintains a smoother
+    The plot demonstrates that SAC keeps slightly slower speeds both in straights and curves and maintains a smoother
     speed profile than the other algorithms, showing a smoother deceleration and acceleration. This confirms its ability
     to balance the reward components for speed and safety more effectively in challenging driving scenarios.
 \end{itemize}
@@ -1181,31 +1196,32 @@ across all evaluation runs. These metrics provide evidence of the policy's fine-
 \label{sec:smoothness_speed_matched}
 
 \textcolor{red}{To test whether SAC's safety and tracking stability stem only from lower episode-average speed,
-Table~\ref{tab:smoothness_speed_matched} reports pooled control smoothness metrics (across all 288 Phase 1 runs, $N =
-72$ episodes/algorithm) alongside step-by-step lateral deviation stratified into four instantaneous velocity brackets.}
+Table~\ref{tab:smoothness_speed_matched} reports pooled control smoothness metrics across all 288 DRL Phase 1 runs
+(4 algorithms $\times$ 24 runs $\times$ 3 towns, i.e., $N = 72$ episodes per DRL algorithm) alongside step-by-step
+lateral deviation stratified into four instantaneous velocity brackets.}
 
 \begin{table}[htbp]
 \centering
-\caption{\red{Pooled Control Smoothness and Speed-Matched Lateral Deviation across All Phase 1 Runs ($N = 72$
-episodes/algorithm, i.e., $24$ runs $\times$ $3$ towns; $\text{Mean} \pm \text{SD}$).}}
+\caption{\red{Pooled Control Smoothness and Speed-Matched Lateral Deviation across All 288 DRL Phase 1 Runs ($N = 72$
+episodes per DRL algorithm, i.e., $24$ runs $\times$ $3$ towns; $\text{Mean} \pm \text{SD}$).}}
 \label{tab:smoothness_speed_matched}
 \scriptsize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{2pt}
 {\color{red}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
 \toprule
 \multicolumn{5}{@{}l@{}}{\textbf{(a) Control Smoothness Metrics}} \\
 \midrule
-\textbf{Algorithm} & \textbf{RMS Steer Rate} & \textbf{Mean $|\Delta\text{steer}|/\Delta t$ (\si{s^{-1}})} & \textbf{RMS Throttle Rate} & \textbf{RMS Brake Rate} \\
+\textbf{Algorithm} & \stk{\textbf{RMS Steer}}{\textbf{Rate}} & \stk{\textbf{Mean $|\Delta\text{steer}|/\Delta t$}}{\textbf{(\si{s^{-1}})}} & \stk{\textbf{RMS Throttle}}{\textbf{Rate}} & \stk{\textbf{RMS Brake}}{\textbf{Rate}} \\
 \midrule
 DDPG & 0.1007$\pm$0.0977 & 0.8804$\pm$1.2870 & 0.1948$\pm$0.1019 & 0.1234$\pm$0.0686 \\
 PPO  & 0.0431$\pm$0.0328 & 0.3982$\pm$0.2937 & 0.0690$\pm$0.0363 & 0.0508$\pm$0.0234 \\
 SAC  & \textbf{0.0259$\pm$0.0126} & \textbf{0.2475$\pm$0.0932} & \textbf{0.0563$\pm$0.0296} & \textbf{0.0307$\pm$0.0137} \\
 TD3  & 0.0405$\pm$0.0304 & 0.3189$\pm$0.1949 & 0.1449$\pm$0.0641 & 0.0833$\pm$0.0500 \\
 \midrule
-\multicolumn{5}{@{}l@{}}{\textbf{(b) Speed-Matched Mean Lateral Deviation (\si{\meter})}} \\
+\multicolumn{5}{@{}l@{}}{\textbf{(b) Speed-Matched Mean Lateral Deviation (\si{\meter}) across Speed Bins (\si{km/h})}} \\
 \midrule
-\textbf{Algorithm} & \textbf{$[20\text{--}30)\text{ km/h}$} & \textbf{$[30\text{--}40)\text{ km/h}$} & \textbf{$[40\text{--}50)\text{ km/h}$} & \textbf{$[50\text{--}70]\text{ km/h}$} \\
+\textbf{Algorithm} & \textbf{$[20\text{--}30)$} & \textbf{$[30\text{--}40)$} & \textbf{$[40\text{--}50)$} & \textbf{$[50\text{--}70]$} \\
 \midrule
 DDPG & 0.086$\pm$0.269 & 0.108$\pm$0.222 & 0.119$\pm$0.172 & 0.077$\pm$0.100 \\
 PPO  & \textbf{0.051$\pm$0.085} & \textbf{0.097$\pm$0.172} & \textbf{0.090$\pm$0.097} & \textbf{0.064$\pm$0.054} \\
@@ -1216,15 +1232,17 @@ TD3  & 0.078$\pm$0.263 & 0.099$\pm$0.313 & 0.107$\pm$0.141 & 0.090$\pm$0.080 \\
 }
 \end{table}
 
-\textcolor{red}{Across all 288 runs, SAC records the lowest pooled RMS steering rate ($0.0259 \pm 0.0126$), roughly four
+\textcolor{red}{Across all 288 DRL runs, SAC records the lowest pooled RMS steering rate ($0.0259 \pm 0.0126$), roughly four
 times lower than DDPG ($0.1007$) and $36\text{--}40\%$ lower than TD3 ($0.0405$) and PPO ($0.0431$), alongside the
 lowest RMS throttle ($0.0563$) and brake ($0.0307$) rates, showing much less actuator chatter.}
 
 \textcolor{red}{In the highest speed bin ($[50\text{--}70]\text{ km/h}$), SAC logs $48{,}036$ steps (more high-speed
 steps than either PPO's $43{,}935$ or DDPG's $37{,}882$) while holding lateral error to $0.069 \pm 0.063\text{ m}$,
-outperforming TD3 ($0.090\text{ m}$) and DDPG ($0.077\text{ m}$) and matching PPO ($0.064\text{ m}$). SAC therefore
-drives fast on straights and maintains tight centering at equal speeds, slowing down only when approaching sharp
-curves.}
+outperforming TD3 ($0.090\text{ m}$) and DDPG ($0.077\text{ m}$) and matching PPO ($0.064\text{ m}$). Although PPO
+attains slightly lower mean errors across the four speed bins, SAC achieves lower standard deviations in the lower and
+intermediate speed brackets ($[20\text{--}50)\text{ km/h}$) and avoids the curve-overshoot outliers that reduce PPO's
+Town02 strict success to $50.0\%$. SAC therefore drives fast on straights and maintains tight, low-variance centering at
+equal speeds, slowing down only when approaching sharp curves.}
 
 \subsection{Variety Contribution}
 \label{sec:ablation_study}
@@ -1280,6 +1298,7 @@ all episodes).}}
 \label{tab:ablation_benchmark_results}
 \scriptsize
 \setlength{\tabcolsep}{2pt}
+{\color{red}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccc@{}}
 \toprule
 \textbf{Configuration} & \textbf{\red{Route}} & \textbf{Strict} & \textbf{Collisions} & \textbf{Lane Inv.} & \textbf{Avg. Speed}$^\dagger$ & \textbf{Mean Dev.}$^\dagger$ \\
@@ -1312,6 +1331,7 @@ all episodes).}}
 \multicolumn{7}{@{}l@{}}{\scriptsize $^\dagger$Values in brackets $[\cdot]$ report completed episodes only; omitted when
 \red{Route Completion} is 100\%.}
 \end{tabular*}
+}
 \end{table}
 
 \textcolor{red}{As shown in Table \ref{tab:ablation_benchmark_results} and Figure
@@ -1377,7 +1397,7 @@ even when starting from rest.
 
 Following the establishment of the performance baseline using ground-truth data, we evaluate the impact of realistic
 vision-based perception on the best-performing DRL algorithm (SAC). This section addresses RQ3 by comparing the ideal
-control ceiling (\texttt{gt\_sac}) against the post-processed perception-based controller (\texttt{yolop\_sac}). Both
+control ceiling (\texttt{gt\_sac}) against the post-processed perception-based controller (\texttt{yolop\_sac})\red{, alongside the classical Pure Pursuit--PID baseline (\texttt{gt\_pid} vs.\ \texttt{yolop\_pid})}. Both
 configurations utilize the exact same observation space (10 coordinates in images representing the centerlane and
 kinematics), allowing us to isolate the effects of perception noise.
 
@@ -1394,37 +1414,43 @@ evaluation. Removing those intersections leaves shorter road segments with fewer
 tested in Section \ref{sec:algorithms_benchmark}, which directly explains why average speeds and town ordering differ
 between Table \ref{tab:algorithms_benchmark_results} and Table \ref{tab:perception_comparison} (for instance,
 \texttt{gt\_sac} in Town06 drops from \SI{55.46}{km/h} on the full circuit to \SI{20.40}{km/h} on the filtered
-segments). Testing \texttt{gt\_sac} and \texttt{yolop\_sac} on the exact same segments ensures a fair, direct comparison
+segments). Testing all four controllers on the exact same segments ensures a fair, direct comparison
 of perception noise.}
 
-\begin{table}[htbp]
+\begin{sidewaystable}
 \centering
-\caption{\textcolor{red}{Performance Comparison: Ideal Ground-Truth (\texttt{gt\_sac}) vs. Vision-Based Perception
-(\texttt{yolop\_sac}) ($\text{Mean} \pm \text{SD}$ over all episodes).}}
+\caption{\textcolor{red}{Performance Comparison: Ideal Ground-Truth (\texttt{gt\_sac}, \texttt{gt\_pid}) vs.\ Vision-Based Perception (\texttt{yolop\_sac}, \texttt{yolop\_pid}) ($\text{Mean} \pm \text{SD}$ over all episodes, $N = 30$ per town).}}
 \label{tab:perception_comparison}
-\scriptsize
-\setlength{\tabcolsep}{1.8pt}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+{\color{red}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccccc@{}}
 \toprule
-\textbf{Policy} & \textbf{\red{Route}} & \textbf{Strict} & \textbf{Collisions} & \textbf{Lane Inv.} & \textbf{Avg. Speed}$^\dagger$ & \textbf{Max. Speed}$^\dagger$ & \textbf{Mean Dev.}$^\dagger$ \\
- & \textbf{\red{Comp.}} & \textbf{Success} & \textbf{(/ep.)} & \textbf{(/ep.)} & \textbf{(\si{km/h})} & \textbf{(\si{km/h})} & \textbf{(\si{\meter})} \\
+\textbf{Policy} & \textbf{Route} & \textbf{Strict} & \textbf{Collisions} & \textbf{Lane Inv.} & \textbf{Avg. Speed}$^\dagger$ & \textbf{Max. Speed}$^\dagger$ & \textbf{Mean Dev.}$^\dagger$ \\
+ & \textbf{Comp.} & \textbf{Success} & \textbf{(/ep.)} & \textbf{(/ep.)} & \textbf{(\si{km/h})} & \textbf{(\si{km/h})} & \textbf{(\si{\meter})} \\
 \midrule
 \textbf{Town02} & & & & & & & \\
-\quad gt\_sac    & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{28.75$\pm$4.02} & \textbf{75.96$\pm$0.53} & \textbf{0.129$\pm$0.025} \\
+\quad gt\_sac    & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 28.75$\pm$4.02 & 75.96$\pm$0.53 & 0.129$\pm$0.025 \\
 \quad yolop\_sac & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 26.01$\pm$0.68 & 39.60$\pm$1.04 & 0.149$\pm$0.026 \\
+\quad gt\_pid & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{41.25$\pm$0.24} & \textbf{87.44$\pm$0.02} & \textbf{0.081$\pm$0.004} \\
+\quad yolop\_pid & \stk{0.0\%}{(0/30)} & \stk{0.0\%}{(0/30)} & 1.97$\pm$0.61 & 2.07$\pm$0.78 & \stk{36.85$\pm$14.23}{[N/A]} & \stk{85.28$\pm$4.90}{[N/A]} & \stk{0.752$\pm$0.330}{[N/A]} \\
 \midrule
 \textbf{Town06} & & & & & & & \\
-\quad gt\_sac    & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{20.40$\pm$2.33} & \textbf{58.71$\pm$14.75} & \textbf{0.096$\pm$0.009} \\
+\quad gt\_sac    & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 20.40$\pm$2.33 & 58.71$\pm$14.75 & \textbf{0.096$\pm$0.009} \\
 \quad yolop\_sac & \stk{93.3\%}{(28/30)} & \stk{93.3\%}{(28/30)} & 0.07$\pm$0.25 & 0.13$\pm$0.51 & \stk{17.66$\pm$5.77}{[18.83$\pm$3.78]} & \stk{31.34$\pm$2.85}{[31.80$\pm$2.32]} & \stk{0.520$\pm$1.265}{[0.193$\pm$0.083]} \\
+\quad gt\_pid & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{30.97$\pm$1.36} & \textbf{78.99$\pm$8.41} & 0.141$\pm$0.031 \\
+\quad yolop\_pid & \stk{16.7\%}{(5/30)} & \stk{0.0\%}{(0/30)} & 1.40$\pm$1.07 & 3.40$\pm$2.81 & \stk{39.96$\pm$8.52}{[44.51$\pm$6.02]} & \stk{83.63$\pm$3.44}{[82.42$\pm$3.95]} & \stk{1.072$\pm$1.167}{[0.456$\pm$0.354]} \\
 \midrule
 \textbf{Town10HD} & & & & & & & \\
-\quad gt\_sac    & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{24.82$\pm$6.30} & \textbf{71.89$\pm$0.91} & \textbf{0.148$\pm$0.051} \\
+\quad gt\_sac    & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 24.82$\pm$6.30 & 71.89$\pm$0.91 & 0.148$\pm$0.051 \\
 \quad yolop\_sac & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 21.83$\pm$4.12 & 32.74$\pm$1.96 & 0.184$\pm$0.081 \\
+\quad gt\_pid & \textbf{\stk{100\%}{(30/30)}} & \textbf{\stk{100\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{52.88$\pm$1.34} & \textbf{86.83$\pm$0.10} & \textbf{0.083$\pm$0.010} \\
+\quad yolop\_pid & \stk{80.0\%}{(24/30)} & \stk{46.7\%}{(14/30)} & 0.20$\pm$0.41 & 1.20$\pm$2.07 & \stk{54.67$\pm$18.34}{[63.51$\pm$1.07]} & \stk{82.70$\pm$11.92}{[87.23$\pm$0.04]} & \stk{0.839$\pm$1.528}{[0.237$\pm$0.020]} \\
 \bottomrule
-\multicolumn{8}{@{}l@{}}{\scriptsize $^\dagger$Values in brackets $[\cdot]$ report completed episodes only; omitted when
-\red{Route Completion} is 100\%.}
+\multicolumn{8}{@{}l@{}}{\scriptsize $^\dagger$Values in brackets $[\cdot]$ report completed episodes only; omitted when Route Completion is 100\% (N/A when 0\%).}
 \end{tabular*}
-\end{table}
+}
+\end{sidewaystable}
 
 \begin{figure}[htbp]
     \centering
@@ -1483,6 +1509,16 @@ invasions, and reaching peak velocities of up to \SI{39.60}{km/h} on straightawa
 high-performance fine-tuned multi-task backbone with a robust off-policy DRL controller results in highly capable,
 autonomous lane-following behavior.
 
+\textcolor{red}{\textbf{Classical Baseline under Vision Noise (\texttt{gt\_pid} vs.\ \texttt{yolop\_pid}):} To test
+whether a classical controller can match SAC's resilience under realistic perception, Table~\ref{tab:perception_comparison}
+also reports the tuned Pure Pursuit--PID controller on the same intersection-free routes, consuming the exact same 2D image-plane waypoints as SAC and back-projecting them to 3D via flat-ground homography. While this projection works cleanly on noise-free ground-truth waypoints (\texttt{gt\_pid} achieves 100.0\% strict success, 90/90, across all three towns, confirming that its gains remain well-tuned on the pruned segments), perspective-to-ground back-projection amplifies frame-to-frame YOLOP image-plane jitter into large 3D lookahead errors (\texttt{yolop\_pid}), compounding the steering oscillations. Under live YOLOP perception, \texttt{yolop\_pid} degrades severely: overall route completion falls to 32.2\% (29/90) and strict success to 15.6\%
+(14/90), failing completely in Town02 (0.0\%, 0/30; 1.97 collisions/ep.) and recording 0.0\% strict success in Town06
+(16.7\% completion, 5/30) and 46.7\% in Town10HD (80.0\% completion, 24/30). Because fixed-gain Pure Pursuit tracks a
+single lookahead target directly without moderating its peak velocity (still reaching \SI{82.70}{km/h}--\SI{85.28}{km/h}),
+frame-to-frame YOLOP jitter and transient missing detections induce aggressive steering oscillations and unrecoverable
+lane departures. By contrast, \texttt{yolop\_sac} leverages its 3-frame observation history and noise-aware training to
+filter transient perception errors, maintaining 97.8\% strict success (88/90) across the same routes.}
+
 \subsection{\red{Limitations and Scope}}
 \label{sec:limitations}
 
@@ -1522,7 +1558,7 @@ The empirical findings validate both the algorithmic choices and the robustness 
     target speed. \textcolor{red}{Furthermore, benchmarking against a tuned classical Pure Pursuit--PID baseline
     confirms that while fixed-gain geometric control achieves 100.0\% strict success under ideal 3D ground truth with
     zero training overhead, SAC delivers up to 26\% higher speeds and 37\%--50\% tighter worst-case (P99) lateral bounds
-    on unseen curved circuits—all while operating directly on 2D image-plane waypoints without explicit vehicle
+    on unseen curved circuits, all while operating directly on 2D image-plane waypoints without explicit vehicle
     modeling, which is essential for vision-based deployment.}
     \item \textbf{Generalization Requirement (RQ2):} \textcolor{red}{Our ablation study shows that generalization
     depends mainly on two complementary factors: \textit{Initial Position Variety (Feature A)}, which teaches the
@@ -1538,14 +1574,19 @@ The empirical findings validate both the algorithmic choices and the robustness 
     decisions:
     \begin{itemize}
         \item \textit{Average speed is slower:} The agent behaves more conservatively to maintain safety under transient
-        perception degradation. While it reaches peak velocities up to \SI{39.60}{km/h} on long straights, the global
-        average speed across the \red{intersection-filtered evaluation segments} decreased from \red{\SI{24.66 \pm
-        5.63}{km/h}} (\texttt{gt\_sac}) down to \red{\SI{21.83 \pm 5.32}{km/h}} across all 90 episodes (\red{11.5\%}
-        reduction) and \red{\SI{22.30 \pm 4.35}{km/h}} across completed episodes (\red{9.6\%} reduction).
-        \item \textit{Lateral deviations increase slightly:} Due to momentary coordinate perturbations, the global mean
-        lateral deviation from the lane center increased from \red{\SI{12.43 \pm 3.92}{cm}} (\texttt{gt\_sac}) to
-        \red{\SI{17.46 \pm 7.01}{cm}} (\red{+5.03~cm}) across completed episodes, and \red{\SI{28.41 \pm 74.32}{cm}}
-        (\red{+15.98~cm}) across all 90 episodes when including the two failed Town06 turnaround trajectories.
+        perception degradation. While it reaches peak velocities up to \SI{39.60}{km/h} on long straights, \textcolor{red}{the global
+        average speed across the intersection-filtered evaluation segments decreased from \SI{24.66 \pm
+        5.63}{km/h} (\texttt{gt\_sac}) down to \SI{21.83 \pm 5.32}{km/h} across all 90 episodes (11.5\%
+        reduction) and \SI{22.30 \pm 4.35}{km/h} across completed episodes (9.6\% reduction).}
+        \item \textit{Lateral deviations increase slightly:} Due to momentary coordinate perturbations, \textcolor{red}{the global mean
+        lateral deviation from the lane center increased from \SI{12.43 \pm 3.92}{cm} (\texttt{gt\_sac}) to
+        \SI{17.46 \pm 7.01}{cm} (+5.03~cm) across completed episodes, and \SI{28.41 \pm 74.32}{cm}
+        (+15.98~cm) across all 90 episodes when including the two failed Town06 turnaround trajectories.}
+        \item \textcolor{red}{\textit{DRL outperforms classical control under vision noise:} While the tuned Pure Pursuit--PID
+        baseline matches SAC's 100.0\% strict success (90/90) under ideal ground truth (\texttt{gt\_pid}), switching to the
+        same live YOLOP waypoints (\texttt{yolop\_pid}) causes its global route completion to collapse to 32.2\% (29/90) and
+        strict success to 15.6\% (14/90). This confirms that noise-aware DRL training with temporal observation stacking
+        provides critical resilience to visual perception jitter that fixed-gain geometric control lacks.}
     \end{itemize}
     Ultimately, our framework successfully serves as a robust benchmark to explore both which training techniques
     contribute most to agent performance and how perception noise impacts continuous decision-making.
@@ -1601,10 +1642,17 @@ Not applicable.
 Not applicable.
 
 \subsection*{Availability of Data and Materials}
-\textcolor{red}{The evaluation datasets, route logs, latency benchmark records, and trained model checkpoints (DRL agents and fine-tuned YOLOP weights) generated and analyzed during the current study are publicly available on Hugging Face at \url{https://huggingface.co/rlucasz93/cav_ad_benchmark/tree/main} (and will be archived via Zenodo upon acceptance).}
+\textcolor{red}{The evaluation logs, latency benchmark records, and trained model checkpoints (DRL agents
+and fine-tuned YOLOP weights) generated and analyzed during the current study are publicly available on Hugging Face at
+\url{https://huggingface.co/datasets/roboticslaburjc/cav_followlane_benchmark} and
+\url{https://huggingface.co/roboticslaburjc/cav_followlane_benchmark/}.}
 
 \subsection*{Code Availability}
-\textcolor{red}{The core reinforcement learning training pipelines were implemented using the open-source tool RL-Studio built upon the Stable-Baselines3 library, and evaluation was conducted using the BehaviorMetrics framework. All custom source code, training configurations, CARLA route definitions, random seeds, the classical Pure Pursuit--PID controller implementation, and evaluation analysis scripts are publicly accessible at \url{https://github.com/RoboticsLabURJC/2020-phd-ruben-lucas}, while trained DRL checkpoints and fine-tuned YOLOP weights are hosted at \url{https://huggingface.co/rlucasz93/cav_ad_benchmark/tree/main}.}
+\textcolor{red}{The training pipelines were implemented using the open-source tool RL-Studio
+ built upon the Stable-Baselines3 library, and evaluation was conducted using the BehaviorMetrics framework. All custom
+ source code, training configurations, CARLA route definitions, random seeds, the classical Pure Pursuit-PID controller
+ implementation, and evaluation analysis scripts are publicly accessible at
+ \url{https://github.com/RoboticsLabURJC/2020-phd-ruben-lucas}.}
 
 \subsection*{Authors' Contributions}
 All authors contributed to the study conception and design. Material preparation, data collection, and analysis were
