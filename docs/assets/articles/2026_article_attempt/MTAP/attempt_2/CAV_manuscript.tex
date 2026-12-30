@@ -44,8 +44,8 @@ Escuela de Ingenier\'ia de Fuenlabrada}, \orgname{Universidad Rey Juan Carlos}, 
 \fi
 
 \abstract{Autonomous vehicles rely on continuous control systems that must remain safe and stable even under noisy
-visual perception. This study benchmarks four widely used model-free Deep Reinforcement Learning (DRL) algorithms—PPO,
-DDPG, TD3, and SAC—on vision-based lane following in the CARLA simulator, alongside a tuned Pure Pursuit-PID baseline.
+visual perception. This study benchmarks four widely used model-free Deep Reinforcement Learning (DRL) algorithms (PPO,
+DDPG, TD3, and SAC) on vision-based lane following in the CARLA simulator, alongside a tuned Pure Pursuit-PID baseline.
 All controllers share an identical observation space based on 2D image waypoints and vehicle kinematics, decoupling
 perception from control to enable a direct comparison between ideal ground-truth perception and live camera-based
 perception via a fine-tuned YOLOP model. Three core questions are addressed: which DRL algorithm best balances safety
@@ -232,8 +232,8 @@ In complex continuous-control problems, reinforcement learning is frequently int
 architectures. For example, \citet{qiao2020hierarchical} proposed a hierarchical architecture in which a high-level
 planner selects maneuvers and a low-level controller executes them, improving modularity and interpretability. From a
 perception standpoint, vision-based setups remain common and cost-effective. Indeed, unlike high-end multi-sensor
-configurations that integrate LiDAR, radar, and multiple cameras—which are accurate but prohibitively expensive
-and computationally demanding—a single front-facing camera setup remains highly attractive for practical vehicle
+configurations that integrate LiDAR, radar, and multiple cameras (which are accurate but prohibitively expensive
+and computationally demanding), a single front-facing camera setup remains highly attractive for practical vehicle
 deployment due to its low hardware cost, simpler integration, and lower real-time processing overhead.
 \citet{geiger2012kitti} established the KITTI benchmark, which laid foundational groundwork for stereo vision and 3D
 object detection in autonomous driving research. More recently, \citet{busch2023improved} enhanced single-camera
@@ -258,7 +258,7 @@ adapted for continuous action spaces by \citet{lillicrap2015continuous}; TD3, pr
 introduced by \citet{haarnoja2019sac}, which is an entropy-regularized algorithm designed to balance exploration and
 exploitation. While some studies evaluate these methods under restricted conditions, such as \citet{evans2023comparing},
 who compared deep reinforcement learning architectures in the context of autonomous racing with lap time as a primary
-metric, or \citet{li2025sharpturns}, who analyzed failure modes on consecutive sharp turns—broader analyses increasingly
+metric, or \citet{li2025sharpturns}, who analyzed failure modes on consecutive sharp turns, broader analyses increasingly
 suggest that stability-enhanced actor-critic methods exhibit improved robustness. Specifically,
 \citet{liu2024evaluation} conducted a systematic evaluation of actor-critic algorithms across standard continuous
 control benchmarks, \citet{yao2024performance} compared reinforcement learning architectures specifically on
@@ -1575,8 +1575,8 @@ heavy-rain occlusions.}
 \section{Conclusions}
 \label{sec:conclusions}
 
-The main scientific finding of this work is that a decoupled, modular autonomous driving architecture—combining a
-maximum-entropy off-policy controller (SAC) with a unified 2D image-projected waypoint state space—enables
+The main scientific finding of this work is that a decoupled, modular autonomous driving architecture, combining a
+maximum-entropy off-policy controller (SAC) with a unified 2D image-projected waypoint state space, enables
 \red{continuous, speed-adaptive lane-following control} that remains resilient under realistic visual perception noise.
 Maintaining an identical image-plane observation space across ideal ground-truth perception and live camera-based
 perception isolates and quantifies the specific impact of visual uncertainty on control stability and speed tracking.
