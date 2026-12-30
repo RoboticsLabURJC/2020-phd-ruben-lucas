@@ -59,9 +59,9 @@ waypoints (RQ1), SAC is the only DRL algorithm to achieve 100.0\% strict zero-in
 circuits, outperforming PPO, TD3, and DDPG, while delivering up to 26\% higher average speeds and 36\%--49\% tighter
 worst-case (P99) lateral bounds than a tuned Pure Pursuit-PID baseline. Our ablation study (RQ2) shows that initial
 position variety and exposure to sharp 90-degree curves have the largest impact on generalization, preventing
-persistent lane drift and sharp-turn failures. When transitioning to live YOLOP vision (RQ3), perception noise increases
-mean lateral deviation (from \SI{11.40}{cm} to \SI{17.30}{cm}) and caps peak velocity (from \SI{82.51}{km/h} to
-\SI{45.29}{km/h} across pruned intersection-free routes, while maintaining a steady \SI{29.39}{km/h} average speed),
+persistent lane drift and sharp-turn failures. When transitioning to live YOLOP vision (RQ3), perception noise caps peak
+velocity (from \SI{83.87}{km/h} to \SI{45.29}{km/h}) and slightly lowers global average speed (from \SI{30.28}{km/h}
+to \SI{29.39}{km/h} across pruned intersection-free routes, with \SI{17.30}{cm} mean lateral deviation),
 yet SAC achieves 100.0\% route completion (90/90, zero collisions) and 97.8\% strict success (88/90), whereas the
 tuned Pure Pursuit-PID baseline, despite achieving 100.0\% strict success under ground truth, drops to 55.6\% route
 completion (50/90) and 45.6\% strict success (41/90) under the same live YOLOP waypoints.
@@ -403,7 +403,7 @@ consists of:}
     \item \textbf{Future Waypoints ($\mathbf{w}_{0..9}$, \textcolor{red}{20 dimensions}):} A sequence of the next ten
     lookahead waypoints representing the estimated centerlane on the camera sensor plane, \red{ordered as
     $[u_0, \dots, u_9, v_0, \dots, v_9]$ and normalized by the camera image resolution $(W, H)$ (with undetected points
-    encoded directly as $-1$). In Phase~2, YOLOP masks out the upper image region above the horizon ($\approx 0.45H$) to
+    encoded directly as $-1$). In Phase~2, YOLOP masks out the upper image region above the horizon to
     exclude sky and distant horizon noise that can corrupt ego-lane selection. To preserve identical visual lookahead
     reach, the ground-truth pipeline applies the same horizon region-of-interest (ROI) crop.} Depending on the
     active experimental setup, these coordinates are calculated through two distinct extraction techniques:
@@ -430,38 +430,34 @@ consists of:}
         network both values lets it infer the speed error while accounting for how vehicle dynamics change at different
         speeds.}
 
-        \textcolor{red}{The raw target speed $v_{\text{goal}}^{\text{raw}}$ is adjusted continuously according to
-        upcoming road curvature, how far ahead the path bends, and the vehicle's offset from the lane center. Let
-        $\mathbf{p}_i = (u_i, v_i)$ be the 2D centerlane waypoints ($i = 0, \dots, N-1$). We estimate how sharply the
-        road turns ahead by summing the angles between consecutive path segments $\mathbf{v}_1 = \mathbf{p}_i -
-        \mathbf{p}_{i-1}$ and $\mathbf{v}_2 = \mathbf{p}_{i+1} - \mathbf{p}_i$:}
-        \begin{equation}
-        \label{eq:v_goal_curvature}
-        \textcolor{red}{\Theta_{\text{cum}} = \sum_{i=1}^{N-2} \arccos\left(\frac{\mathbf{v}_1 \cdot
-        \mathbf{v}_2}{\|\mathbf{v}_1\| \|\mathbf{v}_2\|}\right) \cdot \frac{180}{\pi}}
-        \end{equation}
-        \textcolor{red}{Starting from a base cruise speed of $v_{\text{base}} = \SI{25.0}{m/s}$ ($\SI{90}{km/h}$), we
-        reduce the target speed whenever the cumulative turn angle goes above $\SI{65}{\degree}$, when waypoints deviate
-        horizontally by more than $10\%$ of the image width from the center ($N_{\text{dev}}$), or when the vehicle drifts
-        laterally ($|d_{\text{center}}|$, measured in meters):}
+        \textcolor{red}{The raw target speed $v_{\text{goal}}^{\text{raw}}$ is computed directly from the normalized 2D
+        centerlane waypoints $\{(u_i, v_i)\}$ (ordered from the horizon to the bumper) and the lateral offset
+        $\vert{}d_{\text{center}}\vert{}$. Upcoming road curvature is estimated through yaw-invariant geometric descriptors of the
+        polyline, combining its deviation from a first-order linear fit with the slope change between its upper and
+        lower segments. These descriptors are evaluated across two spatial zones: the full lookahead polyline
+        proactively moderates approach speed ($v_{\text{far}}$) when a curve enters the horizon, while the nearer
+        segment governs cornering speed ($v_{\text{near}}$) as the turn is reached:}
         \begin{equation}
         \label{eq:v_goal}
-        \textcolor{red}{v_{\text{goal}}^{\text{raw}} = \text{clip}\Big(v_{\text{base}} - 1.02 \cdot \max(0,
-        \Theta_{\text{cum}} - 65) - P_{\text{dev}} - 10.0 \cdot |d_{\text{center}}|,\, 2.78,\, 25.0\Big) \quad
-        [\si{m/s}]}
+        \textcolor{red}{v_{\text{goal}}^{\text{raw}} = \text{clip}\Big(\min\big(v_{\text{far}},\, v_{\text{near}}\big)
+        - k_d \cdot |d_{\text{center}}|,\, v_{\min},\, v_{\text{base}}\Big)}
         \end{equation}
-        \textcolor{red}{where $P_{\text{dev}} = 2.0 + 1.0 \cdot (N_{\text{dev}} - 3)$ if $N_{\text{dev}} \ge 3$ (and $0$
-        otherwise), keeping the target speed between $\SI{10}{km/h}$ ($\SI{2.78}{m/s}$) in sharp turns and
-        $\SI{90}{km/h}$ on clear straights.}
+        \textcolor{red}{where $v_{\text{far}}$ and $v_{\text{near}}$ decrease linearly with their respective zone
+        curvature above a straight-line jitter deadband, $k_d$ weights the lateral-offset deduction, and the target is
+        bounded between a safe cornering floor $v_{\min}$ and the cruise limit $v_{\text{base}} = \SI{25.0}{m/s}$
+        ($\SI{90}{km/h}$), falling back to a conservative speed cap when detections are sparse.}
 
-        \textcolor{red}{To keep frame-to-frame perception noise from causing jerky throttle or brake commands, we smooth
-        $v_{\text{goal}}^{\text{raw}}$ with a 10-step moving average buffer $\mathcal{B}$ before passing it to the agent
-        and reward function:}
+        \textcolor{red}{To prevent frame-to-frame perception noise from inducing jerky actuation while reacting rapidly
+        to upcoming curves, $v_{\text{goal}}^{\text{raw}}$ is smoothed with an asymmetric Exponential Moving Average
+        (EMA) before being passed to the policy and reward function:}
         \begin{equation}
         \label{eq:v_goal_smooth}
-        \textcolor{red}{v_{\text{goal}, t} = \frac{1}{|\mathcal{B}|} \sum_{k \in \mathcal{B}} v_{\text{goal},
-        k}^{\text{raw}}}
+        \textcolor{red}{v_{\text{goal}, t} = \alpha_t \, v_{\text{goal}, t}^{\text{raw}} + (1 - \alpha_t)\,
+        v_{\text{goal}, t-1}, \qquad \alpha_t = \begin{cases} \alpha_{\text{decel}} & \text{if } v_{\text{goal},
+        t}^{\text{raw}} < v_{\text{goal}, t-1} \\ \alpha_{\text{accel}} & \text{otherwise} \end{cases}}
         \end{equation}
+        \textcolor{red}{with $\alpha_{\text{decel}} > \alpha_{\text{accel}}$ to prioritize fast deceleration on curve
+        entry and smooth acceleration on curve exit.}
     \item \textbf{Action History ($\mathbf{a}_{t-1}$, \textcolor{red}{2 dimensions}):} The normalized values of the
     immediately preceding throttle/brake and steer actions. Providing the last
     executed command gives the feedforward policy context on current actuation state and vehicle momentum, enabling
@@ -926,7 +922,7 @@ The benchmark results highlight several critical outcomes:
 $1280 \times 720$, and thresholded ($P > 0.5$). The \texttt{LinesPost} stage extracts lane centerlines via
 morphological closing, Zhang-Suen skeletonization with spur pruning, dashed-line joining, and polynomial boundary
 fitting; in parallel, \texttt{DrivablePost} applies morphological closing to the drivable-area mask as an ego-lane
-connected-component fallback when lane markings are absent. After masking above the horizon ($\approx 0.45H$), the
+connected-component fallback when lane markings are absent. After masking above the horizon, the
 centerline is sampled via 1D linear interpolation at 10 evenly spaced rows $v_0 \ldots v_9$ across $[y_{\min}, H]$
 and normalized by $(W, H)$, with missing points encoded as $-1$. Exact kernel sizes and parameters are provided in the
 released repository.}
@@ -1440,7 +1436,7 @@ through unmarked intersections. For this reason, unmarked intersections in Town0
 evaluation. Removing those intersections leaves shorter road segments with fewer long straights than the full loops
 tested in Section \ref{sec:algorithms_benchmark}, which directly explains why average speeds and town ordering differ
 between Table \ref{tab:algorithms_benchmark_results} and Table \ref{tab:perception_comparison} (for instance,
-\texttt{gt\_sac} in Town06 drops from \SI{55.46}{km/h} on the full circuit to \SI{19.15}{km/h} on the filtered
+\texttt{gt\_sac} in Town06 drops from \SI{55.46}{km/h} on the full circuit to \SI{27.10}{km/h} on the filtered
 segments). Testing all four controllers on the exact same segments ensures a fair, direct comparison
 of perception noise.}
 
@@ -1457,19 +1453,19 @@ of perception noise.}
  & \textbf{Comp.} & \textbf{Success} & \textbf{(/ep.)} & \textbf{(/ep.)} & \textbf{(\si{km/h})} & \textbf{(\si{km/h})} & \textbf{(\si{\meter})} \\
 \midrule
 \textbf{Town02} & & & & & & & \\
-\quad gt\_sac    & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 19.39$\pm$1.61 & 82.51$\pm$2.02 & 0.072$\pm$0.008 \\
+\quad gt\_sac    & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 27.52$\pm$12.98 & 83.87$\pm$1.43 & 0.264$\pm$0.024 \\
 \quad yolop\_sac & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 31.69$\pm$1.41 & 45.21$\pm$1.81 & 0.217$\pm$0.010 \\
 \quad gt\_pid & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{41.96$\pm$2.80} & \textbf{86.84$\pm$0.30} & \textbf{0.064$\pm$0.003} \\
 \quad yolop\_pid & \stk{3.3\%}{(1/30)} & \stk{0.0\%}{(0/30)} & 1.50$\pm$0.73 & 1.40$\pm$0.50 & \stk{29.12$\pm$14.82}{[43.43$\pm$0.00]} & \stk{85.64$\pm$4.16}{[85.85$\pm$0.00]} & \stk{0.945$\pm$0.552}{[0.194$\pm$0.000]} \\
 \midrule
 \textbf{Town06} & & & & & & & \\
-\quad gt\_sac    & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 19.15$\pm$2.06 & 70.13$\pm$9.71 & 0.134$\pm$0.019 \\
+\quad gt\_sac    & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 27.10$\pm$3.20 & 75.63$\pm$3.43 & 0.252$\pm$0.013 \\
 \quad yolop\_sac & \textbf{\stk{100.0\%}{(30/30)}} & \stk{93.3\%}{(28/30)} & \textbf{0.00$\pm$0.00} & 0.13$\pm$0.57 & 24.13$\pm$2.77 & 43.44$\pm$4.96 & 0.188$\pm$0.056 \\
 \quad gt\_pid & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & \textbf{37.06$\pm$2.75} & \textbf{82.28$\pm$4.59} & \textbf{0.099$\pm$0.016} \\
 \quad yolop\_pid & \stk{70.0\%}{(21/30)} & \stk{46.7\%}{(14/30)} & 0.30$\pm$0.47 & 0.97$\pm$1.07 & \stk{33.37$\pm$10.35}{[39.77$\pm$2.15]} & \stk{80.99$\pm$3.28}{[81.97$\pm$3.04]} & \stk{1.118$\pm$1.515}{[0.172$\pm$0.051]} \\
 \midrule
 \textbf{Town10HD} & & & & & & & \\
-\quad gt\_sac    & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 17.32$\pm$1.05 & 77.24$\pm$5.72 & 0.136$\pm$0.049 \\
+\quad gt\_sac    & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 36.23$\pm$6.76 & 81.02$\pm$1.30 & 0.181$\pm$0.009 \\
 \quad yolop\_sac & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 32.35$\pm$0.82 & 45.29$\pm$3.09 & 0.114$\pm$0.016 \\
 \quad gt\_pid & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{\stk{100.0\%}{(30/30)}} & \textbf{0.00$\pm$0.00} & \textbf{0.00$\pm$0.00} & 56.79$\pm$8.26 & \textbf{86.97$\pm$0.16} & \textbf{0.113$\pm$0.028} \\
 \quad yolop\_pid & \stk{93.3\%}{(28/30)} & \stk{90.0\%}{(27/30)} & 0.07$\pm$0.25 & 0.37$\pm$1.30 & \stk{\textbf{57.80$\pm$12.68}}{[61.10$\pm$1.35]} & \stk{83.98$\pm$11.23}{[86.89$\pm$0.42]} & \stk{0.416$\pm$1.025}{[0.151$\pm$0.020]} \\
@@ -1505,8 +1501,14 @@ episode (0.13 $\pm$ 0.57 in Town06)}, representing near-perfect closed-loop cont
 However, the transition from perfect state information to realistic vision-only perception introduces a clear trade-off
 between \red{peak velocity} and control stability. When evaluating speed, \red{the yolop\_sac agent caps its peak
 straightaway velocity much more conservatively than the ideal gt\_sac baseline (\SI{43.44}{km/h}--\SI{45.29}{km/h} vs.\
-\SI{70.13}{km/h}--\SI{82.51}{km/h}), while maintaining a steadier sustained cruising average (\SI{29.39}{km/h} globally
-vs.\ \SI{18.62}{km/h} for gt\_sac, which accelerates sharply on short straightaways and brakes deeply ahead of curves)}.
+\SI{75.63}{km/h}--\SI{83.87}{km/h}), yielding a slightly lower global average speed (\SI{29.39}{km/h} vs.\
+\SI{30.28}{km/h} for gt\_sac, driven by Town06 and Town10HD). Notably, in dense-curve Town02, gt\_sac records a lower
+average speed (\SI{27.52}{km/h} vs.\ \SI{31.69}{km/h}) despite its much higher peak velocity (\SI{83.87}{km/h} vs.\
+\SI{45.21}{km/h}). Because ground-truth centerlines extend cleanly to the far lookahead horizon without dropout, the
+far-zone curvature term ($v_{\text{far}}$ in Eq.~\eqref{eq:v_goal}) detects upcoming sharp bends earlier and initiates
+prolonged pre-curve deceleration well before the apex, lowering the time-weighted average speed while preserving
+100.0\% zero-invasion safety. Conversely, YOLOP's shorter effective detection horizon delays braking until closer to the
+bend, while frame-to-frame mask jitter on straights caps its peak speed around \SI{45.29}{km/h}.}
 This \red{peak-speed moderation} is driven by two key environmental and control factors:
 \begin{enumerate}
     \item \textbf{Curvature and Foresight Constraints:} In simpler environments like Town10HD, even though the layout
@@ -1522,11 +1524,12 @@ This \red{peak-speed moderation} is driven by two key environmental and control 
     result in catastrophic, unrecoverable lateral deviations or lane departures.
 \end{enumerate}
 
-Regarding lateral deviation, the mean lateral error increases \red{modestly} due to high-frequency post-processing
-jitter, rising from \red{\SI{0.072}{\meter} to \SI{0.217}{\meter} in Town02 and \SI{0.134}{\meter} to
-\SI{0.188}{\meter} in Town06, while remaining comparable in Town10HD (\SI{0.136}{\meter} vs.\ \SI{0.114}{\meter})}.
-Despite this increase, the average lateral error remains exceptionally small (\red{\SI{17.30}{cm} globally across all 90
-episodes, an increase of +5.90~cm over gt\_sac's \SI{11.40}{cm}}, well within standard highway lanes). This demonstrates
+Regarding lateral deviation, \red{both policies maintain tight lane centering well inside standard highway lanes:
+because gt\_sac operates at substantially higher straightaway peaks (\SI{75.63}{km/h}--\SI{83.87}{km/h}), its mean
+lateral error averages \SI{23.23}{cm} globally (\SI{0.264}{\meter} in Town02, \SI{0.252}{\meter} in Town06, and
+\SI{0.181}{\meter} in Town10HD) with zero lane invasions, whereas the speed-moderated yolop\_sac achieves a global mean
+error of \SI{17.30}{cm} (\SI{0.217}{\meter}, \SI{0.188}{\meter}, and \SI{0.114}{\meter}, respectively) while incurring
+only two localized lane-invasion episodes on the complex Town06 turnaround loop.} This demonstrates
 that our continuous DRL policy effectively acts as a low-pass filter, absorbing and smoothing out high-frequency
 coordinate noise.
 
@@ -1603,13 +1606,14 @@ The empirical findings validate both the algorithmic choices and the robustness 
     decisions:
     \begin{itemize}
         \item \textit{Peak speed is capped more conservatively:} The vision-based agent limits its peak velocity to
-        maintain safety under transient perception degradation, \textcolor{red}{dropping from \SI{82.51}{km/h}
-        (\texttt{gt\_sac}) to \SI{45.29}{km/h} (\texttt{yolop\_sac}) on straightaways while sustaining a steady global
-        average cruising speed of \SI{29.39}{km/h} (compared with \SI{18.62}{km/h} for \texttt{gt\_sac}, which
-        accelerates more sharply on short straights and brakes deeply for curves).}
-        \item \textit{Lateral deviations increase slightly:} Due to momentary coordinate perturbations, \textcolor{red}{the global mean
-        lateral deviation from the lane center increased from \SI{11.40}{cm} (\texttt{gt\_sac}) to
-        \SI{17.30}{cm} (+5.90~cm) across all 90 episodes.}
+        maintain safety under transient perception degradation, \textcolor{red}{dropping from \SI{83.87}{km/h}
+        (\texttt{gt\_sac}) to \SI{45.29}{km/h} (\texttt{yolop\_sac}) on straightaways, with global average speed shifting
+        modestly from \SI{30.28}{km/h} to \SI{29.39}{km/h} (while \texttt{gt\_sac} decelerates earlier ahead of dense
+        curves in Town02 due to its cleaner far-horizon lookahead).}
+        \item \textit{Tight lane centering under moderated speed:} Despite momentary coordinate perturbations,
+        \textcolor{red}{\texttt{yolop\_sac} maintains a global mean lateral deviation of \SI{17.30}{cm} across all 90
+        episodes (compared with \SI{23.23}{cm} for the higher-peak-speed \texttt{gt\_sac} policy), with only two
+        localized lane-invasion episodes on the complex Town06 turnaround loop.}
         \item \textcolor{red}{\textit{DRL outperforms classical control under vision noise:} While the tuned Pure Pursuit-PID
         baseline matches SAC's 100.0\% strict success (90/90) under ideal ground truth (\texttt{gt\_pid}), switching to the
         same live YOLOP waypoints (\texttt{yolop\_pid}) causes its global route completion to drop to 55.6\% (50/90) and
