@@ -47,16 +47,16 @@ Escuela de Ingenier\'ia de Fuenlabrada}, \orgname{Universidad Rey Juan Carlos}, 
 visual perception. This study benchmarks four widely used model-free Deep Reinforcement Learning (DRL) algorithms (PPO,
 DDPG, TD3, and SAC) on vision-based lane following in the CARLA simulator, alongside a tuned Pure Pursuit-PID baseline.
 All controllers share an identical observation space based on 2D image waypoints and vehicle kinematics, decoupling
-perception from control to enable a direct comparison between ideal ground-truth perception and live camera-based
-perception via a fine-tuned YOLOP model. Three core questions are addressed: which DRL algorithm best balances safety
-and tracking precision, how training scenario variety drives generalization to unseen roads, and how realistic camera
-noise affects closed-loop control. Under ideal perception, SAC is the only DRL policy to achieve 100\% route completion
-and 100\% strict success across all unseen circuits, matching classical control on safety while delivering up to 26\%
-higher speeds and 36\%--49\% tighter worst-case (P99) lateral bounds on curved routes. An ablation study confirms that
-initial position variety and exposure to sharp 90-degree turns are the primary drivers of generalization. Under live
-camera perception, SAC moderates its peak speed to absorb visual jitter and maintains 100\% route completion with
-97.8\% strict success, whereas the classical \texttt{yolop\_pid} baseline degrades sharply to 55.6\% route completion
-and 45.6\% strict success. Together, these findings provide practical guidance on algorithm selection, training
+perception from control to enable a direct comparison between ideal ground-truth perception and estimated perception
+from camera image processing via a fine-tuned YOLOP model. Three core questions are addressed: which DRL algorithm
+best balances safety and tracking precision, how training scenario variety drives generalization to unseen roads, and
+how realistic camera noise affects closed-loop control. Under ideal perception, SAC stands out as the only DRL policy
+to complete all unseen circuits without collisions or lane invasions, matching classical control on safety while
+delivering higher speeds and tighter worst-case lateral bounds on curved routes. An ablation study confirms that
+varying initial positions and exposing the agent to sharp 90-degree turns are the primary drivers of generalization.
+When transitioning to estimated perception from camera images, SAC moderates its peak speed to absorb visual
+jitter and maintains collision-free driving with near-perfect lane keeping, whereas the classical Pure Pursuit-PID
+baseline degrades severely. Together, these findings provide practical guidance on algorithm selection, training
 diversity, and perception-control trade-offs prior to real-world deployment.}
 
 \keywords{Autonomous Driving, Deep Reinforcement Learning, Lane Following, Algorithm Benchmarking, YOLOP}
@@ -79,7 +79,7 @@ safety validation, subsystem replacement, and specialized tuning.
 In modular pipelines, the system is typically organized into three core functional modules:
 
 \begin{itemize}
- \item \textbf{Path Planning:} Leveraging high-definition (HD) maps and route priors (as in Autoware), this module
+ \item \textbf{Path Planning:} Leveraging high-definition maps and route priors, this module
  computes a reference trajectory, target speed profiles, or local waypoint coordinates along the road network.
  \item \textbf{Perception:} This module captures sensory observations (such as raw camera images or LiDAR point clouds)
  and estimates relevant environmental features, including drivable area boundaries and lane-marking structures.
@@ -106,7 +106,7 @@ centerlane, combined with the vehicle's own kinematic observations (specifically
 steering angle, and immediately preceding control actions). Since this study is restricted to continuous single-lane
 tracking, the Path Planning phase simplifies to setting the target path permanently to the lane centerlane. Under the
 Phase 1 Ground-Truth setup, these centerlane waypoints are queried directly from CARLA, while under the Phase 2 Deep
-Learning perception setup, they are calculated by processing visual lane boundaries detected from camera images. Because
+Learning perception setup, they are calculated by processing visual lane boundaries detected from camera images. Since
 the target path is always the lane center, the pipeline projects these future waypoints relative to the vehicle's local
 frame and feeds them directly to the policy network, bypassing the need for a complex planning module.
 
@@ -282,15 +282,15 @@ perception noise on a unified 2D waypoint space.}
 \toprule
 \textbf{Study} & \textbf{DRL Algorithms} & \textbf{Multi-Seed} & \textbf{Perception / Input} & \textbf{Scenario Ablation} & \textbf{Traffic Scope} & \textbf{Middleware} \\
 \midrule
-\citet{hua2022exploration} & ESI-DDPG, DDPG, TD3, SAC & 10 seeds & Simulator state (TORCS) & No & Isolated & Simulator API \\
+\citet{hua2022exploration} & ESI-DDPG, DDPG, TD3, SAC & 10 seeds & Ideal state (TORCS) & No & Isolated & Simulator API \\
 \midrule
-\citet{liu2024highspeed} & SAC (vs.\ IL, MPC) & N/R$^*$ & Simulator state (TORCS) & No & Isolated & Simulator API \\
+\citet{liu2024highspeed} & SAC (vs.\ IL, MPC) & N/R$^*$ & Ideal state (TORCS) & No & Isolated & Simulator API \\
 \midrule
-\citet{sabbir2025comparative} & PPO, Double DQN & N/R$^*$ & Vehicle / lane state ([CHECK SIM]) & No & Isolated & N/R$^*$ \\
+\citet{sabbir2025comparative} & PPO, Double DQN & N/R$^*$ & Ideal state (3-DOF bicycle model) & No & Isolated & N/R$^*$ \\
 \midrule
-\citet{park2025comparative} & DDPG, SAC, TD3, PPO, TQC, CrossQ & N/R$^*$ & Simulator state (CARLA) & No & Urban rules & Simulator API \\
+\citet{park2025comparative} & DDPG, SAC, TD3, PPO, TQC, CrossQ & N/R$^*$ & Ideal state (CARLA) & No & Urban rules & Simulator API \\
 \midrule
-\textbf{Ours} & \textbf{PPO, SAC, TD3, DDPG} & \textbf{4 seeds (48 runs)} & \textbf{Image waypoints (CARLA: GT vs.\ YOLOP)} & \textbf{Yes (5 factors)} & \textbf{Isolated} & \textbf{ROS Noetic} \\
+\textbf{This study} & \textbf{PPO, SAC, TD3, DDPG} & \textbf{4 seeds (48 runs)} & \textbf{Image waypoints: Ideal vs.\ Estimated (CARLA)} & \textbf{Yes (5 factors)} & \textbf{Isolated} & \textbf{ROS Noetic} \\
 \bottomrule
 \multicolumn{7}{l}{\scriptsize $^*$N/R: Not explicitly reported in the manuscript.}
 \end{tabular}
@@ -345,7 +345,7 @@ experiments. For the input observations, two training setups are compared:}
     within $\mathbf{s}_t$ are projected directly from CARLA's exact map data, establishing an ideal upper-bound
     baseline.}
     \item \textcolor{red}{\textbf{Estimated Perception Training (\texttt{yolop\_sac}):} The policy receives 2D center
-    points in the image estimated live from camera image processing via the fine-tuned YOLOP pipeline, allowing it to
+    points in the image estimated from camera image processing via the fine-tuned YOLOP pipeline, allowing it to
     adapt during training to realistic camera noise, coordinate jitter, and lighting or shadow changes.}
 \end{itemize}
 
@@ -353,7 +353,7 @@ Conversely, the \textbf{Inference Setup} (illustrated in Figure~\ref{fig:states_
 modular, decoupled control architecture deployed for real-time testing. During inference, the learned policy weights are
 frozen within the \textit{AgentPolicyNetwork}, and the system operates asynchronously over the ROS communication bridge
 to simulate actual hardware constraints. \textcolor{red}{In this phase, \texttt{gt\_sac} uses exact ground-truth
-waypoints to measure the ideal performance limit, whereas \texttt{yolop\_sac} runs live with the real-time YOLOP vision
+waypoints to measure the ideal performance limit, whereas \texttt{yolop\_sac} runs with the real-time YOLOP vision
 pipeline.} These coordinates are combined with the vehicle's current kinematic \textcolor{red}{state} to form the
 observation vector $\mathbf{s}_t$, which is fed into the \textit{AgentPolicyNetwork}. Finally, the resulting continuous
 control commands are published directly to the vehicle's steering and throttle/brake actuators, closing the
@@ -409,7 +409,7 @@ consists of:}
         camera image plane using the camera's intrinsic and extrinsic calibration matrices to obtain their 2D pixel
         coordinate representation ($u_i, v_i$) (as illustrated in Figure~\ref{fig:waypoints_image_coordinates}),
         establishing an ideal, noise-free baseline.
-        \item \textit{DeepLearning-based Perception}: The 10 waypoints are dynamically computed from the onboard vehicle
+        \item \textit{Estimated Perception}: The 10 waypoints are dynamically computed from the onboard vehicle
         camera. Raw camera images are fed into the custom fine-tuned YOLOP model to segment the drivable area and lane
         markings. These raw segmentation masks are then post-processed via customized mathematical morphology and
         skeletonization to directly calculate the 2D image-plane coordinates ($u_i, v_i$) of the centerlane (as
@@ -427,7 +427,7 @@ consists of:}
         speeds.}
 
         \textcolor{red}{The raw target speed $v_{\text{goal}}^{\text{raw}}$ is computed directly from the normalized 2D
-        centerlane waypoints $\{(u_i, v_i)\}$ (ordered from the horizon to the bumper) and the lateral offset
+        centerlane waypoints $\{(u_i, v_i)\}$ and the lateral offset
         $\vert{}d_{\text{center}}\vert{}$. Upcoming road curvature is estimated through yaw-invariant geometric descriptors of the
         polyline, combining its deviation from a first-order linear fit with the slope change between its upper and
         lower segments. These descriptors are evaluated across two spatial zones: the full lookahead polyline
@@ -650,7 +650,7 @@ transitions, a minibatch size of $256$, \texttt{train\_freq=1}, \texttt{gradient
 \texttt{learning\_starts=100}. On-policy PPO executed 10 optimization epochs per rollout update with a minibatch size of
 $1024$. Tuned algorithm-specific parameters (such as $\tau$, PPO's entropy coefficient, and exploration noise
 schedules) were selected through preliminary sweeps conducted strictly on the training towns (Town01, Town03, and
-Town04) without considering the unseen test circuits.
+Town04) without considering the unseen test circuits.}
 
 \subsubsection{Proximal Policy Optimization}
 \begin{itemize}
@@ -838,7 +838,7 @@ intersections leaves shorter road segments with fewer long straights than the fu
 \ref{sec:algorithms_benchmark}, which naturally lowers average speeds and changes the relative speed ranking across
 towns between Table \ref{tab:algorithms_benchmark_results} and Table \ref{tab:perception_comparison}.}
 
-\subsection{DeepLearning-based lane perception}
+\subsection{Estimated Lane Perception from Camera Image Processing}
 \label{sec:perception_backbone}
 
 To transition from ideal ground truth to realistic vision-based control, the pipeline integrates a multi-task perception backbone.
@@ -909,7 +909,7 @@ The benchmark results highlight several critical outcomes:
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.9\textwidth]{figures/perception_comparison.png}
-    \caption{Visual workflow of the DeepLearning-based lane perception and post-processing pipeline: (left) raw
+    \caption{Visual workflow of the estimated perception and camera Image Processing: (left) raw
     multi-task YOLOP segmentation outputs representing drivable area and lane line masks, and (right) final extracted
     centerlane waypoints following morphological skeletonization.}
     \label{fig:perception_comparison}
@@ -1017,30 +1017,30 @@ distribution of these metrics across evaluation episodes is illustrated in Figur
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccc@{}}
 \toprule
 \textbf{Algorithm} & \textbf{Route} & \textbf{Strict} & \textbf{Collisions} & \textbf{Lane Inv.} & \textbf{Avg. Speed} & \textbf{Mean Dev.} & \textbf{P95 Dev.} & \textbf{P99 Dev.} \\
- & \textbf{Comp.} & \textbf{Success} & \textbf{(/ep.)} & \textbf{(/ep.)} & \textbf{(\si{km/h})} & \textbf{(\si{cm})} & \textbf{(\si{cm})} & \textbf{(\si{cm})} \\
+ & \textbf{Comp.} & \textbf{Success} & \textbf{(\si{mean/ep})} & \textbf{(\si{mean/ep})} & \textbf{(\si{km/h})} & \textbf{(\si{cm})} & \textbf{(\si{cm})} & \textbf{(\si{cm})} \\
 \midrule
 \textbf{Town02} & & & & & & & & \\
 \quad DDPG & 75.0\% & 50.0\% & 0.4$\pm$0.9 & 1.5$\pm$2.2 & 34.0$\pm$12.4 & 71.8$\pm$156.1 & 169.1$\pm$259.1 & 186.2$\pm$251.2 \\
 \quad PPO  & 91.7\% & 50.0\% & 0.1$\pm$0.3 & 1.8$\pm$2.4 & \textbf{36.1$\pm$5.7} & 21.7$\pm$42.5 & 65.1$\pm$122.5 & 101.6$\pm$117.9 \\
-\quad SAC  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 32.9$\pm$4.7 & \textbf{7.4$\pm$2.1} & \textbf{24.9$\pm$9.8} & \textbf{46.5$\pm$20.0} \\
+\quad SAC  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 32.9$\pm$4.7 & \textbf{7.4$\pm$2.1} & \textbf{24.9$\pm$9.8} & \textbf{46.5$\pm$20.0} \\
 \quad TD3  & 91.7\% & 66.7\% & 0.1$\pm$0.5 & 1.0$\pm$1.9 & 33.1$\pm$9.8 & 57.3$\pm$189.8 & 103.2$\pm$279.8 & 147.9$\pm$338.8 \\
-\quad PID  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 31.6$\pm$4.4 & 12.5$\pm$4.2 & 63.8$\pm$19.8 & 73.2$\pm$19.5 \\
+\quad PID  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 31.6$\pm$4.4 & 12.5$\pm$4.2 & 63.8$\pm$19.8 & 73.2$\pm$19.5 \\
 \midrule
 \textbf{Town06} & & & & & & & & \\
 \quad DDPG & 87.5\% & 50.0\% & 0.2$\pm$0.5 & 1.7$\pm$2.9 & 59.0$\pm$15.8 & 30.7$\pm$71.7 & 114.6$\pm$315.1 & 132.6$\pm$310.0 \\
-\quad PPO  & \textbf{100.0\%} & 83.3\% & \textbf{0.0$\pm$0.0} & 0.6$\pm$1.7 & 60.2$\pm$5.7 & 8.6$\pm$17.3 & 29.3$\pm$80.0 & 53.4$\pm$142.3 \\
-\quad SAC  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 55.5$\pm$6.2 & \textbf{5.8$\pm$2.2} & \textbf{15.4$\pm$7.5} & \textbf{25.4$\pm$10.7} \\
-\quad TD3  & \textbf{100.0\%} & 75.0\% & \textbf{0.0$\pm$0.0} & 0.7$\pm$1.9 & \textbf{62.2$\pm$7.6} & 7.6$\pm$2.2 & 20.8$\pm$7.5 & 38.4$\pm$21.4 \\
-\quad PID  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 44.0$\pm$1.3 & 9.0$\pm$1.1 & 36.3$\pm$4.0 & 50.1$\pm$1.7 \\
+\quad PPO  & \textbf{100.0\%} & 83.3\% & \textbf{0.0} & 0.6$\pm$1.7 & 60.2$\pm$5.7 & 8.6$\pm$17.3 & 29.3$\pm$80.0 & 53.4$\pm$142.3 \\
+\quad SAC  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 55.5$\pm$6.2 & \textbf{5.8$\pm$2.2} & \textbf{15.4$\pm$7.5} & \textbf{25.4$\pm$10.7} \\
+\quad TD3  & \textbf{100.0\%} & 75.0\% & \textbf{0.0} & 0.7$\pm$1.9 & \textbf{62.2$\pm$7.6} & 7.6$\pm$2.2 & 20.8$\pm$7.5 & 38.4$\pm$21.4 \\
+\quad PID  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 44.0$\pm$1.3 & 9.0$\pm$1.1 & 36.3$\pm$4.0 & 50.1$\pm$1.7 \\
 \midrule
 \textbf{Town10HD} & & & & & & & & \\
-\quad DDPG & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 48.2$\pm$14.7 & 5.4$\pm$1.0 & 13.4$\pm$4.6 & 22.5$\pm$9.0 \\
-\quad PPO  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 51.2$\pm$3.3 & \textbf{5.0$\pm$1.3} & 11.7$\pm$2.9 & \textbf{18.6$\pm$4.9} \\
-\quad SAC  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 48.4$\pm$4.7 & 5.5$\pm$1.7 & 12.5$\pm$5.4 & 19.7$\pm$9.8 \\
-\quad TD3  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{51.8$\pm$3.7} & 6.4$\pm$1.6 & 16.6$\pm$6.3 & 24.0$\pm$8.0 \\
-\quad PID  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 44.6$\pm$9.0 & 5.4$\pm$0.7 & \textbf{11.0$\pm$2.2} & 21.4$\pm$3.8 \\
+\quad DDPG & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 48.2$\pm$14.7 & 5.4$\pm$1.0 & 13.4$\pm$4.6 & 22.5$\pm$9.0 \\
+\quad PPO  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 51.2$\pm$3.3 & \textbf{5.0$\pm$1.3} & 11.7$\pm$2.9 & \textbf{18.6$\pm$4.9} \\
+\quad SAC  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 48.4$\pm$4.7 & 5.5$\pm$1.7 & 12.5$\pm$5.4 & 19.7$\pm$9.8 \\
+\quad TD3  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & \textbf{51.8$\pm$3.7} & 6.4$\pm$1.6 & 16.6$\pm$6.3 & 24.0$\pm$8.0 \\
+\quad PID  & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 44.6$\pm$9.0 & 5.4$\pm$0.7 & \textbf{11.0$\pm$2.2} & 21.4$\pm$3.8 \\
 \bottomrule
-\multicolumn{9}{@{}l@{}}{\scriptsize Note: Metrics are computed over all $N = 24$ episodes per town (including terminated episodes).}
+\multicolumn{9}{@{}p{\linewidth}@{}}{\scriptsize Note: Metrics are computed over all $N = 24$ episodes per town (including terminated episodes).}
 \end{tabular*}
 }
 \end{table}
@@ -1130,21 +1130,23 @@ runs.}
 
 \begin{table}[htbp]
 \centering
-\caption{\textcolor{red}{Impact of Survivor Bias in Phase~1: All-Episode vs.\ Completed-Only Lateral Deviation ($\text{Mean} \pm \text{SD}$, \si{cm}) for Configurations with Route Completion $< 100\%$ ($N = 24$ episodes per town).}}
+\caption{\textcolor{red}{Survivor Bias in Phase~1: All-Episode vs.\ Completed-Only Deviation (\si{cm}, $N = 24$).}}
 \label{tab:survivor_bias}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
 {\color{red}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llccccc@{}}
 \toprule
-\textbf{Town} & \textbf{Algorithm} & \textbf{Route Comp.} & \textbf{All-Ep. Mean} & \textbf{Comp.-Only Mean} & \textbf{All-Ep. P99} & \textbf{Comp.-Only P99} \\
+ & & & \multicolumn{2}{c}{\textbf{Mean Dev. (\si{cm})}} & \multicolumn{2}{c}{\textbf{P99 Dev. (\si{cm})}} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+\textbf{Town} & \textbf{Algorithm} & \textbf{Route Comp.} & \textbf{All Runs} & \textbf{Completed} & \textbf{All Runs} & \textbf{Completed} \\
 \midrule
 Town02 & DDPG & 75.0\% & 71.8$\pm$156.1 & 9.7$\pm$2.1  & 186.2$\pm$251.2 & 57.3$\pm$21.6 \\
 Town02 & PPO  & 91.7\% & 21.7$\pm$42.5  & 9.8$\pm$13.9 & 101.6$\pm$117.9 & 72.7$\pm$68.8 \\
 Town02 & TD3  & 91.7\% & 57.3$\pm$189.8 & 10.1$\pm$1.9 & 147.9$\pm$338.8 & 65.7$\pm$27.8 \\
 Town06 & DDPG & 87.5\% & 30.7$\pm$71.7  & 6.2$\pm$1.6  & 132.6$\pm$310.0 & 39.5$\pm$19.1 \\
 \bottomrule
-\multicolumn{7}{@{}l@{}}{\scriptsize Note: Algorithms with 100\% Route Completion (SAC, PID, and all Town10HD runs) have identical all-episode and completed-only metrics.}
+\multicolumn{7}{@{}p{\linewidth}@{}}{\scriptsize Note: Excludes setups with 100\% route completion, whose all-episode and completed-only metrics are identical. Reported as $\text{Mean} \pm \text{SD}$.}
 \end{tabular*}
 }
 \end{table}
@@ -1237,8 +1239,7 @@ lateral deviation stratified into four instantaneous velocity brackets.}
 
 \begin{table}[htbp]
 \centering
-\caption{\red{Pooled Control Smoothness and Speed-Matched Lateral Deviation across All 288 DRL Phase 1 Runs ($N = 72$
-episodes per DRL algorithm, i.e., $24$ runs $\times$ $3$ towns; $\text{Mean} \pm \text{SD}$).}}
+\caption{\textcolor{red}{Pooled Control Smoothness and Speed-Matched Lateral Deviation across All 288 DRL Phase 1 Runs ($N = 72$ episodes per DRL algorithm, i.e., $24$ runs $\times$ $3$ towns; $\text{Mean} \pm \text{SD}$).}}
 \label{tab:smoothness_speed_matched}
 \scriptsize
 \setlength{\tabcolsep}{2pt}
@@ -1336,33 +1337,33 @@ The quantitative comparative results of these training setups across the three e
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccc@{}}
 \toprule
 \textbf{Configuration} & \textbf{Route} & \textbf{Strict} & \textbf{Collisions} & \textbf{Lane Inv.} & \textbf{Avg. Speed} & \textbf{Mean Dev.} \\
- & \textbf{Comp.} & \textbf{Success} & \textbf{(/ep.)} & \textbf{(/ep.)} & \textbf{(\si{km/h})} & \textbf{(\si{cm})} \\
+ & \textbf{Comp.} & \textbf{Success} & \textbf{(\si{mean/ep})} & \textbf{(\si{mean/ep})} & \textbf{(\si{km/h})} & \textbf{(\si{cm})} \\
 \midrule
 \textbf{Town02} & & & & & & \\
-\quad Full (Baseline) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 32.9$\pm$4.7 & 7.4$\pm$2.1 \\ % TODO: update to N=10
+\quad Full (Baseline) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 32.9$\pm$4.7 & 7.4$\pm$2.1 \\ % TODO: update to N=10
 \quad Setup 1 (Abl. A) & 30.0\% & 20.0\% & 0.8$\pm$0.6 & 1.2$\pm$1.4 & 17.3$\pm$9.5 & 166.8$\pm$214.3 \\
 \quad Setup 2 (Abl. B) & 80.0\% & 40.0\% & 0.2$\pm$0.4 & 2.5$\pm$3.2 & 17.6$\pm$7.9 & 80.9$\pm$40.4 \\
-\quad Setup 3 (Abl. C) & \textbf{100.0\%} & 90.0\% & \textbf{0.0$\pm$0.0} & 0.1$\pm$0.3 & 34.3$\pm$0.3 & \textbf{6.8$\pm$0.9} \\
+\quad Setup 3 (Abl. C) & \textbf{100.0\%} & 90.0\% & \textbf{0.0} & 0.1$\pm$0.3 & 34.3$\pm$0.3 & \textbf{6.8$\pm$0.9} \\
 \quad Setup 4 (Abl. D) & 20.0\% & 20.0\% & 0.8$\pm$0.4 & 2.1$\pm$2.3 & 16.5$\pm$11.3 & 134.5$\pm$87.2 \\
-\quad Setup 5 (Abl. E) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{37.1$\pm$0.8} & 7.0$\pm$0.4 \\
+\quad Setup 5 (Abl. E) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & \textbf{37.1$\pm$0.8} & 7.0$\pm$0.4 \\
 \midrule
 \textbf{Town06} & & & & & & \\
-\quad Full (Baseline) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 55.5$\pm$6.2 & 5.8$\pm$2.2 \\ % TODO: update to N=10
-\quad Setup 1 (Abl. A) & \textbf{100.0\%} & 0.0\% & \textbf{0.0$\pm$0.0} & 24.9$\pm$18.5 & 53.0$\pm$0.7 & 26.0$\pm$7.4 \\
-\quad Setup 2 (Abl. B) & \textbf{100.0\%} & 80.0\% & \textbf{0.0$\pm$0.0} & 0.4$\pm$0.8 & 61.1$\pm$8.7 & 9.9$\pm$14.1 \\
+\quad Full (Baseline) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 55.5$\pm$6.2 & 5.8$\pm$2.2 \\ % TODO: update to N=10
+\quad Setup 1 (Abl. A) & \textbf{100.0\%} & 0.0\% & \textbf{0.0} & 24.9$\pm$18.5 & 53.0$\pm$0.7 & 26.0$\pm$7.4 \\
+\quad Setup 2 (Abl. B) & \textbf{100.0\%} & 80.0\% & \textbf{0.0} & 0.4$\pm$0.8 & 61.1$\pm$8.7 & 9.9$\pm$14.1 \\
 \quad Setup 3 (Abl. C) & 80.0\% & 0.0\% & 0.2$\pm$0.4 & 8.7$\pm$3.9 & 57.8$\pm$6.8 & 42.8$\pm$43.5 \\
 \quad Setup 4 (Abl. D) & 20.0\% & 20.0\% & 0.9$\pm$0.6 & 1.4$\pm$2.5 & 38.0$\pm$14.0 & 190.1$\pm$313.9 \\
-\quad Setup 5 (Abl. E) & \textbf{100.0\%} & 80.0\% & \textbf{0.0$\pm$0.0} & 0.3$\pm$0.7 & \textbf{62.0$\pm$2.4} & \textbf{4.5$\pm$0.3} \\
+\quad Setup 5 (Abl. E) & \textbf{100.0\%} & 80.0\% & \textbf{0.0} & 0.3$\pm$0.7 & \textbf{62.0$\pm$2.4} & \textbf{4.5$\pm$0.3} \\
 \midrule
 \textbf{Town10HD} & & & & & & \\
-\quad Full (Baseline) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 48.4$\pm$4.7 & 5.5$\pm$1.7 \\ % TODO: update to N=10
+\quad Full (Baseline) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 48.4$\pm$4.7 & 5.5$\pm$1.7 \\ % TODO: update to N=10
 \quad Setup 1 (Abl. A) & 60.0\% & 50.0\% & 0.6$\pm$0.8 & 4.1$\pm$8.3 & 27.9$\pm$10.9 & 41.1$\pm$37.6 \\
-\quad Setup 2 (Abl. B) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{57.6$\pm$6.7} & 8.1$\pm$3.0 \\
-\quad Setup 3 (Abl. C) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 42.9$\pm$3.1 & 6.8$\pm$0.5 \\
-\quad Setup 4 (Abl. D) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 48.8$\pm$2.7 & 5.5$\pm$0.7 \\
-\quad Setup 5 (Abl. E) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 51.9$\pm$1.3 & \textbf{5.4$\pm$0.3} \\
+\quad Setup 2 (Abl. B) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & \textbf{57.6$\pm$6.7} & 8.1$\pm$3.0 \\
+\quad Setup 3 (Abl. C) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 42.9$\pm$3.1 & 6.8$\pm$0.5 \\
+\quad Setup 4 (Abl. D) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 48.8$\pm$2.7 & 5.5$\pm$0.7 \\
+\quad Setup 5 (Abl. E) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 51.9$\pm$1.3 & \textbf{5.4$\pm$0.3} \\
 \bottomrule
-\multicolumn{7}{@{}l@{}}{\scriptsize Note: Metrics are computed over all $N = 10$ episodes per town (including terminated episodes).}
+\multicolumn{7}{@{}p{\linewidth}@{}}{\scriptsize Note: Metrics are computed over all $N = 10$ episodes per town (including terminated episodes.}
 \end{tabular*}
 }
 \end{table}
@@ -1424,7 +1425,7 @@ even when starting from rest.
     \label{fig:ablationlaneinvasionsboxplot}
 \end{figure}
 
-\subsection{Impact of DL-based Lane Perception vs. Ground-Truth Perception}
+\subsection{Impact of Estimated Perception vs. Ideal Perception}
 \label{sec:perception_comparison}
 
 Following the establishment of the performance baseline using ground-truth data, this section evaluates the impact of realistic
@@ -1459,27 +1460,27 @@ of perception noise.}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccccc@{}}
 \toprule
 \textbf{Policy} & \textbf{Route} & \textbf{Strict} & \textbf{Collisions} & \textbf{Lane Inv.} & \textbf{Avg. Speed} & \textbf{Max. Speed} & \textbf{Mean Dev.} \\
- & \textbf{Comp.} & \textbf{Success} & \textbf{(/ep.)} & \textbf{(/ep.)} & \textbf{(\si{km/h})} & \textbf{(\si{km/h})} & \textbf{(\si{cm})} \\
+ & \textbf{Comp.} & \textbf{Success} & \textbf{(\si{mean/ep})} & \textbf{(\si{mean/ep})} & \textbf{(\si{km/h})} & \textbf{(\si{km/h})} & \textbf{(\si{cm})} \\
 \midrule
 \textbf{Town02} & & & & & & & \\
-\quad gt\_sac    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 27.5$\pm$13.0 & 83.9$\pm$1.4 & 26.4$\pm$2.4 \\
-\quad yolop\_sac & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 31.7$\pm$1.4 & 45.2$\pm$1.8 & 21.7$\pm$1.0 \\
-\quad gt\_pid    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{42.0$\pm$2.8} & \textbf{86.8$\pm$0.3} & \textbf{6.4$\pm$0.3} \\
+\quad gt\_sac    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 27.5$\pm$13.0 & 83.9$\pm$1.4 & 26.4$\pm$2.4 \\
+\quad yolop\_sac & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 31.7$\pm$1.4 & 45.2$\pm$1.8 & 21.7$\pm$1.0 \\
+\quad gt\_pid    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & \textbf{42.0$\pm$2.8} & \textbf{86.8$\pm$0.3} & \textbf{6.4$\pm$0.3} \\
 \quad yolop\_pid & 3.3\% & 0.0\% & 1.5$\pm$0.7 & 1.4$\pm$0.5 & 29.1$\pm$14.8 & 85.6$\pm$4.2 & 94.5$\pm$55.2 \\
 \midrule
 \textbf{Town06} & & & & & & & \\
-\quad gt\_sac    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 27.1$\pm$3.2 & 75.6$\pm$3.4 & 25.2$\pm$1.3 \\
-\quad yolop\_sac & \textbf{100.0\%} & 93.3\% & \textbf{0.0$\pm$0.0} & 0.1$\pm$0.6 & 24.1$\pm$2.8 & 43.4$\pm$5.0 & 18.8$\pm$5.6 \\
-\quad gt\_pid    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{37.1$\pm$2.8} & \textbf{82.3$\pm$4.6} & \textbf{9.9$\pm$1.6} \\
+\quad gt\_sac    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 27.1$\pm$3.2 & 75.6$\pm$3.4 & 25.2$\pm$1.3 \\
+\quad yolop\_sac & \textbf{100.0\%} & 93.3\% & \textbf{0.0} & 0.1$\pm$0.6 & 24.1$\pm$2.8 & 43.4$\pm$5.0 & 18.8$\pm$5.6 \\
+\quad gt\_pid    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & \textbf{37.1$\pm$2.8} & \textbf{82.3$\pm$4.6} & \textbf{9.9$\pm$1.6} \\
 \quad yolop\_pid & 70.0\% & 46.7\% & 0.3$\pm$0.5 & 1.0$\pm$1.1 & 33.4$\pm$10.4 & 81.0$\pm$3.3 & 111.8$\pm$151.5 \\
 \midrule
 \textbf{Town10HD} & & & & & & & \\
-\quad gt\_sac    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 36.2$\pm$6.8 & 81.0$\pm$1.3 & 18.1$\pm$0.9 \\
-\quad yolop\_sac & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 32.4$\pm$0.8 & 45.3$\pm$3.1 & 11.4$\pm$1.6 \\
-\quad gt\_pid    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 56.8$\pm$8.3 & \textbf{87.0$\pm$0.2} & \textbf{11.3$\pm$2.8} \\
+\quad gt\_sac    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 36.2$\pm$6.8 & 81.0$\pm$1.3 & 18.1$\pm$0.9 \\
+\quad yolop\_sac & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 32.4$\pm$0.8 & 45.3$\pm$3.1 & 11.4$\pm$1.6 \\
+\quad gt\_pid    & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{0.0} & \textbf{0.0} & 56.8$\pm$8.3 & \textbf{87.0$\pm$0.2} & \textbf{11.3$\pm$2.8} \\
 \quad yolop\_pid & 93.3\% & 90.0\% & 0.1$\pm$0.3 & 0.4$\pm$1.3 & \textbf{57.8$\pm$12.7} & 84.0$\pm$11.2 & 41.6$\pm$102.5 \\
 \bottomrule
-\multicolumn{8}{@{}l@{}}{\scriptsize Note: Metrics are computed over all $N = 30$ episodes per town (including terminated episodes).}
+\multicolumn{8}{@{}p{\linewidth}@{}}{\scriptsize Note: Metrics are computed over all $N = 30$ episodes per town (including terminated episodes).}
 \end{tabular*}
 }
 \end{table}
@@ -1551,7 +1552,7 @@ capable, autonomous lane-following behavior.
 \textcolor{red}{\textbf{Classical Baseline under Vision Noise (\texttt{gt\_pid} vs.\ \texttt{yolop\_pid}):} To test
 whether a classical controller can match SAC's resilience under realistic perception, Table~\ref{tab:perception_comparison}
 also reports the tuned Pure Pursuit-PID controller on the same intersection-free routes, consuming the exact same 2D image-plane waypoints as SAC and back-projecting them to 3D via flat-ground homography. While this projection works cleanly on noise-free ground-truth waypoints (\texttt{gt\_pid} achieves 100.0\% strict success, 90/90, across all three towns, confirming that its gains remain well-tuned on the pruned segments), perspective-to-ground back-projection amplifies frame-to-frame YOLOP image-plane jitter into large 3D lookahead errors (\texttt{yolop\_pid}), compounding the steering oscillations. 
-Under live estimated perception, \texttt{yolop\_pid} degrades substantially: overall route completion falls to 55.6\%
+Under estimated perception, \texttt{yolop\_pid} degrades substantially: overall route completion falls to 55.6\%
 (50/90) and strict success to 45.6\% (41/90), dropping to 0.0\% strict success in sharp-curve Town02 (3.3\% route
 completion, 1/30; 1.5 collisions/ep.) and falling to 46.7\% strict success in Town06 (70.0\% completion) and 90.0\% in
 Town10HD (93.3\% completion). Because fixed-gain Pure Pursuit tracks a single lookahead target directly without
@@ -1578,8 +1579,8 @@ heavy-rain occlusions.}
 The main scientific finding of this work is that a decoupled, modular autonomous driving architecture, combining a
 maximum-entropy off-policy controller (SAC) with a unified 2D image-projected waypoint state space, enables
 \red{continuous, speed-adaptive lane-following control} that remains resilient under realistic visual perception noise.
-Maintaining an identical image-plane observation space across ideal ground-truth perception and live camera-based
-perception isolates and quantifies the specific impact of visual uncertainty on control stability and speed tracking.
+Maintaining an identical image-plane observation space across ideal ground-truth perception and estimated perception from
+camera image isolates and quantifies the specific impact of visual uncertainty on control stability and speed tracking.
 
 The empirical findings address the three research questions as follows:
 
@@ -1600,7 +1601,7 @@ The empirical findings address the three research questions as follows:
     which prevents lane drift and builds off-center recovery behavior, and \textit{Abrupt Curve Exposure (Feature D)},
     which is essential for navigating sharp 90-degree turns safely. Features B, C, and E provide secondary balance
     between cruising speed and cornering margins.}
-    \item \textbf{Impact of Estimated Perception (RQ3):} Transitioning from ideal ground truth to live camera-based
+    \item \textbf{Impact of Estimated Perception (RQ3):} Transitioning from ideal ground truth to camera-based
     perception introduces unavoidable jitter in the extracted 2D waypoints. Closed-loop evaluation \red{over the
     intersection-filtered evaluation segments} confirms that the vision-based SAC policy (\texttt{yolop\_sac}) avoids
     collisions entirely, maintaining \red{100.0\% route completion and 97.8\% strict success} across all unseen towns.
@@ -1613,7 +1614,7 @@ The empirical findings address the three research questions as follows:
         \texttt{yolop\_sac} maintains tight lane centering across all unseen circuits, incurring only isolated lane
         invasions on the complex Town06 turnaround loop.
         \item \textcolor{red}{\textit{DRL resilience over classical control under vision noise:} Although the tuned
-        Pure Pursuit-PID baseline matches SAC's 100.0\% strict success under ideal perception, switching to live
+        Pure Pursuit-PID baseline matches SAC's 100.0\% strict success under ideal perception, switching to
         estimated waypoints causes \texttt{yolop\_pid} to drop sharply to 55.6\% route completion and 45.6\% strict
         success, failing completely on sharp-curve Town02. Noise-aware DRL training with temporal observation stacking
         thus provides resilience to visual jitter that fixed-gain geometric control lacks.}
