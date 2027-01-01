@@ -224,7 +224,7 @@ def main():
                 with open('orientation_flag.txt', 'w') as f:
                     f.write('0')
 
-        environment.launch_env(world, random_spawn_point=app_configuration.experiment_random_spawn_point, carla_simulator=True, config_spawn_point=sp)
+        environment.launch_env(world, random_spawn_point=app_configuration.experiment_random_spawn_point, carla_simulator=True)
     else:
         environment.launch_env(world, random_spawn_point=app_configuration.experiment_random_spawn_point, carla_simulator=True)
     fixed_orientation = None

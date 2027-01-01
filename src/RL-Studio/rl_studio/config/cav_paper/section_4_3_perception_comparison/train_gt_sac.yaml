@@ -15,7 +15,7 @@
 # ==============================================================================
 
 settings:
-  mode: training
+  mode: retraining
   task: follow_lane_carla
   algorithm: sac
   simulator: carla
@@ -34,22 +34,30 @@ settings:
   use_bev_metric_obs: false
   master_used_drivable_fallback: false
   camera_fov: 110
-  use_aligned_yolop_camera: true
+  camera_width: 1280
+  camera_height: 720
+  camera_x: -2.0
+  camera_y: 0.0
+  camera_z: 3.0
+  camera_pitch: -3.0
+  camera_yaw: 0.0
+  camera_roll: 0.0
   rewards: followline_center
+#  v_goal_planner: "curves_aware"
   v_goal_planner: "default"
-  # v_goal_planner: "conservative"
-#  reward_mode: "default"
-  reward_mode: "gaussian_legacy"
+#  reward_mode: "curve_barrier"
+  reward_mode: "default"
   show_telemetry: false
   framework: baselines
   total_episodes: 500000
+  town_switch_interval: 20
   training_time: 72
   models_dir: "./checkpoints"
   recorder_carla_dir: "./recorders"
   logs_dir: "./logs"
   metrics_dir: "./metrics"
   force_centered_centers: false
-  delay_compensation: true
+  center_is_current: false
   steps_to_decrease: 1000
   entropy_factor: 0
   net_arch: [ 128, 128, 128, 128, 128 ]
@@ -63,9 +71,10 @@ settings:
   decrease_min: 0.003
   reward_params:
     function: pow
-    punish_zig_zag_value: 0.5
+    punish_zig_zag_value: 5
+    punish_lateral_velocity: 0
     punish_deviation: 20
-    punish_braking: 2
+    punish_braking: 0
     punish_ineffective_vel: 1
     beta_1: 0
 
@@ -79,7 +88,7 @@ ros:
 
 algorithm:
   sac:
-    gamma: 0.90
+    gamma: 0.99
     std_dev: 0.15
     tau: 0.002
     episodes_update: 0
@@ -124,19 +133,19 @@ rewards:
 
 retraining:
   sac:
-    retrain_sac_tf_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/sac/follow_lane_sac_auto_carla_baselines/20261214-222612/best_model.zip
+    retrain_sac_tf_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_based_model_speed_rad.zip
 
 carla_environments:
   follow_lane:
     env_name: CarlaEnv-v0
-    town: [Town01, Town04]
+    town: [ Town01, Town01, town03, Town04 ]
     car: model1
     weather: ClearNoon
     traffic_pedestrians: False
     city_lights: False
     car_lights: False
     save_episodes: 5
-    save_every_step: 100
+    save_every_step: 1000
     init_pose:
     goal_pose:
     filter: vehicle.*
@@ -144,14 +153,14 @@ carla_environments:
     rolename: "hero"
     gamma: 2.2
     sync: True
-    detection_mode: carla_perfect_center
+    detection_mode: carla_perfect_like_yolop
     fixed_delta_seconds: 0.1
     async_forced_delta_seconds: 0
     reset_threshold: 0.3
     alternate_pose: True
     estimated_steps:
       Town01: 200
-      Town04: 200
+      Town04: 300
       Town03: 150
     spawn_points:
       Town04:
@@ -171,8 +180,8 @@ carla_environments:
         ]
       Town03:
         [
-          [124.700043, 59.006218, 0.275307, 0.000000, 0.000000, 179.852554],
-          [124.700043, 62.006218, 0.275307, 0.000000, 0.000000, 179.852554]
+          [104.700043, 59.006218, 0.275307, 0.000000, 0.000000, 179.852554],
+          [104.700043, 63.006218, 0.275307, 0.000000, 0.000000, 179.852554]
         ]
     waypoints_meters: 5
     waypoints_init: 839

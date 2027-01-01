@@ -51,12 +51,20 @@ def load_common_env_params(environment, config):
     environment["min_action_delay"] = config["settings"].get("min_action_delay", 0.0)
     environment["max_action_delay"] = config["settings"].get("max_action_delay", 0.0)
     environment["town_switch_interval"] = config["settings"].get("town_switch_interval", 5)
+    environment["center_is_current"] = config["settings"].get("center_is_current", False)
     environment["postprocessing_strategy"] = config["settings"].get(
         "postprocessing_strategy",
         config.get(v_env_set, {}).get(v_env, {}).get("postprocessing_strategy", "yolop")
     )
-    environment["camera_fov"] = config["settings"].get("camera_fov", 120)
-    environment["use_aligned_yolop_camera"] = config["settings"].get("use_aligned_yolop_camera", False)
+    environment["camera_fov"] = config["settings"].get("camera_fov", 90)
+    environment["camera_width"] = config["settings"].get("camera_width", 640)
+    environment["camera_height"] = config["settings"].get("camera_height", 512)
+    environment["camera_x"] = config["settings"].get("camera_x", -2.0)
+    environment["camera_y"] = config["settings"].get("camera_y", 0.0)
+    environment["camera_z"] = config["settings"].get("camera_z", 3.0)
+    environment["camera_pitch"] = config["settings"].get("camera_pitch", -3.0)
+    environment["camera_yaw"] = config["settings"].get("camera_yaw", 0.0)
+    environment["camera_roll"] = config["settings"].get("camera_roll", 0.0)
 
     # JSRL Guide Policy parameters
     environment["master_used_drivable_fallback"] = config["settings"].get(
@@ -312,7 +320,11 @@ class LoadGlobalParams:
         self.framework = config["settings"]["framework"]
         self.env_name = config["settings"]["env"]
         models_algo = "sac" if self.algorithm == "sac_jsrl" else self.algorithm
-        self.models_dir = f"{config['settings']['models_dir']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}"
+
+        self.environment_set = config["settings"]["environment_set"]
+        strategy = config[self.environment_set][self.env_name].get("postprocessing_strategy", config[self.environment_set][self.env_name].get("detection_mode", "yolop_v1"))
+
+        self.models_dir = f"{config['settings']['models_dir']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}/{strategy}"
         self.logs_tensorboard_dir = f"{config['settings']['logs_dir']}/{config['settings']['mode']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}/TensorBoard"
         self.logs_dir = f"{config['settings']['logs_dir']}/{config['settings']['mode']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}/logs"
         self.metrics_data_dir = f"{config['settings']['metrics_dir']}/{config['settings']['mode']}/{models_algo}/{self.env_name}_{models_algo}_{config['settings']['agent']}_{config['settings']['framework']}/data"

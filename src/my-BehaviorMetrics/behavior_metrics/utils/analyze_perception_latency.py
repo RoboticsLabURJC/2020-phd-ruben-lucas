@@ -1,31 +1,54 @@
 #!/usr/bin/env python3
-"""Compute perception pipeline latency timings and percentiles from a JSON metrics log."""
+"""Compute perception pipeline latency timings and percentiles from JSON metrics log(s)."""
 
 import argparse
+import glob
 import json
+import os
 
 import numpy as np
 
 
-def print_latency_from_json(json_path):
-    """Compute Table 3 latency breakdown (Mean, Median, P95, P99) from JSON log."""
-    with open(json_path, "r") as f:
-        records = json.load(f)
-    if not records:
-        print(f"No latency records found in {json_path}.")
-        return
-    # Skip first 5 warmup frames if enough frames exist
-    data = records[5:] if len(records) > 20 else records
-    fields = [
-        ("Multi-Task YOLOP Inference", "yolop_inference_ms"),
-        ("Lane Marking Post-Processing (LinesPost)", "lines_post_ms"),
-        ("Drivable Area Post-Processing (DrivablePost)", "drivable_post_ms"),
-        ("Centerlane & Boundary Coordinate Extraction", "centerlane_extraction_ms"),
-        ("SAC Policy Inference", "sac_inference_ms"),
-        ("ROS Communication & State Normalization", "ros_and_norm_ms"),
-        ("Total Perception-Action Latency", "total_latency_ms"),
-    ]
-    print(f"## Table 3 / Section 3.5: Latency Percentiles (N={len(data)} frames from {json_path})")
+def load_records(paths, recursive=False):
+    """Load and concatenate records from one or more JSON files or directories."""
+    json_files = []
+    for path in paths:
+        if os.path.isdir(path):
+            pattern = os.path.join(path, "**", "*.json") if recursive else os.path.join(path, "*.json")
+            found = sorted(glob.glob(pattern, recursive=recursive))
+            if not found:
+                print(f"Warning: No .json files found in {path}")
+            json_files.extend(found)
+        elif os.path.isfile(path):
+            json_files.append(path)
+        else:
+            print(f"Warning: Path not found: {path}")
+
+    all_data = []
+    valid_files = []
+    for jf in json_files:
+        try:
+            with open(jf, "r") as f:
+                records = json.load(f)
+        except (json.JSONDecodeError, OSError) as e:
+            print(f"Warning: Skipping {jf} ({e})")
+            continue
+
+        if not isinstance(records, list) or not records:
+            print(f"Warning: No latency records found in {jf}.")
+            continue
+
+        # Skip first 5 warmup frames per run if enough frames exist
+        data = records[5:] if len(records) > 20 else records
+        all_data.extend(data)
+        valid_files.append(jf)
+
+    return all_data, valid_files
+
+
+def print_table(title, fields, data):
+    """Print a Markdown latency table for the given fields."""
+    print(title)
     print("| Pipeline Component | Mean (ms) | Median (ms) | P95 (ms) | P99 (ms) |")
     print("| :--- | :---: | :---: | :---: | :---: |")
     for label, key in fields:
@@ -38,6 +61,30 @@ def print_latency_from_json(json_path):
         )
     print()
 
+
+def print_latency_from_jsons(paths, recursive=False):
+    """Compute Table 3 latency breakdown (Mean, Median, P95, P99) from JSON log(s)."""
+    data, valid_files = load_records(paths, recursive=recursive)
+    if not data:
+        print("No valid latency records found.")
+        return
+
+    fields = [
+        ("Multi-Task YOLOP Inference", "yolop_inference_ms"),
+        ("Lane Marking Post-Processing (LinesPost)", "lines_post_ms"),
+        ("Drivable Area Post-Processing (DrivablePost)", "drivable_post_ms"),
+        ("Centerlane & Boundary Coordinate Extraction", "centerlane_extraction_ms"),
+        ("SAC Policy Inference", "sac_inference_ms"),
+        ("ROS Communication & State Normalization", "ros_and_norm_ms"),
+        ("Total Perception-Action Latency", "total_latency_ms"),
+    ]
+    source_desc = valid_files[0] if len(valid_files) == 1 else f"{len(valid_files)} JSON files"
+    print_table(
+        f"## Table 3 / Section 3.5: Latency Percentiles (N={len(data)} frames from {source_desc})",
+        fields,
+        data,
+    )
+
     breakdown_fields = [
         ("Pre-wait Overhead", "pre_wait_overhead_ms"),
         ("Wait CARLA Tick / Queue", "wait_carla_tick_ms"),
@@ -48,19 +95,12 @@ def print_latency_from_json(json_path):
         ("State Normalization", "state_norm_ms"),
         ("CARLA apply_control()", "apply_control_ms"),
     ]
-    if any(k in data[0] for _, k in breakdown_fields):
-        print(f"## ROS & Normalization Breakdown (N={len(data)} frames)")
-        print("| Sub-Component | Mean (ms) | Median (ms) | P95 (ms) | P99 (ms) |")
-        print("| :--- | :---: | :---: | :---: | :---: |")
-        for label, key in breakdown_fields:
-            arr = np.array([r[key] for r in data if key in r], dtype=float)
-            if len(arr) == 0:
-                continue
-            print(
-                f"| {label} | {np.mean(arr):.2f} | {np.median(arr):.2f} | "
-                f"{np.percentile(arr, 95):.2f} | {np.percentile(arr, 99):.2f} |"
-            )
-        print()
+    if any(k in r for r in data for _, k in breakdown_fields):
+        print_table(
+            f"## ROS & Normalization Breakdown (N={len(data)} frames)",
+            breakdown_fields,
+            data,
+        )
 
 
 def print_latency_from_tensorboard(tb_dir):
@@ -103,12 +143,17 @@ def print_latency_from_tensorboard(tb_dir):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Calculate perception pipeline timings and percentiles from a JSON metrics log."
+        description="Calculate perception pipeline timings and percentiles from JSON metrics log(s)."
     )
     parser.add_argument(
-        "json_path",
-        nargs="?",
-        help="Path to the JSON latency log (e.g., from brain_carla_sac_benchmark_yolop_stacked.py).",
+        "paths",
+        nargs="*",
+        help="Path(s) to JSON latency log(s) or directories containing JSON logs.",
+    )
+    parser.add_argument(
+        "-r", "--recursive",
+        action="store_true",
+        help="Recursively search for .json files inside provided directories.",
     )
     parser.add_argument(
         "--tensorboard-dir",
@@ -117,11 +162,11 @@ def main():
     )
     args = parser.parse_args()
 
-    if not args.json_path and not args.tensorboard_dir:
-        parser.error("Provide a latency JSON path (or --tensorboard-dir).")
+    if not args.paths and not args.tensorboard_dir:
+        parser.error("Provide at least one JSON file/directory path (or --tensorboard-dir).")
 
-    if args.json_path:
-        print_latency_from_json(args.json_path)
+    if args.paths:
+        print_latency_from_jsons(args.paths, recursive=args.recursive)
     if args.tensorboard_dir:
         print_latency_from_tensorboard(args.tensorboard_dir)
 

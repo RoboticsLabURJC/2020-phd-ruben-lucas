@@ -1233,20 +1233,20 @@ def get_aggregated_experiments_list(experiments_starting_time, path='./'):
     else:
         result.index = ['default'] * len(result)
         
-    if 'collisions' in result.columns:
-        collision_mask = result['collisions'] > 0
-        columns_to_clear = [
-            'position_deviation_mean', 'position_deviation_max', 'effective_completed_distance', 
-            'suddenness_distance_control_commands', 'suddenness_distance_throttle', 
-            'suddenness_distance_steer', 'suddenness_distance_brake_command',
-            'suddenness_distance_control_command_per_km', 'suddenness_distance_throttle_per_km',
-            'suddenness_distance_steer_per_km', 'suddenness_distance_brake_command_per_km',
-            'completed_distance', 'average_speed', 'position_deviation_mean_per_km',
-            'suddenness_distance_speed', 'suddenness_distance_speed_per_km'
-        ]
-        for col in columns_to_clear:
-            if col in result.columns:
-                result.loc[collision_mask, col] = float("nan")
+    # if 'collisions' in result.columns:
+    #     collision_mask = result['collisions'] > 0
+    #     columns_to_clear = [
+    #         'position_deviation_mean', 'position_deviation_max', 'effective_completed_distance', 
+    #         'suddenness_distance_control_commands', 'suddenness_distance_throttle', 
+    #         'suddenness_distance_steer', 'suddenness_distance_brake_command',
+    #         'suddenness_distance_control_command_per_km', 'suddenness_distance_throttle_per_km',
+    #         'suddenness_distance_steer_per_km', 'suddenness_distance_brake_command_per_km',
+    #         'completed_distance', 'average_speed', 'position_deviation_mean_per_km',
+    #         'suddenness_distance_speed', 'suddenness_distance_speed_per_km'
+    #     ]
+    #     for col in columns_to_clear:
+    #         if col in result.columns:
+    #             result.loc[collision_mask, col] = float("nan")
 
     return result
 
@@ -1789,8 +1789,8 @@ def get_all_experiments_aggregated_metrics_boxplot(result, experiments_starting_
                                 ]
                         
                         # Filter out collided runs for deviation metrics (both histogram and cdf)
-                        if 'deviation' in metricname and 'collisions' in sub_df.columns:
-                            sub_df = sub_df[sub_df['collisions'] == 0]
+                        # if 'deviation' in metricname and 'collisions' in sub_df.columns:
+                        #     sub_df = sub_df[sub_df['collisions'] == 0]
                             
                         filtered_sublist = sub_df[metricname].tolist()
                         
@@ -1977,7 +1977,23 @@ def get_all_experiments_aggregated_metrics_boxplot(result, experiments_starting_
 
             # --- Adjust y-axis limits ---
             max_value = result[metricname].max()
-            if max_value > 0:
+            if metricname == 'position_deviation_mean' and max_value > 0:
+                from matplotlib.ticker import FixedLocator, FuncFormatter
+                positive_vals = result[metricname][result[metricname] > 0]
+                if not positive_vals.empty:
+                    y_min = max(0.01, positive_vals.min() * 0.8)
+                    y_max = max_value * 1.4
+                    candidate_ticks = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20]
+                    ticks = [t for t in candidate_ticks if y_min <= t <= y_max]
+                    for ax in axes:
+                        ax.set_yscale('log')
+                        ax.set_ylim(y_min, y_max)
+                        if ticks:
+                            ax.yaxis.set_major_locator(FixedLocator(ticks))
+                            ax.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:g}"))
+                        ax.grid(True, which='both', linestyle='--', alpha=0.4)
+                    axes[0].set_ylabel('Mean Position Deviation (m, log scale)', fontsize=30)
+            elif max_value > 0:
                 for ax in axes:
                     ax.set_ylim(0, max_value + max_value * 0.1)
 

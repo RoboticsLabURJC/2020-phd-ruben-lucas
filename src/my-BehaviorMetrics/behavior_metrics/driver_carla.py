@@ -393,7 +393,7 @@ def main():
                 except Exception:
                     sp = None
 
-            environment.launch_env(world, random_spawn_point=app_configuration.experiment_random_spawn_point, carla_simulator=True, config_spawn_point=sp)
+            environment.launch_env(world, random_spawn_point=app_configuration.experiment_random_spawn_point, carla_simulator=True)
             intersections = getattr(app_configuration, 'intersections', False)
             controller = ControllerCarla(custom_spawn_point=sp, intersections=intersections)
             traffic_manager = TrafficManager(app_configuration.number_of_vehicle, 

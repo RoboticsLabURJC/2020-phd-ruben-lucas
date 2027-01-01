@@ -27,12 +27,14 @@ class AutoCarlaRewards:
         is_out=None,
         has_crashed=None,
         reward_mode: str = "default",
+        prev_center_distance: float = None,
+        lane_alignment: float = 1.0,
         **kwargs,
     ):
         """
         Canonical Follow-Lane reward (used directly by base/S2R environments and
         inherited as the foundation for ACC and SOTA-ACC rewards).
-        Supports reward_mode: 'default', 'gaussian_legacy', 'hybrid_sigma25'.
+        Supports reward_mode: 'default' (MTAP paper Section 3.2.3), 'enhanced', 'hybrid_sigma25', 'curve_barrier'.
         """
         return self._reward_followlane_impl(
             center_distance=center_distance,
@@ -54,6 +56,9 @@ class AutoCarlaRewards:
             is_out=is_out,
             has_crashed=has_crashed,
             reward_mode=reward_mode,
+            prev_center_distance=prev_center_distance,
+            lane_alignment=lane_alignment,
+            current_action=kwargs.get("current_action", None),
         )
 
     def reward_followlane_v2(
@@ -125,14 +130,19 @@ class AutoCarlaRewards:
         is_out=None,
         has_crashed=None,
         reward_mode: str = "default",
+        prev_center_distance: float = None,
+        lane_alignment: float = 1.0,
+        current_action=None,
     ):
-        """Shared implementation for default, gaussian_legacy, and hybrid_sigma25 reward modes."""
+        """Shared implementation for default (MTAP paper), enhanced, hybrid_sigma25, and curve_barrier reward modes."""
         mode = str(reward_mode or "default").lower()
         info = {
             "v_component": 0.0,
             "d_reward": 0.0,
             "v_eff_reward": 0.0,
             "zig_zag_punish_delta": 0.0,
+            "edge_barrier_penalty": 0.0,
+            "recovery_bonus": 0.0,
             "acc_penalty": 0.0,
             "sota_delta": 0.0,
             "eff_v_goal": v_goal,
@@ -156,9 +166,17 @@ class AutoCarlaRewards:
             info["done_reason"] = "crash" if is_car_crashed else "deviated"
             return -punish_deviation, True, is_car_crashed, info
 
-        # 2. Polynomial lane-centering reward
-        exponent = deviation_importance if deviation_importance is not None else 2.0
-        d_reward = (max(0.0, 1.0 - abs(center_distance))) ** exponent
+        # 2. Polynomial lane-centering reward (with heading alignment in enhanced/curve_barrier modes)
+        if mode in ("enhanced", "curve_barrier"):
+            # cos(psi_err)^6: ~0.98 at 5 deg, ~0.91 at 10 deg, ~0.81 at 15 deg
+            # Immediately penalizes pointing the nose into a curve while still on the straightaway
+            exponent = deviation_importance if deviation_importance is not None else 2.5
+            heading_factor = min(1.0, abs(float(lane_alignment))) ** 6
+            d_reward = ((max(0.0, 1.0 - abs(center_distance))) ** exponent) * heading_factor
+        else:
+            exponent = deviation_importance if deviation_importance is not None else 2.0
+            heading_factor = 1.0
+            d_reward = (max(0.0, 1.0 - abs(center_distance))) ** exponent
         info["d_reward"] = d_reward
 
         # 3. Velocity tracking
@@ -169,11 +187,9 @@ class AutoCarlaRewards:
         max_v_diff = 120.0
         progression_term = 1.0 - (min(max_v_diff, abs(v_km - v_goal_km)) / max_v_diff)
 
-        if mode == "gaussian_legacy":
-            v_component = 4.0 * math.exp(-((v_km - v_goal_km) ** 2) / (2.0 * (sigma ** 2)))
-        elif mode == "hybrid_sigma25":
+        if mode == "hybrid_sigma25":
             precision_peak = math.exp(-((v_km - v_goal_km) ** 2) / (2.0 * (sigma ** 2)))
-            v_component = 3.0 * precision_peak + 1.0 * progression_term + 1.0
+            v_component = 3.0 * precision_peak + 1.0 * progression_term
 
             curve_speed_threshold_kmh = 40.0
             if v_km > v_goal_km and v_goal_km < curve_speed_threshold_kmh:
@@ -183,17 +199,62 @@ class AutoCarlaRewards:
                 else:
                     base_penalty = 1.5 + 0.3 * (over_speed_diff - 10.0)
                 v_component = max(-5.0, v_component - base_penalty * exponent)
+        elif mode in ("enhanced", "curve_barrier"):
+            sigma_over = 6.0  # Sharper overspeed drop-off
+            sigma_under = 10.0  # Tighter speed matching
+            eff_sigma = sigma_over if v_km > v_goal_km else sigma_under
+
+            max_v_diff_enhanced = 90.0  # Aligned with max v_goal (90 km/h) instead of 120 km/h
+            progression_enhanced = 1.0 - (min(max_v_diff_enhanced, abs(v_km - v_goal_km)) / max_v_diff_enhanced)
+
+            precision_peak = math.exp(-((v_km - v_goal_km) ** 2) / (2.0 * (eff_sigma ** 2)))
+            v_component = 3.5 * precision_peak + 1.25 * progression_enhanced + 0.25
+
+            if v_km > v_goal_km:
+                over_speed_diff = v_km - v_goal_km
+                curve_weight = min(1.0, max(0.0, (50.0 - v_goal_km) / 25.0))
+                if over_speed_diff <= 10.0:
+                    p_curve = 0.035 * (over_speed_diff ** 2)
+                else:
+                    p_curve = 3.5 + 0.25 * (over_speed_diff - 10.0)
+                over_straight = max(0.0, over_speed_diff - 2.0)
+                if over_straight <= 10.0:
+                    p_straight = 0.015 * (over_straight ** 2)
+                else:
+                    p_straight = 1.5 + 0.20 * (over_straight - 10.0)
+                p_over = min(4.5, curve_weight * p_curve + (1.0 - curve_weight) * p_straight)
+
+                applied_throttle = (
+                    float(current_action[0])
+                    if current_action is not None and len(current_action) > 0
+                    else 0.0
+                )
+                if applied_throttle < -0.05 and over_speed_diff > 2.0:
+                    straight_gate = max(0.0, 1.0 - abs(current_steering - prev_steering) / 0.12) * heading_factor
+                    brake_credit = p_over * 0.70 * min(1.0, abs(applied_throttle)) * straight_gate
+                    p_over -= brake_credit
         else:
-            precision_peak = math.exp(-((v_km - v_goal_km) ** 2) / (2.0 * (sigma ** 2)))
+            # 'default': MTAP paper Section 3.2.3 (asymmetric sigma in {8, 25} km/h, +1.0 baseline, piecewise Huber P_over)
+            sigma_over = 8.0
+            sigma_under = 25.0
+            eff_sigma = sigma_over if v_km > v_goal_km else sigma_under
+
+            precision_peak = math.exp(-((v_km - v_goal_km) ** 2) / (2.0 * (eff_sigma ** 2)))
             v_component = 3.0 * precision_peak + 1.0 * progression_term + 1.0
 
-            curve_speed_threshold_kmh = 40.0
-            if v_km > v_goal_km and v_goal_km < curve_speed_threshold_kmh:
+            if v_km > v_goal_km:
                 over_speed_diff = v_km - v_goal_km
-                if over_speed_diff <= 10.0:
-                    p_over = 0.04 * (over_speed_diff ** 2)
+                if v_goal_km < 40.0:
+                    if over_speed_diff <= 10.0:
+                        p_over = 0.04 * (over_speed_diff ** 2)
+                    else:
+                        p_over = 4.0 + 0.6 * (over_speed_diff - 10.0)
                 else:
-                    p_over = 4.0 + 0.6 * (over_speed_diff - 10.0)
+                    over_straight = max(0.0, over_speed_diff - 2.0)
+                    if over_straight <= 10.0:
+                        p_over = 0.015 * (over_straight ** 2)
+                    else:
+                        p_over = 1.5 + 0.3 * (over_straight - 10.0)
 
         v_eff_reward = v_component * d_reward
         info["v_component"] = v_component
@@ -219,22 +280,45 @@ class AutoCarlaRewards:
         else:
             info["steps_stopped"] = 0
 
-        # 5. Curve-aware zig-zag & lateral velocity regularization
-        # 1.0 on straights (>= 40 km/h), linearly tapers to 0.0 in sharp curves (<= 20 km/h)
-        curve_relax = max(0.0, min(1.0, (v_goal_km - 20.0) / 20.0))
-
+        # 5. Steering-rate & high-speed lateral damping (bounded)
+        curve_relax = 1.0
         steering_change = abs(current_steering - prev_steering)
-        if mode == "default":
-            effective_zig_zag = punish_zig_zag_value * curve_relax
-            steer_factor = min(0.5, max(0.0, effective_zig_zag * steering_change))
-            zig_zag_punish = max(0.0, function_reward) * steer_factor
-            function_reward = function_reward - zig_zag_punish - p_over
-        else:
+        if mode in ("enhanced", "curve_barrier"):
+            # Scale steering-change penalty up at high speed so straights stay rock-solid
+            # without restricting fast steering in slow 90-degree corners
+            speed_ratio = min(1.0, max(0.0, velocity) / 25.0)
+            eff_zig_zag = punish_zig_zag_value * (1.0 + 0.5 * speed_ratio)
+            steer_factor = min(0.6, max(0.0, eff_zig_zag * steering_change))
+            ref_scale = max(0.0, max(function_reward, 3.0 * speed_ratio))
+            zig_zag_punish = ref_scale * steer_factor
+
+            # Penalize lateral slide / premature swerving at high speed (angular_velocity = lateral_vel in m/s)
+            overspeed_ratio = min(1.0, max(0.0, v_km - v_goal_km) / 20.0)
+            lat_vel_pen = min(2.5, (0.6 + 0.6 * overspeed_ratio) * speed_ratio * abs(angular_velocity))
+
+            function_reward = function_reward - zig_zag_punish - lat_vel_pen - p_over
+        elif mode == "hybrid_sigma25":
             zig_zag_punish = (punish_zig_zag_value * curve_relax) * steering_change
             if function_reward > 0:
                 zig_zag_punish = min(zig_zag_punish, 0.5 * function_reward)
             function_reward -= zig_zag_punish
+        else:
+            # 'default': R_steer_rate = R_positive * clip(3 * |steer_t - steer_{t-1}|, 0.0, 0.5)
+            steer_factor = min(0.5, max(0.0, punish_zig_zag_value * steering_change))
+            zig_zag_punish = max(0.0, function_reward) * steer_factor
+            function_reward = function_reward - zig_zag_punish - p_over
         info["zig_zag_punish_delta"] = zig_zag_punish
+
+        if mode == "curve_barrier":
+            abs_d = abs(center_distance)
+            if abs_d > 0.6:
+                edge_pen = 2.0 * ((abs_d - 0.6) / 0.4) ** 2
+                function_reward -= edge_pen
+                info["edge_barrier_penalty"] = edge_pen
+            if prev_center_distance is not None:
+                recovery_bonus = 2.0 * (abs(prev_center_distance) - abs_d)
+                function_reward += recovery_bonus
+                info["recovery_bonus"] = recovery_bonus
 
         if punish_lateral_velocity:
             function_reward -= (punish_lateral_velocity * curve_relax) * abs(angular_velocity)

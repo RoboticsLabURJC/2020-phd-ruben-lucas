@@ -25,7 +25,7 @@ from rl_studio.envs.carla.followlane.followlane_env import FollowLaneEnv
 from rl_studio.envs.carla.followlane.settings import FollowLaneCarlaConfig
 from rl_studio.envs.carla.followlane.utils import AutoCarlaUtils
 from rl_studio.envs.carla.followlane.rewards import AutoCarlaRewards
-from rl_studio.envs.carla.followlane.speed_planning import calculate_v_goal, calculate_v_goal_0707
+from rl_studio.envs.carla.followlane.speed_planning import calculate_v_goal_angle_degree, calculate_v_goal_0707
 from PIL import Image
 from scipy.interpolate import interp1d
 from sklearn.linear_model import LinearRegression
@@ -885,11 +885,11 @@ class AccCarlaSB3Base(FollowLaneEnv):
                                                                town_name=getattr(self, "current_town", None))
         elif planner_type in ("0707_conservative", "0707_vgoal"):
             raw_v_goal = calculate_v_goal_0707(cumulative_angle, center_distance, deviated_points, current_v)
-        elif planner_type in ("2007_fast", "yolop_vgoal"):
-            raw_v_goal = calculate_v_goal(cumulative_angle, center_distance, deviated_points, current_v)
+        elif planner_type in ("2007_fast", "yolop_vgoal", "angle_degree"):
+            raw_v_goal = calculate_v_goal_angle_degree(cumulative_angle, center_distance, deviated_points, current_v)
         else:
             # Default to yolop_vgoal (our latest, less conservative telemetry-tuned planner)
-            raw_v_goal = calculate_v_goal(cumulative_angle, center_distance, deviated_points, current_v)
+            raw_v_goal = calculate_v_goal_angle_degree(cumulative_angle, center_distance, deviated_points, current_v)
 
         # Apply moving average filter to smooth v_goal oscillations
         self.v_goal_history.append(raw_v_goal)

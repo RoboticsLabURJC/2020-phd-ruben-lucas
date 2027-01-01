@@ -56,10 +56,10 @@ settings:
   decrease_min: 0.003
   reward_params:
     function: pow
-    punish_zig_zag_value: 0.5
-    punish_deviation: 10
+    punish_zig_zag_value: 3
+    punish_deviation: 20
     punish_braking: 2
-    deviation_importance: 3
+    deviation_importance: 2
     punish_ineffective_vel: 1
     beta_1: 0
 
@@ -69,7 +69,7 @@ hot_reload_settings:
 
 algorithm:
   ddpg:
-    gamma: 0.90
+    gamma: 0.99
     tau: 0.005
     std_dev: 0.3
     model_name: DDPG_Actor_conv2d32x64_Critic_conv2d32x64
@@ -133,10 +133,7 @@ carla_environments:
     traffic_pedestrians: False
     city_lights: False
     car_lights: False
-    estimated_steps:
-      Town01: 400
-      Town04: 600
-      Town03: 150
+    estimated_steps: 600
     save_episodes: 5
     save_every_step: 10000
     generation: "2"

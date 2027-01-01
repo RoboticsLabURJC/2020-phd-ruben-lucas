@@ -42,8 +42,8 @@ settings:
   decrease_min: 0.003
   reward_params:
     function: pow
-     punish_zig_zag_value: 0.5
-    punish_deviation: 10
+    punish_zig_zag_value: 3
+    punish_deviation: 20
     punish_braking: 2
     punish_ineffective_vel: 1 # velocity below which reward is not calculated (0)
     beta_1: 0

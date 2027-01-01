@@ -1,5 +1,7 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
+import os
+import sys
 import csv
 import cv2
 import carla
@@ -28,6 +30,14 @@ from utils.constants import DATASETS_DIR, ROOT_PATH
 
 from brains.CARLA.utils.modified_tensorboard import ModifiedTensorBoard
 from stable_baselines3.common.noise import NormalActionNoise
+
+# Inject RL-Studio path
+base_src_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))))
+rl_studio_path = os.path.join(base_src_dir, 'RL-Studio')
+if rl_studio_path not in sys.path:
+    sys.path.insert(0, rl_studio_path)
+
+from rl_studio.envs.carla.followlane.speed_planning import plan_v_goal
 
 
 GENERATED_DATASETS_DIR = ROOT_PATH + '/' + DATASETS_DIR
@@ -81,6 +91,7 @@ class Brain:
         self.speedometer = sensors.get_speed('speedometer_0')
         self.wheel = sensors.get_wheel('wheel')
         self.v_goal_buffer = deque(maxlen=10)
+        self.v_goal_filtered = None
 
         self.start_time = time.time()
         self.avg_speed = 0
@@ -131,6 +142,11 @@ class Brain:
         read_file = f.read()
 
         config_file = yaml.load(read_file, Loader=yaml.FullLoader)
+        self.v_goal_planner = (
+            config.get('v_goal_planner')
+            if isinstance(config, dict) and config.get('v_goal_planner') is not None
+            else config_file.get('settings', {}).get('v_goal_planner', 'default')
+        )
 
         inference_params = {
             "settings": self.get_settings(config_file),
@@ -327,10 +343,25 @@ class Brain:
         # w_angle = self.wheel.getWheelAngle()
 
         mean_curvature = self.lane_detector.average_curvature_from_centers(centers)
-        v_goal_now = self.lane_detector.calculate_v_goal(mean_curvature, center_distance, deviated_points)
-        # print(f"v_goal => {v_goal_now}")
-        self.v_goal_buffer.append(v_goal_now)
-        v_goal = sum(self.v_goal_buffer) / len(self.v_goal_buffer)
+        if str(self.v_goal_planner or "default").lower() in ("legacy", "lane_detector"):
+            v_goal_now = self.lane_detector.calculate_v_goal(mean_curvature, center_distance, deviated_points)
+            # print(f"v_goal => {v_goal_now}")
+            self.v_goal_buffer.append(v_goal_now)
+            v_goal = sum(self.v_goal_buffer) / len(self.v_goal_buffer)
+        else:
+            v_goal, self.v_goal_filtered = plan_v_goal(
+                planner_type=self.v_goal_planner,
+                mean_curvature=mean_curvature,
+                center_distance=abs(center_distance),
+                deviated_points=deviated_points,
+                current_v=speed,
+                appended_states=self.n_points,
+                x_centers_normalized=x_centers_normalized,
+                y_normalized=y_normalized,
+                town_name=self.map.name,
+                v_goal_buffer=self.v_goal_buffer,
+                v_goal_filtered=self.v_goal_filtered,
+            )
 
         state.append(speed/25)
         state.append(w_angle)

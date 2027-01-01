@@ -896,24 +896,32 @@ class LaneDetector():
                         # Find YOLOP's furthest/highest active line detection point (y_min)
                         y_indices = np.where(ll_seg_mask > 0)[0]
                         if len(y_indices) > 2:
-                            y_min = y_indices.min()
+                            y_min = max(int(h * 0.40), int(y_indices.min()))
                         else:
-                            y_min = int(h * 0.44)  # Robust fallback to standard vanishing point (~316px)
+                            y_min = int(h * 0.40)  # Robust fallback to standard vanishing point (~316px)
                     except Exception as e:
-                        y_min = int(h * 0.44)
+                        y_min = int(h * 0.40)
 
                     path_xs = visible_center[:, 0]
                     path_ys = visible_center[:, 1]
 
                     # np.interp expects xp to be increasing
                     sort_idx = np.argsort(path_ys)
-                    sorted_ys = path_ys[sort_idx]
-                    sorted_xs = path_xs[sort_idx]
+                    sorted_ys = path_ys[sort_idx].astype(np.float32)
+                    sorted_xs = path_xs[sort_idx].astype(np.float32)
 
-                    target_ys = np.linspace(y_min, h, n_points).astype(int)
+                    if sorted_ys[-1] < h and len(sorted_ys) >= 2:
+                        dy_bot = sorted_ys[-1] - sorted_ys[-2]
+                        slope_bot = (sorted_xs[-1] - sorted_xs[-2]) / dy_bot if dy_bot != 0 else 0.0
+                        extrap_x_bot = sorted_xs[-1] + slope_bot * (float(h) - sorted_ys[-1])
+                        sorted_ys = np.append(sorted_ys, float(h))
+                        sorted_xs = np.append(sorted_xs, extrap_x_bot)
+
+                    effective_y_min = max(float(y_min), float(sorted_ys[0]))
+                    target_ys = np.linspace(effective_y_min, float(h), n_points, dtype=np.float32)
                     interp_xs = np.interp(target_ys, sorted_ys, sorted_xs)
 
-                    interpolated_center = np.column_stack((interp_xs.astype(np.int32), target_ys)).astype(np.int32)
+                    interpolated_center = np.column_stack((interp_xs, target_ys)).astype(np.float32)
                 else:
                     if getattr(self, 'expected_size', None) == 25:
                         # Legacy 25-element perfect model always expects start_y=640 (default) for its anticipation corridor

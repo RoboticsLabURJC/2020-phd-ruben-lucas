@@ -1,134 +1,66 @@
-# Introduction
+# RL-Studio — DRL Training
 
-RL-Studio allows training, retraining and inference of already created models.
-We have called each of these options **modes of operation**, or **modes** for short.
+DRL training environments, configurations, and checkpoints for *"Continuous Control for Vision-Based Lane Following: Benchmarking Deep Reinforcement Learning Algorithms"* (see the [main README](../../README.md)).
 
-- In the **training mode** we define a specific task to achieve, a specific agent, the algorithm necessary to learn and the simulator where the training will be executed. The final result is a model generated and saved to be able to be used.
-- In **retraining mode**, the objective is to use an already generated model to retrain on it and generate new models. It is convenient if you do not want to start a training from scratch.
-- In **inference mode**, a previously generated model is loaded and executed in other environments for the same task and the same agent. In this way we check the generalization, robustness and goodness of the models trained with the algorithm used.
+Only the `cav_paper/` subdirectories inside `rl_studio/config/`, `rl_studio/best_checkpoints/`, and `rl_studio/best_logs/` belong to this paper. Any `ongoing_tests/` folders are unrelated experiments.
 
-## config file
+All commands below are run from `src/RL-Studio/rl_studio/` with CARLA `0.9.15` running on port `2000`.
 
-The parameterization of RL-Studio is done with a yaml configuration file. There is a general **config.yaml** file with inside comments and with the following structure that it is necessary to understand well in order to work correctly:
+## Section 4.1 — Phase 1 DRL Benchmark (Table 2, Fig. 4)
 
-- settings: general parameters as mode, task, algorithm, agent...
-- ros: general parameters for ROS
-- carla: Carla environment launch params
-- inference and retraining models: file to be called in retrained or inference mode
-- algorithm parameters: general params for algorithms implemented such as PPO, DQN...
-- agents: specific params for every agent, such as sensor configuration
-- states: params to define the input state such as image, laser, low-data adquisition, Lidar. There are differents from the agents
-- actions: actions definitions for the agent to take. In case of AV could be linear and angular velocity, throttle, brake.
-- rewards: reward function
-- environment parameters: each environment has its own parameters, which are defined in this place.
-
-It is possible to add new options but you should avoid modifying the existing ones.
-
-Due to the length of the config file, to work with RL-Studio it is convenient to create config files for each task that needs to be done, in order to leave the configuration ready to launch the application in the fastest and most comfortable way. The files must have the same format as the general config.yaml with the file name of the form:
-
-```
-config_mode_task_algorithm_agent_simulator.yaml
-```
-
-The file must be saved in the directory
-
-```
-/PATH/TO/RL-Studio/rl_studio/config/
-```
-
-There are several config files to take as example. If you need more information about coding style, please refer to [coding](./CODING.md) file.
-
-## Project diagram
-
-The following graph shows a conceptual diagram of the operation of RL-Studio in training mode. In the case of making inference or retraining, the process is similar
-
-![](../rl_studio/docs/rls-diagram.svg)
-
-
-# Run RL Studio
-
-## Usage
-
-Open the `config.yaml` file and set the params you need. Then to run RL-Studio, go to directory
+Trains `SAC`, `PPO`, `DDPG`, and `TD3` across `Town01`, `Town03`, and `Town04` using 4 seeds (`1`, `42`, `888`, `1234`, corresponding to filename suffixes `""`, `_42`, `_888`, `_1234`; 3 runs per seed = 48 runs total).
 
 ```bash
-cd ~/PATH/TO/RL-Studio/rl_studio
+python3 rl-studio.py -f config/cav_paper/section_4_1_algorithms_benchmark/train_sac.yaml
+python3 rl-studio.py -f config/cav_paper/section_4_1_algorithms_benchmark/train_sac_42.yaml
+python3 rl-studio.py -f config/cav_paper/section_4_1_algorithms_benchmark/train_ppo.yaml
+python3 rl-studio.py -f config/cav_paper/section_4_1_algorithms_benchmark/train_ddpg.yaml
+python3 rl-studio.py -f config/cav_paper/section_4_1_algorithms_benchmark/train_td3.yaml
 ```
 
-and then just type (depending on how the dependencies are managed):
-
-
-Pip:
-
-```
-python rl-studio.py -f config/<config.yaml>
-```
-where <config.yaml> can be any config you can create or previosly existed.
-
-When launching Gazebo, if you found and error, try killing all possible previous ROS-Gazebo processes:
-
-```
-killall gzserver
-killall gzclient
+Single-run inference check:
+```bash
+python3 rl-studio.py -f config/cav_paper/section_4_1_algorithms_benchmark/inference_sac.yaml
 ```
 
-## Config.yaml
-The config.yaml contains all project hyperparams and configuration needed to execute correctly. In case you want to train a Formula 1 agent in a Follow Lane task in Gazebo, with a PPO algorithm and Tensorflow Deep Learning framework, you can use next example from a config.yaml example file:
+Checkpoints: `rl_studio/best_checkpoints/cav_paper/section_4_1_algorithms_benchmark/{SAC,PPO,DDPG,TD3}/`  
+Logs: `rl_studio/best_logs/cav_paper/section_4_1_algorithms_benchmark/`
 
-```yaml
-settings:
-  algorithm: PPO
-  task: follow_lane
-  environment: simple
-  mode: training # or inference
-  agent: f1
-  simulator: gazebo
-  framework: tensorflow
+## Section 4.2 — 5-Factor Variety Ablation (Table 7)
+
+Ablates each training-variety factor on SAC:
+
+| Setup | Ablated Factor | Training Config | Checkpoint |
+| :--- | :--- | :--- | :--- |
+| Baseline | None (full variety) | `train_baseline_sac.yaml` | `sac_baseline_full_variety.zip` |
+| Setup 1 | Fixed spawn position (`random_direction: false`) | `train_setup1_fixed_position_sac.yaml` | `sac_setup1_fixed_position.zip` |
+| Setup 2 | Unbalanced turns (`compensated_inits: false`) | `train_setup2_unbalanced_turns_sac.yaml` | `sac_setup2_unbalanced_turns.zip` |
+| Setup 3 | No complex town (`Town03` removed) | `train_setup3_no_complex_towns_sac.yaml` | `sac_setup3_just_town01.zip`, `sac_setup3_just_town04.zip` |
+| Setup 4 | No sharp curves (`Town01` removed) | `train_setup4_no_abrupt_curves_sac.yaml` | `sac_setup4_without_town01.zip` |
+| Setup 5 | No speed randomization (`random_speeds: false`) | `train_setup5_no_speed_randomization_sac.yaml` | `sac_setup5_no_init_speeds.zip` |
+
+```bash
+python3 rl-studio.py -f config/cav_paper/section_4_2_variety_ablation/train_baseline_sac.yaml
+python3 rl-studio.py -f config/cav_paper/section_4_2_variety_ablation/train_setup1_fixed_position_sac.yaml
+python3 rl-studio.py -f config/cav_paper/section_4_2_variety_ablation/train_setup2_unbalanced_turns_sac.yaml
+python3 rl-studio.py -f config/cav_paper/section_4_2_variety_ablation/train_setup3_no_complex_towns_sac.yaml
+python3 rl-studio.py -f config/cav_paper/section_4_2_variety_ablation/train_setup4_no_abrupt_curves_sac.yaml
+python3 rl-studio.py -f config/cav_paper/section_4_2_variety_ablation/train_setup5_no_speed_randomization_sac.yaml
 ```
 
-Remaining params should be adjusted too. There are many working yaml files in config folder to check them.  
+Checkpoints: `rl_studio/best_checkpoints/cav_paper/section_4_2_variety_ablation/`
 
-> :warning: If you want to use inferencing in a program language other than python, you will
-> need extend the rl-studio.py to listen for inputs in a port and execute the loaded brain/algorithm to provide
-> outputs in the desired way.
+## Section 4.3 — Ground Truth vs. YOLOP Perception (Table 8)
 
-More info about how to config and launch any task, please go to [agents](agents/README.md) section.
+Trains SAC with 3-frame stacking and horizon ROI crop under ground-truth waypoints (`gt_sac`) and fine-tuned YOLOP lane lines (`yolop_sac`):
 
-
-## Carla
-
-Two scripts have been developed to get the waypoints of each city in the simulator. In `/envs/carla/utils/`
-
-- `plot_waypoints.py` generates a plot with all the waypoints in the city. By zooming in you can get the road_id, lane_id and waypoint_id of every of them.
-Launch it with `python plot_waypoints.py -t <town>` where `<town>` could be Town01, you get next image
-
-![](../rl_studio/docs/Town01_waypoints.png)
-
-- `plot_topology.py` generates the connected waypoints to build routes. Launch it with `python plot_topology.py -t <town>` and generates next image 
-  
-![](../rl_studio/docs/Town01_topology.png)
-
-- `get_spectator_location.py` print the location where the current spectator is located in carla with `python get_spectator_location.py` 
-
-### Perception Pipeline
-For a detailed technical explanation of how raw YOLOP neural network outputs are transformed into stable, physically accurate driving paths (including junction severing, skeletonization, and RANSAC fitting), please refer to the [YOLOP Perception Pipeline](./rl_studio/envs/carla/utils/PERCEPTION_PIPELINE.md) documentation.
-
-
-*Note:* If you encounter the problem in which tour simulator crashes after some training time with:
-
-```
-Failed to find symbol file, expected location:
-"/opt/carla-simulator/CarlaUE4/Binaries/Linux/CarlaUE4-Linux-Shipping.sym"
-Malloc Size=131160 LargeMemoryPoolOffset=196744 
-Malloc Size=131160 LargeMemoryPoolOffset=327928 
-Engine crash handling finished; re-raising signal 11 for the default handler. Good bye.
+```bash
+python3 rl-studio.py -f config/cav_paper/section_4_3_perception_comparison/train_gt_sac.yaml
+python3 rl-studio.py -f config/cav_paper/section_4_3_perception_comparison/train_yolop_sac.yaml
 ```
 
-follow the instrictions in [this thread](https://github.com/carla-simulator/carla/issues/2138) to fix the issue.
+Checkpoints (`rl_studio/best_checkpoints/cav_paper/section_4_3_perception_comparison/`): `gt_based_model.zip`, `yolop_based_model.zip`.
 
+## Closed-Loop Evaluation
 
-
-
-
-
-
+For the 30-run unseen-town evaluations (`Town02`, `Town06`, `Town10HD`) and statistical tables, see [`../my-BehaviorMetrics/README.md`](../my-BehaviorMetrics/README.md).

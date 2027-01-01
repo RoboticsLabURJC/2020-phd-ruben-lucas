@@ -37,7 +37,7 @@ Behaviors:
             - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
             - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
         PilotTimeCycle: 50
-        AsyncMode: False
+        AsyncMode: True
         Parameters:
             Model:
                 - 'sac_baseline_full_variety'
@@ -66,9 +66,9 @@ Behaviors:
         Repetitions: 10
     Simulation:
         World:
-            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise_sync.launch
-            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise_sync.launch
-            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise_sync.launch
+            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise.launch
+            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise.launch
+            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise.launch
         AlternateDirection: True
         RandomSpawnPoint: False
     Dataset:

@@ -5,6 +5,9 @@ VERBOSE_TRACING = False
 
 import os
 import csv
+import json
+import atexit
+import csv
 import math
 import numpy as np
 import threading
@@ -15,6 +18,7 @@ import matplotlib.pyplot as plt
 import matplotlib.image as mpimg
 from stable_baselines3 import SAC
 import carla
+import rospy
 import queue
 from collections import deque
 
@@ -34,9 +38,10 @@ rl_studio_path = os.path.join(base_src_dir, 'RL-Studio')
 if rl_studio_path not in sys.path:
     sys.path.insert(0, rl_studio_path)
 
-from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import detect_lanes_yolop_hybrid_agent, detect_lanes_yolop_clean_agent, detect_lanes_yolop_clean_optimized_agent, detect_lanes_yolop_drivable_agent
+from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import detect_lanes_yolop_clean_optimized_agent
 from rl_studio.envs.carla.utils.observation_builder import CarlaObservationBuilder
 from rl_studio.envs.carla.utils.ground_truth.camera_geometry import get_matrix_global, get_intrinsic_matrix, project_polyline
+from rl_studio.envs.carla.followlane.speed_planning import plan_v_goal
 # from brains.CARLA.utils.lanes_detector_yolopv2 import LaneDetector as LaneDetectorYolop
 # from brains.CARLA.utils.lanes_detector import LaneDetector as LaneDetector
 # from brains.CARLA.utils.lane_detector_paper_1_backup import LaneDetector
@@ -72,96 +77,6 @@ def safe_rgb_image(img, fallback_img=None):
         img = img.astype(np.uint8)
         
     return np.ascontiguousarray(img)
-
-# def calculate_v_goal_july2026(cumulative_angle, center_distance, deviated_points, current_v):
-#     """Aligned v_goal calculation matching followlane_carla_sb_3.py (July 2026 training env).
-#        Kept for older YOLOP July 2026 training models.
-#     """
-#     curvature_threshold = 0.4
-#     effective_angle = max(0, cumulative_angle - curvature_threshold)
-#     curvature_penalty = 35.0 * effective_angle
-# 
-#     deviation_penalty = 0.0
-#     if deviated_points >= 2:
-#         deviation_penalty = 2.0 + 1.0 * (deviated_points - 2)
-# 
-#     dist_penalty = abs(center_distance) * 10.0
-# 
-#     v_goal = 22.0 - curvature_penalty - deviation_penalty - dist_penalty
-#     v_goal = np.clip(v_goal, 4.0, 22.0)
-#     return v_goal
-
-def calculate_v_goal_gt(mean_curvature, center_distance, deviated_points, appended_states=10):
-    """
-    Ground Truth v_goal calculation from original backup code.
-    Designed for higher speed, larger curvature thresholds, and step-wise penalties.
-    Used for postprocessing_strategy: carla_perfect (gt_vgoal).
-    """
-    dist_error = abs(center_distance) * 10
-    close_error = 0
-
-    mean_curv = max(0, mean_curvature - 1.0) * 10.0
-
-    if deviated_points >= appended_states / 2:
-        mean_curv = max(0, mean_curvature - 1.0) * 30.0
-        close_error = 9
-
-    elif deviated_points >= appended_states / 3:
-        mean_curv = max(0, mean_curvature - 1.0) * 20.0
-        close_error = 6
-
-    elif deviated_points >= appended_states / 4:
-        mean_curv = max(0, mean_curvature - 1.0) * 10.0
-        close_error = 3
-
-    v_goal = max(8, 25.0 - (mean_curv + dist_error))
-    v_goal = max(2, v_goal - close_error)
-
-    return v_goal
-
-def calculate_v_goal(cumulative_angle, center_distance, deviated_points, current_v):
-    """
-    Tuned speed planner configured for:
-    - 90 km/h (25.0 m/s) on straights (angle < 65 degrees)
-    - 30-40 km/h (approx 35 km/h) in slight curves (angle 76 - 83 degrees)
-    - 10 km/h (2.78 m/s) floor in sharp curves (angle >= 91 degrees)
-    """
-    cumulative_angle_deg = np.rad2deg(cumulative_angle)
-
-    curvature_threshold_deg = 65.0
-    effective_angle_deg = max(0.0, cumulative_angle_deg - curvature_threshold_deg)
-    curvature_penalty = 1.02 * effective_angle_deg
-
-    deviation_penalty = 0.0
-    if deviated_points >= 3:
-        deviation_penalty = 2.0 + 1.0 * (deviated_points - 3)
-
-    dist_penalty = abs(center_distance) * 10.0
-
-    v_goal = 25.0 - curvature_penalty - deviation_penalty - dist_penalty
-    v_goal = np.clip(v_goal, 2.78, 25.0)
-
-    return v_goal
-
-def calculate_v_goal_0707(cumulative_angle, center_distance, deviated_points, current_v):
-    """
-    Deprecated conservative speed planner (as of 0707).
-    Triggers early and steep curve slowdowns down to a safe cornering floor of 3.0 m/s.
-    """
-    curvature_threshold = 0.3
-    effective_angle = max(0, cumulative_angle - curvature_threshold)
-    curvature_penalty = 45.0 * effective_angle
-
-    deviation_penalty = 0.0
-    if deviated_points >= 1:
-        deviation_penalty = 5.0 + 1.5 * deviated_points
-
-    dist_penalty = abs(center_distance) * 10.0
-
-    v_goal = 22.0 - curvature_penalty - deviation_penalty - dist_penalty
-    v_goal = np.clip(v_goal, 3.0, 22.0)
-
-    return v_goal
 
 
 class Brain:
@@ -296,14 +211,24 @@ class Brain:
         self.wheel = sensors.get_wheel('wheel')
         self.v_goal_sma_len = int(config.get('VGoalSMALen', 10)) if config else 10
         self.v_goal_buffer = deque(maxlen=self.v_goal_sma_len)
-        self.v_goal_planner = config.get('v_goal_planner', 'yolop_vgoal')
+        self.v_goal_planner = config.get('v_goal_planner', 'default') if config else 'default'
         self.v_goal_filtered = None
+        self.center_is_current = config.get('center_is_current', None) if config else None
+        self.last_detected_point = None
+        self.timing_logs = bool(config.get('TimingLogs', False)) if config else False
+        self.performance_logs = bool(config.get('PerformanceLogs', False)) if config else False
+        self.stage_latencies = []
+        self.latency_log_path = os.path.join(
+            "logs", "latency_benchmarks", f"latency_{time.strftime('%Y%m%d-%H%M%S')}.json"
+        )
 
         self.pose = sensors.get_pose3d('pose3d_0')
 
         self.previous_time = time.time()
         self.last_control_time = 0
         self.last_action = [0, 0]
+        self.prev_speed = 0.0
+        self.prev_w_angle = 0.0
         self.last_applied_control = carla.VehicleControl(throttle=0, steer=0, brake=0)
 
         self.motors = actuators.get_motor('motors_0')
@@ -369,11 +294,19 @@ class Brain:
 
         # Dynamically set camera parameters based on configured CameraFOV for precise geometry and lane reconstruction
         try:
-            from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import set_camera_config, CameraConfig
-            if str(config.get('CameraFOV', 80)) in ["110"]:
+            from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import set_camera_config, CameraConfig, init_ipm_for_fov
+            if str(int(self.fov)) in ["110", "140"]:
                 set_camera_config(CameraConfig.NEW_CAM)
             else:
                 set_camera_config(CameraConfig.OLD_CAM)
+            init_ipm_for_fov(
+                fov_deg=float(self.fov),
+                pitch_deg=float(rot_cfg[0]),
+                cam_z=float(loc_cfg[2]),
+                cam_x=float(loc_cfg[0]),
+                W=1280.0,
+                H=720.0,
+            )
         except Exception as e:
             print(f"[Brain] Warning: Could not set camera configuration from perceptions_benchmark_automatic: {e}")
 
@@ -458,15 +391,18 @@ class Brain:
 
     def execute(self):
         t_start = time.time()
+        car_transform = self.car.get_transform()
+        car_loc = car_transform.location
         
         if self.step == 0:
             self.start_time = time.time()
             self.last_movement_time = time.time()
             self.last_movement_distance = 0.0
-            self.last_real_location = self.car.get_transform().location
+            self.last_real_location = car_loc
             self.last_real_time = time.time()
+            self.last_detected_point = None
 
-            init_transform = self.car.get_transform()
+            init_transform = car_transform
             init_loc = init_transform.location
             init_rot = init_transform.rotation
             print(f"\n[YOLOP-Brain-Execute] EPISODE START - Car Initial Position: x={init_loc.x:.4f}, y={init_loc.y:.4f}, z={init_loc.z:.4f} | Roll={init_rot.roll:.4f}, Pitch={init_rot.pitch:.4f}, Yaw={init_rot.yaw:.4f}\n")
@@ -476,12 +412,12 @@ class Brain:
             print(f"[YOLOP-Brain-Execute] EXIT TRIGGER: Car is not alive! is_alive={self.car.is_alive}")
             return True
 
-        loc = self.car.get_transform().location
+        loc = car_loc
         self.distance_run += self.last_location.distance(loc)
         self.last_location = loc
         
         # Stuck checks (robust displacement-based detection over 2-second windows)
-        current_loc = self.car.get_transform().location
+        current_loc = car_loc
         if not hasattr(self, 'last_real_location'):
             self.last_real_location = current_loc
             self.last_real_time = time.time()
@@ -536,14 +472,12 @@ class Brain:
             return False
 
         # --- LATENCY AND AGE TRACING (Investigation Goals 1 & 2) ---
-        import rospy
-        ros_now = rospy.Time.now()
-        seq = getattr(rgb_img_msg, 'frame', 0)
-        stamp_sec = getattr(rgb_img_msg, 'timestamp', 0)
-        stamp = rospy.Time.from_sec(stamp_sec)
-
         # Use global toggle check
         if VERBOSE_TRACING:
+            ros_now = rospy.Time.now()
+            seq = getattr(rgb_img_msg, 'frame', 0)
+            stamp_sec = getattr(rgb_img_msg, 'timestamp', 0)
+            stamp = rospy.Time.from_sec(stamp_sec)
             if stamp:
                 latency = (ros_now - stamp).to_sec() * 1000.0
                 print(f"[ASYNC-TRACER] IMAGE STATS: Sequence={seq} | Stamp={stamp.to_sec():.4f} | ROS Now={ros_now.to_sec():.4f} | Latency={latency:.2f} ms")
@@ -561,9 +495,6 @@ class Brain:
 
         # 1. PERCEPTION
         t_perception_start = time.time()
-        import torch
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
 
         detection_mode = self.config.get('postprocessing_strategy', self.config.get('DetectionMode', 'yolop_v1_clean_optimized')) if self.config else 'yolop_v1_clean_optimized'
         
@@ -594,32 +525,19 @@ class Brain:
             self.used_drivable_fallback = 0
         else:
             with torch.no_grad():
-                if detection_mode == 'yolop_v1_clean_optimized':
-                    res = detect_lanes_yolop_clean_optimized_agent(
-                        image,
-                        prev_left_contour=self.prev_left_contour,
-                        prev_right_contour=self.prev_right_contour
-                    )
-                elif detection_mode == 'yolop_v1_clean':
-                    res = detect_lanes_yolop_clean_agent(
-                        image,
-                        prev_left_contour=self.prev_left_contour,
-                        prev_right_contour=self.prev_right_contour
-                    )
-                elif detection_mode == 'yolop_v1_drivable':
-                    res = detect_lanes_yolop_drivable_agent(
-                        image,
-                        prev_right_contour=self.prev_right_contour
-                    )
-                else:
-                    res = detect_lanes_yolop_hybrid_agent(
-                        image,
-                        prev_left_contour=self.prev_left_contour,
-                        prev_right_contour=self.prev_right_contour
-                    )
+                res = detect_lanes_yolop_clean_optimized_agent(
+                    image,
+                    reference_point=self.last_detected_point,
+                    prev_left_contour=self.prev_left_contour,
+                    prev_right_contour=self.prev_right_contour,
+                    use_multiple_models=(detection_mode == 'yolop_v1_multiple'),
+                    center_is_current=self.center_is_current,
+                )
 
             # Unpack results cleanly
             detected_center_lanes = res[2]
+            if detected_center_lanes is not None and len(detected_center_lanes) > 0:
+                self.last_detected_point = detected_center_lanes[-1]
             yolop_mask = res[4]
             vis_image = res[6]
             candidates_viz = res[8]
@@ -674,65 +592,51 @@ class Brain:
         x_normalized = np.array(x_centers_normalized)
         deviated_points = np.sum(np.abs(x_normalized - 0.5) > 0.1)
 
-        # Dynamically choose speed planner based on self.v_goal_planner configuration setting
-        if self.v_goal_planner == "gt_vgoal":
-            v_goal_now = calculate_v_goal_gt(mean_curvature, abs(distance_to_center), deviated_points, self.appended_states)
-        elif self.v_goal_planner == "0707_vgoal":
-            v_goal_now = calculate_v_goal_0707(mean_curvature, abs(distance_to_center), deviated_points, speed)
-        elif self.v_goal_planner in ("0508_extreme_conservative", "extreme_conservative"):
-            from rl_studio.envs.carla.followlane.speed_planning import calculate_v_goal_extreme_conservative
-            v_goal_now = calculate_v_goal_extreme_conservative(
-                mean_curvature,
-                abs(distance_to_center),
-                deviated_points,
-                speed,
-                ll_segment=yolop_mask,
-                da_seg=drivable_mask,
-                show_telemetry=False,
-                town_name=self.map.name
-            )
-        else:
-            # Default to yolop_vgoal (our latest, less conservative telemetry-tuned planner)
-            v_goal_now = calculate_v_goal(mean_curvature, abs(distance_to_center), deviated_points, speed)
-
-        self.v_goal_buffer.append(v_goal_now)
-        v_goal = sum(self.v_goal_buffer) / len(self.v_goal_buffer)
-
         # 6. STATE VECTOR
         expected_size = self.sac_agent.observation_space.shape[0]
 
-        # Smooth out v_goal with an Exponential Moving Average (EMA) (only for modern models)
-        if expected_size >= 26:
-            if self.v_goal_filtered is None:
-                self.v_goal_filtered = v_goal
-            else:
-                # Safe, proactive asymmetric filtering: brake instantly, accelerate smoothly!
-                if v_goal < self.v_goal_filtered:
-                    alpha = 0.85  # Decelerate instantly for safety
-                else:
-                    alpha = 0.15  # Accelerate comfortably for smooth transit
-                self.v_goal_filtered = alpha * v_goal + (1 - alpha) * self.v_goal_filtered
-            v_goal = self.v_goal_filtered
+        # Dynamically choose speed planner based on self.v_goal_planner configuration setting
+        v_goal, self.v_goal_filtered = plan_v_goal(
+            planner_type=self.v_goal_planner,
+            mean_curvature=mean_curvature,
+            center_distance=abs(distance_to_center),
+            deviated_points=deviated_points,
+            current_v=speed,
+            appended_states=self.appended_states,
+            x_centers_normalized=x_centers_normalized,
+            y_normalized=y_normalized,
+            ll_segment=yolop_mask,
+            da_seg=drivable_mask,
+            show_telemetry=False,
+            town_name=self.map.name,
+            v_goal_buffer=self.v_goal_buffer,
+            v_goal_filtered=self.v_goal_filtered,
+            apply_legacy_ema=(expected_size >= 26),
+        )
         
         # Build SAC state vector
         st_vec = list(states) # 20 elements
-        st_vec.append(speed / 25)
         
-        if expected_size == 25:
-            # Legacy ground-truth / backup model layout
-            st_vec.append(w_angle)
+        if expected_size in (25, 75):
+            # 25-element base layout (non-stacked 25 or 3x25=75 stacked from followlane_carla_sb_3.py)
+            if self.step == 1 and expected_size == 75:
+                self.last_action = [0.0, 0.0]
+            st_vec.append(self.prev_speed / 25)
+            st_vec.append(self.prev_w_angle)
             st_vec.append(self.last_action[0])
             st_vec.append(self.last_action[1])
             st_vec.append(v_goal / 25)
         elif expected_size == 26:
             # Modern non-stacked layout
+            st_vec.append(speed / 25)
             st_vec.append(v_goal / 25)
             st_vec.append(w_angle)
             st_vec.append(self.last_action[0])
             st_vec.append(self.last_action[1])
             st_vec.append(float(self.used_drivable_fallback))
         else:
-            # Stacked layouts (78 elements or 84 elements)
+            # Stacked layouts (75, 78, or 84 elements)
+            st_vec.append(speed / 25)
             st_vec.append((v_goal - speed) / 25) # Relative speed_error for stacked models
             st_vec.append(w_angle)
             
@@ -741,15 +645,19 @@ class Brain:
                 
             st_vec.append(self.last_action[0])
             st_vec.append(self.last_action[1])
-            st_vec.append(float(self.used_drivable_fallback)) # now 26 elements
+            if expected_size in (26, 78, 84):
+                st_vec.append(float(self.used_drivable_fallback)) # 26 elements
             
             if expected_size == 84:
                 # S2R model expects 2 pending actions appended to form a 28-element base state
                 st_vec.append(self.last_action[0])
                 st_vec.append(self.last_action[1])
 
+        self.prev_speed = speed
+        self.prev_w_angle = w_angle
+
         # History queue logic for 3-frame stacking
-        if expected_size in (78, 84):
+        if expected_size in (75, 78, 84) or self.config.get('stacking', False):
             if len(self.state_history) == 0:
                 # Initialize the stack
                 self.state_history.append(np.array(st_vec))
@@ -792,6 +700,21 @@ class Brain:
         predict = (t_predict_end - t_predict_start) * 1000.0
         control = (t_control_end - t_control_start) * 1000.0
         total_time = (time.time() - t_start) * 1000.0
+        pipeline_total_ms = (t_control_end - t_acq_end) * 1000.0
+        ros_and_norm_ms = float(max(0.0, pipeline_total_ms - perception - predict))
+        if self.performance_logs or self.timing_logs:
+            perc_timings = getattr(detect_lanes_yolop_clean_optimized_agent, "last_timings", {}) if detection_mode not in ['carla_perfect', 'carla_perfect_like_yolop'] else {}
+            self.stage_latencies.append({
+                "yolop_inference_ms": float(perc_timings.get("yolop_inference_ms", 0.0)),
+                "lines_post_ms": float(perc_timings.get("lines_post_ms", 0.0)),
+                "drivable_post_ms": float(perc_timings.get("drivable_post_ms", 0.0)),
+                "centerlane_extraction_ms": float(perc_timings.get("centerlane_extraction_ms", perception)),
+                "sac_inference_ms": float(predict),
+                "ros_and_norm_ms": ros_and_norm_ms,
+                "total_latency_ms": float(pipeline_total_ms),
+            })
+            if len(self.stage_latencies) % 200 == 0:
+                self._save_latency_logs()
         
         if VERBOSE_TRACING:
             print(f"[ASYNC-TRACER] Stage Timings: acquisition={acquisition:.1f}ms | perception={perception:.1f}ms | predict={predict:.1f}ms | control={control:.1f}ms | total={total_time:.1f}ms")
@@ -801,7 +724,7 @@ class Brain:
         if self.distance_run - self.last_logged_distance >= 50.0:
             self.last_logged_distance = self.distance_run
             # print(f"car progressed {self.distance_run:.2f}")
-            current_transform = self.car.get_transform()
+            current_transform = car_transform
             loc = current_transform.location
             rot = current_transform.rotation
             # print(f"[STEP {self.step}] Current Position: {loc.x:.2f}, {loc.y:.2f}, {loc.z:.2f}, {rot.roll:.2f}, {rot.pitch:.2f}, {rot.yaw:.2f}")
@@ -815,6 +738,14 @@ class Brain:
 
         # Show the final path visualization in Frame 1
         vis_image_rgb = safe_rgb_image(vis_image, fallback_img=image)
+        if detection_mode not in ['carla_perfect', 'carla_perfect_like_yolop']:
+            if yolop_mask is not None and yolop_mask.shape[:2] == vis_image_rgb.shape[:2]:
+                vis_image_rgb[yolop_mask > 0] = (0, 200, 0)
+            valid_pts = [(int(pt[0]), int(pt[1])) for pt in detected_center_lanes if pt is not None and pt[0] > 0 and pt[1] > 0]
+            if len(valid_pts) >= 2:
+                cv2.polylines(vis_image_rgb, [np.array(valid_pts, dtype=np.int32).reshape(-1, 1, 2)], False, (0, 255, 255), 3)
+            for px, py in valid_pts:
+                cv2.circle(vis_image_rgb, (px, py), 6, (255, 255, 0), -1)
         
         # Overlay target speed (v_goal) and actual vehicle speed on frame_1 visualization
         text_str = f"v_goal: {v_goal:.2f} m/s | speed: {speed:.2f} m/s"
@@ -839,24 +770,35 @@ class Brain:
         # Make spectator camera follow the vehicle dynamically from a Bird's Eye View (BEV) straight above
         try:
             spectator = self.world.get_spectator()
-            car_transform = self.car.get_transform()
             spectator_location = car_transform.location + carla.Location(z=30.0)
-            spectator_rotation = car_transform.rotation
-            spectator_rotation.pitch = -90.0
-            spectator_rotation.roll = 0.0
+            spectator_rotation = carla.Rotation(pitch=-90.0, yaw=car_transform.rotation.yaw, roll=0.0)
             spectator.set_transform(carla.Transform(spectator_location, spectator_rotation))
         except Exception:
             pass
 
         return False
 
+    def _save_latency_logs(self):
+        if not ((getattr(self, 'performance_logs', False) or getattr(self, 'timing_logs', False)) and getattr(self,
+                                                                                                              'stage_latencies',
+                                                                                                              None)):
+            return
+        try:
+            os.makedirs(os.path.dirname(self.latency_log_path), exist_ok=True)
+            tmp_path = self.latency_log_path + ".tmp"
+            with open(tmp_path, "w") as f:
+                json.dump(self.stage_latencies, f, indent=2)
+            os.replace(tmp_path, self.latency_log_path)
+        except Exception as e:
+            print(f"[Brain] Failed to save latency logs to {self.latency_log_path}: {e}")
+
     def __del__(self):
+        self._save_latency_logs()
         try:
             if hasattr(self, 'seg_camera_actor') and self.seg_camera_actor:
                 self.seg_camera_actor.destroy()
         except Exception:
             pass
-
 
 def curvature_from_three_points(p1, p2, p3):
     a = np.linalg.norm(p2 - p1)

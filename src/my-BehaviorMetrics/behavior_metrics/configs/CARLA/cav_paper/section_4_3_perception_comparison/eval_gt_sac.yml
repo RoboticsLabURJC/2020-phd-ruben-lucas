@@ -35,21 +35,21 @@ Behaviors:
         BrainPath:
             - 'brains/CARLA/followlane_yolop/brain_carla_sb_sac_yolop.py'
         PilotTimeCycle: 100
-        AsyncMode: False
+        AsyncMode: True
         Parameters:
-            Model:
-                - '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_sac_ground_truth.zip'
             Config:
-                - ModelPath: '/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_sac_ground_truth.zip'
-                  postprocessing_strategy: 'carla_perfect'
-                  v_goal_planner: 'yolop_vgoal'
+                - filename: 'brains/CARLA/followlane_yolop/config/config_inference_followlane_sb_sac_f1_carla.yaml'
+                  ModelPath: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/best_checkpoints/cav_paper/section_4_3_perception_comparison/gt_based_model.zip
+                  postprocessing_strategy: 'carla_perfect_like_yolop'
+                  v_goal_planner: 'default'
                   GPU: True
                   CameraTransform:
-                      Location: [1.6, 0.0, 1.7]
+                      Location: [-2.0, 0.0, 3.0]
                       Rotation: [-3.0, 0.0, 0.0]
                   CameraFOV: 110
                   FixedDeltaSeconds: 0.1
                   VGoalSMALen: 10
+                  stacking: true
         Type: 'CARLA'
     Experiment:
         Name: "Section 4.3 - gt_sac"
@@ -60,9 +60,9 @@ Behaviors:
         Repetitions: 30
     Simulation:
         World:
-            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise_sync.launch
-            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise_sync.launch
-            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise_sync.launch
+            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise.launch
+            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise.launch
+            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise.launch
         AlternateDirection: False
         RandomSpawnPoint: False
         SpawnPoints:
@@ -79,7 +79,7 @@ Behaviors:
         In: '/tmp/my_bag.bag'
         Out: ''
     Stats:
-        Out: './'
+        Out: './results/section_4_3/gt_sac'
         PerfectLap: './perfect_bags/lap-simple-circuit.bag'
     Layout:
         Frame_0:

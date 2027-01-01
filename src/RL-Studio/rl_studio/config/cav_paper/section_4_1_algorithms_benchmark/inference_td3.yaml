@@ -43,7 +43,7 @@ settings:
     function: pow
     punish_ineffective_vel: 1
     deviation_importance: 2
-    punish_zig_zag_value: 0.5
+    punish_zig_zag_value: 3
     punish_lateral_velocity: 0
     punish_deviation: 20
     beta_1: 0

@@ -42,7 +42,7 @@ Behaviors:
             - 'brains/CARLA/followlane/brain_carla_sb_ppo.py'
             - 'brains/CARLA/followlane/brain_carla_sb_ppo.py'
         PilotTimeCycle: 50
-        AsyncMode: False
+        AsyncMode: True
         Parameters:
             Model:
                 - 'ppo_seed1_run1'
@@ -81,9 +81,9 @@ Behaviors:
         Repetitions: 2
     Simulation:
         World:
-            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise_sync.launch
-            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise_sync.launch
-            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise_sync.launch
+            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise.launch
+            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise.launch
+            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise.launch
         AlternateDirection: True
         RandomSpawnPoint: False
     Dataset:

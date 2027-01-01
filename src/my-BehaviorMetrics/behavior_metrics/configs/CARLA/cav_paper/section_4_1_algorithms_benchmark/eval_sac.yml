@@ -30,45 +30,45 @@ Behaviors:
                     MaxW: 0.5
         BrainPath:
             - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
-#            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
-#            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
             - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
-#            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
-#            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
             - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
-#            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
-#            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
             - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
-#            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
-#            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
+            - 'brains/CARLA/followlane/brain_carla_sb_sac.py'
         PilotTimeCycle: 50
-        AsyncMode: False
+        AsyncMode: True
         Parameters:
             Model:
-#                - 'sac_seed1_run1'
-#                - 'sac_seed1_run2'
+                - 'sac_seed1_run1'
+                - 'sac_seed1_run2'
                 - 'sac_seed1_run3'
-#                - 'sac_seed42_run1'
-#                - 'sac_seed42_run2'
+                - 'sac_seed42_run1'
+                - 'sac_seed42_run2'
                 - 'sac_seed42_run3'
-#                - 'sac_seed888_run1'
-#                - 'sac_seed888_run2'
+                - 'sac_seed888_run1'
+                - 'sac_seed888_run2'
                 - 'sac_seed888_run3'
-#                - 'sac_seed1234_run1'
-#                - 'sac_seed1234_run2'
+                - 'sac_seed1234_run1'
+                - 'sac_seed1234_run2'
                 - 'sac_seed1234_run3'
             Config:
-#                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed1_run1.yaml'
-#                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed1_run2.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed1_run1.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed1_run2.yaml'
                 - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed1_run3.yaml'
-#                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed42_run1.yaml'
-#                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed42_run2.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed42_run1.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed42_run2.yaml'
                 - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed42_run3.yaml'
-#                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed888_run1.yaml'
-#                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed888_run2.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed888_run1.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed888_run2.yaml'
                 - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed888_run3.yaml'
-#                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed1234_run1.yaml'
-#                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed1234_run2.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed1234_run1.yaml'
+                - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed1234_run2.yaml'
                 - filename: 'brains/CARLA/followlane/config/cav_paper/section_4_1_algorithms_benchmark/SAC/config_inference_sac_seed1234_run3.yaml'
             GPU: True
         Type: 'CARLA'
@@ -78,12 +78,12 @@ Behaviors:
         SaveBEV: false
         UseWorldTimeouts: false
         Timeout: [1200, 1200, 1200]
-        Repetitions: 1
+        Repetitions: 2
     Simulation:
         World:
-            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise_sync.launch
-            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise_sync.launch
-            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise_sync.launch
+            - configs/CARLA/CARLA_launch_files/town_02_anticlockwise.launch
+            - configs/CARLA/CARLA_launch_files/town_06_anticlockwise.launch
+            - configs/CARLA/CARLA_launch_files/town_10_anticlockwise.launch
         AlternateDirection: True
         RandomSpawnPoint: False
     Dataset:

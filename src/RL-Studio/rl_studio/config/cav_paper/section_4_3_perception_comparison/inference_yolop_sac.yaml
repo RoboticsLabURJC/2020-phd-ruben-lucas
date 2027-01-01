@@ -27,6 +27,7 @@ settings:
   master_used_drivable_fallback: true
   camera_fov: 110
   rewards: followline_center
+  v_goal_planner: "default"
   framework: baselines
   total_episodes: 500000
   training_time: 72
@@ -46,8 +47,8 @@ settings:
   decrease_min: 0.003
   reward_params:
     function: pow
-    punish_zig_zag_value: 0.5
-    punish_deviation: 10
+    punish_zig_zag_value: 3
+    punish_deviation: 20
     punish_braking: 2
     punish_ineffective_vel: 1
     beta_1: 0

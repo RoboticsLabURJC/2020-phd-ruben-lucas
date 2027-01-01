@@ -15,12 +15,12 @@
 # ==============================================================================
 
 settings:
-  mode: inference
+  mode: retraining
   task: follow_lane_carla
   algorithm: sac
   simulator: carla
   stage: r
-  capture_broken_imgs: False
+  capture_broken_imgs: false
   save_every_n_steps: 0
   environment_set: carla_environments
   device: cuda
@@ -34,40 +34,50 @@ settings:
   use_bev_metric_obs: false
   master_used_drivable_fallback: false
   camera_fov: 110
-  use_aligned_yolop_camera: true
+  camera_width: 1280
+  camera_height: 720
+  camera_x: -2.0
+  camera_y: 0.0
+  camera_z: 3.0
+  camera_pitch: -3.0
+  camera_yaw: 0.0
+  camera_roll: 0.0
   rewards: followline_center
+#  v_goal_planner: "curves_aware"
   v_goal_planner: "default"
-  # v_goal_planner: "conservative"
-  # v_goal_planner: "ema_legacy"
-#  reward_mode: "default"
+#  reward_mode: "curve_barrier"
+  reward_mode: "default"
   # reward_mode: "hybrid_sigma25"
-  reward_mode: "gaussian_legacy"
+ # reward_mode: "gaussian_legacy"
   show_telemetry: false
-  framework: baselines_yolop
+  framework: baselines
   total_episodes: 500000
+  town_switch_interval: 20
   training_time: 72
   models_dir: "./checkpoints"
   recorder_carla_dir: "./recorders"
   logs_dir: "./logs"
   metrics_dir: "./metrics"
   force_centered_centers: false
-  delay_compensation: true
+  center_is_current: true
   steps_to_decrease: 1000
   entropy_factor: 0
   net_arch: [ 128, 128, 128, 128, 128 ]
   normalize: true
   compensated_inits: true
+  random_v_goal_multiplier: false
   random_direction: true
   random_speeds: true
-  initial_std_w: 0.5
-  initial_std_v: 0.5
+  initial_std_w: 0.1
+  initial_std_v: 0.1
   decrease_substraction: 0.003
   decrease_min: 0.003
   reward_params:
     function: pow
-    punish_zig_zag_value: 0.5
+    punish_zig_zag_value: 5
+    punish_lateral_velocity: 0
     punish_deviation: 20
-    punish_braking: 2
+    punish_braking: 0
     punish_ineffective_vel: 1
     beta_1: 0
 
@@ -81,7 +91,7 @@ ros:
 
 algorithm:
   sac:
-    gamma: 0.90
+    gamma: 0.99
     std_dev: 0.15
     tau: 0.002
     episodes_update: 0
@@ -126,20 +136,23 @@ rewards:
 
 retraining:
   sac:
-    retrain_sac_tf_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/sac/follow_lane_sac_auto_carla_baselines/20261215-204248/best_model.zip
+    retrain_sac_tf_model_name: /home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/sac/follow_lane_sac_auto_carla_baselines/yolop_v1_clean_optimized/20261231-113701/best_model.zip
 
 carla_environments:
   follow_lane:
     env_name: CarlaEnv-v0
-    town: [ Town01, Town04 ]
+    town: [ Town01, Town01, Town03, Town04 ]
     car: model1
     weather: ClearNoon
     traffic_pedestrians: False
     city_lights: False
     car_lights: False
-    estimated_steps: 1000
+    estimated_steps:
+      Town01: 200
+      Town04: 300
+      Town03: 150
     save_episodes: 5
-    save_every_step: 100
+    save_every_step: 1000
     init_pose:
     goal_pose:
     filter: vehicle.*
@@ -163,16 +176,18 @@ carla_environments:
         ]
       Town01:
         [
-          [ 1.960665, 309.266327, 0.3, 0.141889, 0.022096, 89.392151], # to left from left lane, smooth
           [ -2.114511, 18.115679, 0.3, 0.153735, 0.173569, -85.910088], # to right from left line, smooth
           [ 20.865658, -2.057781, 0.3, -0.161072, 0.036166, -179.905731], # to left from right lane, smooth
+          [ 1.960665, 309.266327, 0.3, 0.141889, 0.022096, 89.392151], # to left from left lane, smooth
           [ 1.114511, 22.115679, 0.3, 0.153735, 0.173569, -85.910088], # to right from right line, smooth
         ]
       Town03:
         [
-          [124.700043, 59.006218, 0.275307, 0.000000, 0.000000, 179.852554],
-          [124.700043, 62.006218, 0.275307, 0.000000, 0.000000, 179.852554]
+          [104.700043, 59.006218, 0.275307, 0.000000, 0.000000, 179.852554],
+          [104.700043, 63.006218, 0.275307, 0.000000, 0.000000, 179.852554]
         ]
+      Town10HD:
+         [[109.41, 43.37, 2.51, -2.31, 0.00, 85.94]]
     waypoints_meters: 5
     waypoints_init: 839
     waypoints_target: 959
@@ -181,5 +196,5 @@ carla_environments:
 
 carla:
   carla_server: localhost
-  carla_client: 4013
+  carla_client: 2000
   manager_port: 8033

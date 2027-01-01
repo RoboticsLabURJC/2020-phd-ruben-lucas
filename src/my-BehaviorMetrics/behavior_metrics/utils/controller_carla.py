@@ -143,11 +143,11 @@ DISTANCE_PER_MAP = {
     },
     'Town02': {
         # WHOLE CIRCUIT
-         'clockwise': 1100,
-         'anticlockwise': 1100
+        # 'clockwise': 1100,
+        # 'anticlockwise': 1100
         # GT and YOLOP same CIRCUIT
-        #'clockwise': 300,
-        #'anticlockwise': 300
+        'clockwise': 300,
+        'anticlockwise': 300
     },
     'Town03': {
         'clockwise': 35000,
@@ -293,9 +293,6 @@ class ControllerCarla:
         
         self.wait_for_actors_creation()
 
-        # Setup map-specific features and settings across all brains
-        self.setup_custom_map_features()
-        
         # Apply World Partition and Synchronous/Asynchronous Mode Settings to CARLA
         settings = self.world.get_settings()
         if synchronous:
@@ -926,103 +923,6 @@ class ControllerCarla:
                 im = Image.fromarray(image)
                 im.save(self.metrics_record_dir_path + '/' + self.time_str + "_last_image_" + str(counter) + ".jpeg")
 
-    def setup_custom_map_features(self):
-        """Configure map-specific features, weather, and static props globally."""
-        if not self.carla_map:
-            return
-            
-        town_name = get_clean_map_name(self.carla_map.name)
-        
-        # Town 02 custom settings (Soft shadow weather for lane detection)
-        if town_name in ["Town02", "Town06"]:
-            try:
-                soft_weather = carla.WeatherParameters(
-                    sun_azimuth_angle=0.0,
-                    cloudiness=60.0,  # Clouds scatter light, making shadows softer/weaker
-                    precipitation=0.0,
-                    precipitation_deposits=0.0,
-                    wind_intensity=0.0,
-                    fog_density=0.0,  # Keep it clear for lane detection
-                    wetness=0.0,
-                    sun_altitude_angle=90.0,  # Directly overhead = minimal shadows
-                )
-                self.world.set_weather(soft_weather)
-                print("[Controller] Successfully applied soft-shadow weather for Town 02!")
-            except Exception as e:
-                print(f"[Controller] Error setting weather for Town 02: {e}")
-                
-        # Town 05 custom settings (Street barrier prop spawn)
-        elif town_name == "Town11":
-            # Check if there is already a streetbarrier spawned at this location to prevent duplicates
-            barrier_exists = False
-            for actor in self.world.get_actors().filter('static.prop.streetbarrier'):
-                loc = actor.get_transform().location
-                if abs(loc.x - 105.65) < 1.0 and abs(loc.y - 24.01) < 1.0:
-                    barrier_exists = True
-                    break
-                    
-            if not barrier_exists:
-                try:
-                    bp = self.world.get_blueprint_library().find('static.prop.streetbarrier')
-                    transform = carla.Transform(
-                        carla.Location(x=-180.02, y=-22.15, z=1),
-                        carla.Rotation(pitch=0.0, yaw=0, roll=0.0)
-                    )
-                    self.world.spawn_actor(bp, transform)
-                    print("[Controller] Successfully spawned street barrier on Town!")
-                except Exception as e:
-                    print(f"[Controller] Error spawning Town 05 street barrier: {e}")
-
-        # --- GENERALIZABLE CUSTOM CROSSWALK COVERS PER TOWN ---
-        # The user can define coordinate tuples to lay flat iron planks over confusing crosswalk stripes.
-        # Format: town_name: list of tuples (START_X, START_Y, START_Z, YAW, NUM_PLANKS, PLANK_SPACING)
-        custom_crosswalk_covers = {
-            "Town10HD": [
-                # Example: You can append your own crosswalk coordinate tuples here!
-                # (108.65, 52.0, 0.5, 90.0, 5, 0.8),
-            ]
-        }
-
-        if town_name in custom_crosswalk_covers and len(custom_crosswalk_covers[town_name]) > 0:
-            print(f"[Controller] Spawning custom crosswalk covers for {town_name}...")
-            try:
-                bp_plank = self.world.get_blueprint_library().find('static.prop.ironplank')
-                
-                # Retrieve existing planks to prevent duplicate spawning on resets
-                existing_planks = []
-                for actor in self.world.get_actors().filter('static.prop.ironplank'):
-                    existing_planks.append(actor.get_transform().location)
-                
-                for START_X, START_Y, START_Z, YAW, NUM_PLANKS, SPACING in custom_crosswalk_covers[town_name]:
-                    # Deduplicate: Skip starting locations that already have planks nearby
-                    duplicate = False
-                    for loc in existing_planks:
-                        if abs(loc.x - START_X) < 1.5 and abs(loc.y - START_Y) < 1.5:
-                            duplicate = True
-                            break
-                    if duplicate:
-                        print(f"[Controller] Crosswalk covers already exist near ({START_X:.2f}, {START_Y:.2f}). Skipping.")
-                        continue
-                        
-                    print(f"[Controller] Covering crosswalk starting at ({START_X:.2f}, {START_Y:.2f})")
-                    rad_yaw = math.radians(YAW)
-                    dx = math.cos(rad_yaw) * SPACING
-                    dy = math.sin(rad_yaw) * SPACING
-                    
-                    for i in range(NUM_PLANKS):
-                        px = START_X + i * dx
-                        py = START_Y + i * dy
-                        # Raised slightly by 0.02 meters to sit perfectly flat on the asphalt without Z-fighting
-                        pz = START_Z + 0.02
-                        
-                        transform = carla.Transform(
-                            carla.Location(x=px, y=py, z=pz),
-                            carla.Rotation(pitch=0.0, yaw=YAW, roll=0.0)
-                        )
-                        self.world.spawn_actor(bp_plank, transform)
-                print(f"[Controller] Successfully completed spawning custom crosswalk covers for {town_name}!")
-            except Exception as e:
-                print(f"[Controller] Error spawning crosswalk covers for {town_name}: {e}")
 
     def set_car_init_pose(self, right):
         # Find the specific ego_vehicle actor

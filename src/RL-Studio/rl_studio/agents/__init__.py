@@ -412,18 +412,6 @@ class TrainerFactory:
 
             return TrainerFollowLaneSACCarla(config)
         elif (
-            task == TasksType.FOLLOWLANECARLA.value
-            and agent == AgentsType.AUTOCARLA.value
-            and algorithm == AlgorithmsType.SAC.value
-            and simulator == EnvsType.CARLA.value
-            and framework == FrameworksType.BASELINES_YOLOP.value
-        ):
-            from rl_studio.agents.auto_carla.followlane.train_followlane_bs_sac_f1_carla import (
-                TrainerFollowLaneSACCarla,
-            )
-
-            return TrainerFollowLaneSACCarla(config)
-        elif (
                 task == TasksType.FOLLOWLANECARLA.value
                 and agent == AgentsType.AUTOCARLA.value
                 and algorithm == "sac_jsrl"

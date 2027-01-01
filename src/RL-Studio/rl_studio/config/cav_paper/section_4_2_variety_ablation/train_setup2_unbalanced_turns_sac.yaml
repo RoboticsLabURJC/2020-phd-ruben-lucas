@@ -35,7 +35,7 @@ settings:
   states: sp10
   appended_states: 10
   use_legacy_perfect_obs: true
-  stacking: true
+  stacking: false
   rewards: followline_center
   v_goal_planner: "default"
   # v_goal_planner: "conservative"
@@ -62,8 +62,8 @@ settings:
   decrease_min: 0.003
   reward_params:
     function: pow
-    punish_zig_zag_value: 0.5
-    punish_deviation: 10
+    punish_zig_zag_value: 3
+    punish_deviation: 20
     punish_braking: 2
     punish_ineffective_vel: 1
     beta_1: 0
@@ -84,7 +84,7 @@ inference:
 
 algorithm:
   sac:
-    gamma: 0.90
+    gamma: 0.99
     tau: 0.002
     episodes_update: 0
     replay_memory_size: 50_000
@@ -148,10 +148,7 @@ carla_environments:
     traffic_pedestrians: False
     city_lights: False
     car_lights: False
-    estimated_steps:
-      Town01: 400
-      Town04: 600
-      Town03: 150
+    estimated_steps: 600
     save_episodes: 5
     save_every_step: 10000
     generation: "2"

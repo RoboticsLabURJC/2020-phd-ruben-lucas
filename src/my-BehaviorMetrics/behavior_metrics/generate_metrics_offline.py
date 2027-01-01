@@ -131,26 +131,26 @@ def generate_agregated_experiments_metrics(experiments_starting_time, experiment
 
     os.makedirs(path + '/' + experiments_starting_time_str, exist_ok=True)
     experiments_metrics_and_titles = [
-        {
-            'metric': 'line_speeds_by_waypoint',
-            'title': 'speed by waypoint'
-        },
-        {
-            'metric': 'histogram_speeds',
-            'title': 'Experiment speed histograms'
-        },
-        {
-            'metric': 'histogram_position_deviations',
-            'title': 'Experiment position_deviations histograms'
-        },
-        {
-            'metric': 'histogram_position_deviations_with_sign',
-            'title': 'Experiment position_deviations_with_sign histograms'
-        },
-        {
-            'metric': 'cdf_position_deviations',
-            'title': 'Experiment position_deviations CDF'
-        },
+        # {
+        #     'metric': 'line_speeds_by_waypoint',
+        #     'title': 'speed by waypoint'
+        # },
+        # {
+        #     'metric': 'histogram_speeds',
+        #     'title': 'Experiment speed histograms'
+        # },
+        # {
+        #     'metric': 'histogram_position_deviations',
+        #     'title': 'Experiment position_deviations histograms'
+        # },
+        # {
+        #     'metric': 'histogram_position_deviations_with_sign',
+        #     'title': 'Experiment position_deviations_with_sign histograms'
+        # },
+        # {
+        #     'metric': 'cdf_position_deviations',
+        #     'title': 'Experiment position_deviations CDF'
+        # },
         {
             'metric': 'experiment_total_simulated_time',
             'title': 'Experiment total simulated time per experiment'
@@ -303,8 +303,8 @@ def generate_agregated_experiments_metrics(experiments_starting_time, experiment
         )
 
     experiments_starting_time_str = path + experiments_starting_time_str
-    metrics_carla.get_all_experiments_aggregated_metrics(result, experiments_starting_time_str, experiments_metrics_and_titles)
-    metrics_carla.get_per_model_aggregated_metrics(result, experiments_starting_time_str, experiments_metrics_and_titles)
+    # metrics_carla.get_all_experiments_aggregated_metrics(result, experiments_starting_time_str, experiments_metrics_and_titles)
+    # metrics_carla.get_per_model_aggregated_metrics(result, experiments_starting_time_str, experiments_metrics_and_titles)
     metrics_carla.get_all_experiments_aggregated_metrics_boxplot(result, experiments_starting_time_str, experiments_metrics_and_titles)
 
     with open(experiments_starting_time_str + '/' + 'experiment_elapsed_times.json', 'w') as f:
@@ -339,7 +339,7 @@ if __name__ == '__main__':
     app_configuration = SimpleNamespace(**{"task": "none"})
 
     generate_agregated_experiments_metrics(experiments_starting_time, experiments_elapsed_times, app_configuration, path)
-    comparisons = metrics_carla.get_tensorboard_comparisons(experiments_starting_time)
+    # comparisons = metrics_carla.get_tensorboard_comparisons(experiments_starting_time)
     # plot_tensorboard_perc_histogram.save_histograms_comparison_same(comparisons[0], comparisons[1], comparisons[2], comparisons[3])
 
     sys.exit(0)

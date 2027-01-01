@@ -25,7 +25,12 @@ from rl_studio.envs.carla.followlane.followlane_env import FollowLaneEnv
 from rl_studio.envs.carla.followlane.settings import FollowLaneCarlaConfig
 from rl_studio.envs.carla.followlane.utils import AutoCarlaUtils
 from rl_studio.envs.carla.followlane.rewards import AutoCarlaRewards
-from rl_studio.envs.carla.followlane.speed_planning import calculate_v_goal, calculate_v_goal_0707, calculate_v_goal_gt
+from rl_studio.envs.carla.followlane.speed_planning import (
+    calculate_v_goal_angle_degree,
+    calculate_v_goal_0707,
+    calculate_v_goal_stepwise_rad,
+    calculate_v_goal_curves_aware,
+)
 from PIL import Image
 from scipy.interpolate import interp1d
 from sklearn.linear_model import LinearRegression
@@ -201,10 +206,10 @@ def interpolate_lane_points(lane_points: np.ndarray, num_points: int = 20, start
     dy = p1[1] - p0[1]
     dx = p1[0] - p0[0]
 
-    if dy == 0:
-        slope = 0
+    if abs(dy) < 1e-3:
+        slope = 0.0
     else:
-        slope = dx / dy
+        slope = np.clip(dx / dy, -1.5, 1.5)
 
     # Extrapolate backward to y = start_y
     delta_y = start_y - p0[1]
@@ -594,13 +599,23 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.random_direction = config.get("random_direction", True)
 
         self.algorithm_trained = config.get("algorithm_trained", "unknown")
-        self.camera_fov = float(config.get("camera_fov", 120.0))
+        self.camera_fov = float(config.get("camera_fov", 90.0))
+        self.camera_width = int(config.get("camera_width", 640))
+        self.camera_height = int(config.get("camera_height", 512))
+        self.camera_x = float(config.get("camera_x", -2.0))
+        self.camera_y = float(config.get("camera_y", 0.0))
+        self.camera_z = float(config.get("camera_z", 3.0))
+        self.camera_pitch = float(config.get("camera_pitch", -3.0))
+        self.camera_yaw = float(config.get("camera_yaw", 0.0))
+        self.camera_roll = float(config.get("camera_roll", 0.0))
+        self.center_is_current = config.get("center_is_current", False)
 
         self.start = time.time()
 
         self.last_lane_id = None
         self.prev_action = [0, 0]
         self.prev_steering = 0.0
+        self.prev_center_distance = None
         self.episode_d_reward = 0
         self.curves_states = 0
         self.abs_w_no_curves_avg = 0
@@ -652,10 +667,15 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.show_telemetry = config.get("show_telemetry", False)
         self.filter_noise = config.get("filter_noise", False)
         self.smooth_output = config.get("smooth_output", False)
-        self.delay_compensation = config.get("delay_compensation", False)
         self.use_bell_weights = config.get("use_bell_weights", False)
         self.force_centered_centers = config.get("force_centered_centers", False)
-        self.roi_y = config.get("roi_y", 240)
+        _init_det_mode = str(
+            config.get("detection_mode")
+            or config.get("postprocessing_strategy")
+            or config.get("perception_model")
+            or "yolop_v1_clean_optimized"
+        ).lower()
+        self.roi_y = config.get("roi_y", 240 if _init_det_mode == "yolop_bev" else 0)
         self.used_drivable_fallback = 0
 
         # Expert demonstration (Replay Buffer Seeding) settings
@@ -681,6 +701,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             import rl_studio.envs.carla.utils.perceptions_benchmark_automatic as pba
             pba.VERBOSE_TRACING = self.show_telemetry
             pba.VERBOSE_TRACING_PER_FRAME = self.show_telemetry
+            pba.DEBUG_DRAW = bool(self.enable_gui)
             pba._g_filter_noise = self.filter_noise
             pba._g_smooth_output = self.smooth_output
             pba.set_yolop_roi_y(self.roi_y)
@@ -718,7 +739,6 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.appended_states = config.get("appended_states", 0)
 
         self.use_aligned_camera_geometry = True  # Set to False to instantly roll back to the old mismatched geometry
-        self.use_aligned_yolop_camera = config.get("use_aligned_yolop_camera", False)
 
         self.detection_mode = (
                 config.get("detection_mode")
@@ -733,8 +753,8 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
 
         # Aligned exactly with the actual front_camera_1_5 sensor's physical transform (x=1.5, y=0.0, z=2.5, pitch=-15.0)
         self.camera_transform = carla.Transform(
-            carla.Location(x=0.3, y=0.0, z=2.5),
-            carla.Rotation(pitch=-1.0, yaw=0.0, roll=0.0)
+            carla.Location(x=self.camera_x, y=self.camera_y, z=self.camera_z),
+            carla.Rotation(pitch=self.camera_pitch, yaw=self.camera_yaw, roll=self.camera_roll)
         )
 
         # Translation matrix, convert vehicle reference system to camera reference system
@@ -742,15 +762,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.trafo_matrix_vehicle_to_cam = np.array(
             self.camera_transform.get_inverse_matrix()
         )
-        self.legacy_camera_fov = 90
-        self.legacy_camera_transform = carla.Transform(
-            carla.Location(x=-2, y=0, z=3),
-            carla.Rotation(pitch=-3, yaw=0, roll=0.0)
-        )
-        self.legacy_trafo_matrix_vehicle_to_cam = np.array(
-            self.legacy_camera_transform.get_inverse_matrix()
-        )
-        self.k = get_intrinsic_matrix(self.camera_fov, 1280, 720)
+        self.k = get_intrinsic_matrix(self.camera_fov, self.camera_width, self.camera_height)
 
         # self.display_manager = None
         # self.vehicle = None
@@ -857,49 +869,14 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         return res
 
     def normalize_centers(self, centers):
-        cam_w = 1280 if getattr(self, "use_aligned_yolop_camera", False) else 640
-        cam_h = 720 if getattr(self, "use_aligned_yolop_camera", False) else 512
+        cam_w = getattr(getattr(self, "front_camera_1_5", None), "width", None) or self.camera_width
+        cam_h = getattr(getattr(self, "front_camera_1_5", None), "height", None) or self.camera_height
         return CarlaObservationBuilder.normalize_centers(
             centers=centers,
             cam_w=cam_w,
             cam_h=cam_h,
             num_points=self.num_points,
         )
-
-    def calculate_v_goal(self, cumulative_angle, center_distance, deviated_points, current_v, ll_segment=None,
-                         da_seg=None):
-        # Initialize deque if it doesn't exist to store history for a 10-step moving average filter (1s at 10Hz)
-        if not hasattr(self, "v_goal_history"):
-            from collections import deque
-            self.v_goal_history = deque(maxlen=10)
-
-        # Dynamically choose speed planner based on self.v_goal_planner configuration setting
-        planner_type = str(self.v_goal_planner).lower()
-        if self._is_openpilot_mode() and planner_type in ("0508_extreme_conservative", "extreme_conservative"):
-            planner_type = "yolop_vgoal"
-        if planner_type in ("conservative", "0508_extreme_conservative", "extreme_conservative"):
-            from rl_studio.envs.carla.followlane.speed_planning import calculate_v_goal_extreme_conservative
-            raw_v_goal = calculate_v_goal_extreme_conservative(cumulative_angle, center_distance, deviated_points,
-                                                               current_v, ll_segment, da_seg,
-                                                               show_telemetry=getattr(self, "show_telemetry", False),
-                                                               town_name=getattr(self, "current_town", None))
-        elif planner_type in ("ema_legacy", "default", "2007_fast", "yolop_vgoal"):
-            raw_v_goal = calculate_v_goal(cumulative_angle, center_distance, deviated_points, current_v)
-        else:
-            raw_v_goal = calculate_v_goal(cumulative_angle, center_distance, deviated_points, current_v)
-
-        if planner_type == "ema_legacy":
-            if getattr(self, "v_goal_filtered", None) is None:
-                self.v_goal_filtered = raw_v_goal
-            else:
-                alpha = 0.85 if raw_v_goal < self.v_goal_filtered else 0.15
-                self.v_goal_filtered = alpha * raw_v_goal + (1.0 - alpha) * self.v_goal_filtered
-            return float(self.v_goal_filtered)
-
-        # Apply moving average filter to smooth v_goal oscillations
-        self.v_goal_history.append(raw_v_goal)
-        smoothed_v_goal = np.mean(self.v_goal_history)
-        return float(smoothed_v_goal)
 
     def setup_car_fix_pose(self, init):
         car_bp = self.world.get_blueprint_library().filter("vehicle.*")[0]
@@ -971,6 +948,24 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             self.update_all_tensorboard_stats()
         self.update_reward_monitor(self.cumulated_reward)
 
+    def _update_v_goal_multiplier(self, current_step: int, force: bool = False):
+        if (
+                not getattr(self, "random_v_goal_multiplier", False)
+                or getattr(self, "mode", "training") == "inference"
+        ):
+            self.v_goal_multiplier = 1.0
+            self._next_v_goal_switch_step = float("inf")
+            return
+
+        if force or current_step >= getattr(self, "_next_v_goal_switch_step", 0):
+            # 55% nominal speed (1.0), 45% straight/curve braking regime (0.35 - 0.75)
+            if np.random.random() < 0.55:
+                self.v_goal_multiplier = 1.0
+            else:
+                self.v_goal_multiplier = float(np.random.uniform(0.35, 0.75))
+            hold_steps = int(np.random.randint(35, 61))  # 3.5s - 6.0s at 10 Hz
+            self._next_v_goal_switch_step = current_step + hold_steps
+
     def doReset(self):
         # --- DYNAMIC LIGHTING / WEATHER ---
         weather_presets = [
@@ -988,12 +983,8 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         # Always calculate episode stats on reset so callbacks can log them
         self.calculate_and_report_episode_stats()
 
-        # Randomly choose v_goal multiplier for this episode if enabled
-        if getattr(self, "random_v_goal_multiplier", False):
-            self.v_goal_multiplier = float(np.random.uniform(0.6, 1.4))
-            logger.info(f"[Reset] Random v_goal_multiplier enabled for this episode: {self.v_goal_multiplier:.4f}")
-        else:
-            self.v_goal_multiplier = 1.0
+        # Initialize periodic intra-episode v_goal multiplier
+        self._update_v_goal_multiplier(current_step=1, force=True)
 
         # Check target map BEFORE deciding whether to tear down sensors/TCP streams
         try:
@@ -1066,37 +1057,24 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         except Exception:
             self.current_town = target_town
 
-        town_key = self.current_town
-        if town_key.endswith('_Opt'):
-            town_key = town_key.replace('_Opt', '')
+        town_key = self.current_town.replace('_Opt', '')
+        cfg = self.estimated_steps_config
 
-        config_val = self.estimated_steps_config
-        if isinstance(config_val, dict):
-            self.estimated_steps = config_val.get(self.current_town)
-            if self.estimated_steps is None:
-                self.estimated_steps = config_val.get(town_key)
-            if self.estimated_steps is None:
-                lower_keys = {k.lower(): v for k, v in config_val.items()}
-                self.estimated_steps = lower_keys.get(self.current_town.lower())
-                if self.estimated_steps is None:
-                    self.estimated_steps = lower_keys.get(town_key.lower())
-            if self.estimated_steps is None:
-                self.estimated_steps = list(config_val.values())[0] if config_val else 200
-        elif isinstance(config_val, list):
-            try:
-                town_idx = -1
-                for i, t in enumerate(self.towns):
-                    if t == self.current_town or t.replace('_Opt', '') == town_key:
-                        town_idx = i
-                        break
-                if town_idx != -1 and town_idx < len(config_val):
-                    self.estimated_steps = config_val[town_idx]
-                else:
-                    self.estimated_steps = config_val[-1] if config_val else 200
-            except Exception:
-                self.estimated_steps = config_val[0] if config_val else 200
+        if isinstance(cfg, dict):
+            # Lookup with exact match, stripped _Opt, case-insensitive, or first dict value
+            lower_dict = {str(k).lower(): v for k, v in cfg.items()}
+            self.estimated_steps = (
+                cfg.get(self.current_town)
+                or cfg.get(town_key)
+                or lower_dict.get(self.current_town.lower())
+                or lower_dict.get(town_key.lower())
+                or (next(iter(cfg.values())) if cfg else 200)
+            )
+        elif isinstance(cfg, list):
+            idx = next((i for i, t in enumerate(self.towns) if t == self.current_town or t.replace('_Opt', '') == town_key), 0)
+            self.estimated_steps = cfg[idx] if idx < len(cfg) else (cfg[-1] if cfg else 200)
         else:
-            self.estimated_steps = config_val if config_val is not None else 200
+            self.estimated_steps = cfg if cfg is not None else 200
 
         if self.episode % 10 == 0:
             hot_config = config_loader.load_hot_config()
@@ -1143,6 +1121,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.v_eff_reward = 0.0
         self.zig_zag_punish = 0.0
         self.error = 0.0
+        self.prev_center_distance = None
 
         if not hasattr(self, "_do_reset_attempts"):
             self._do_reset_attempts = 0
@@ -1195,6 +1174,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.v_eff_reward = 0.0
         self.zig_zag_punish = 0.0
         self.error = 0.0
+        self.prev_center_distance = None
 
         if self.random_direction and not self.compensated_inits:
             self.vary_car_orientation()  # Call the orientation variation method
@@ -1227,7 +1207,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         use_semantic_gt = mode in [
             "ground_truth_segmentation", "semantic_segmentation", "semantic_gt", "gt_segmentation"
         ]
-        use_carla_perfect_center = mode in ["carla_perfect_center", "carla_perfect"]
+        use_carla_perfect_center = mode in ["carla_perfect_center", "carla_perfect", "carla_perfect_like_yolop"]
 
         if use_openpilot:
             ll_segment, distance_to_center, detected_center_lanes, _, _, _, _, _, self.prev_left_contour, self.prev_right_contour, da_seg = self.detect_lines_openpilot(
@@ -1268,9 +1248,48 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         x_normalized = np.array(x_centers_normalized)
         deviated_points = np.sum(np.abs(x_normalized - 0.5) > 0.1)
 
-        v_goal = calculate_v_goal_gt(mean_curvature, distance_to_center, deviated_points, self.appended_states)
-        # Apply random v_goal multiplier if active
-        v_goal = v_goal * getattr(self, "v_goal_multiplier", 1.0)
+        planner_type = str(self.v_goal_planner).lower()
+        if planner_type == "curves_aware":
+            v_goal = calculate_v_goal_curves_aware(
+                mean_curvature,
+                distance_to_center,
+                deviated_points,
+                x_centers_normalized,
+                self.appended_states,
+            )
+            self.v_goal_filtered = v_goal
+        elif planner_type in ("conservative", "0508_extreme_conservative", "extreme_conservative"):
+            from rl_studio.envs.carla.followlane.speed_planning import calculate_v_goal_extreme_conservative
+            v_goal = calculate_v_goal_extreme_conservative(
+                mean_curvature,
+                distance_to_center,
+                deviated_points,
+                0.0,
+                ll_segment,
+                da_seg,
+                show_telemetry=getattr(self, "show_telemetry", False),
+                town_name=getattr(self, "current_town", None),
+            )
+            self.v_goal_filtered = v_goal
+        elif planner_type in ("yolop_vgoal", "continuous_degree", "angle_degree"):
+            v_goal = calculate_v_goal_angle_degree(mean_curvature, distance_to_center, deviated_points, 0.0)
+            self.v_goal_filtered = v_goal
+        else:
+            # Default fallback: yaw-invariant bend logic
+            v_goal = calculate_v_goal_stepwise_rad(
+                mean_curvature,
+                distance_to_center,
+                deviated_points,
+                self.appended_states,
+                x_centers_normalized=x_centers_normalized,
+                y_normalized=y_normalized,
+            )
+            self.v_goal_filtered = v_goal
+        # Apply random v_goal multiplier before seeding EMA (keep >= 10 km/h floor to avoid stall penalty)
+        mult = getattr(self, "v_goal_multiplier", 1.0)
+        if mult != 1.0:
+            v_goal = max(4.17, v_goal * mult)
+        self.v_goal_filtered = v_goal
 
         states.append(0)
         states.append(0)
@@ -1296,6 +1315,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         self.episode_d_deviation = 0
         self.prev_action = [0, 0]
         self.prev_steering = 0.0
+        self.prev_center_distance = None
         self.curves_states = 0
         self.abs_w_no_curves_avg = 0
         self.episode_steer_jerk_avg = 0.0
@@ -1318,6 +1338,9 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         return np.array(states), state_size
 
     def reset(self, seed=None, options=None):
+        if getattr(self, "center_is_current", False):
+            import rl_studio.envs.carla.utils.perceptions_benchmark_automatic as pba
+            pba.reset_center_is_current_state()
         if not hasattr(self, "_reset_retries"):
             self._reset_retries = 0
 
@@ -1735,9 +1758,12 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             is_out=self.is_out,
             has_crashed=self.has_crashed,
             reward_mode=getattr(self, "reward_mode", "default"),
+            prev_center_distance=getattr(self, "prev_center_distance", None),
+            lane_alignment=params.get("lane_alignment", 1.0),
         )
 
     def _finalize_reward_metrics(self, reward, info, gt_center_distance):
+        self.prev_center_distance = gt_center_distance
         self.steps_stopped = info["steps_stopped"]
         self.visualize_rewards(
             info,
@@ -1819,7 +1845,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         use_semantic_gt = mode in [
             "ground_truth_segmentation", "semantic_segmentation", "semantic_gt", "gt_segmentation"
         ]
-        use_carla_perfect_center = mode in ["carla_perfect_center", "carla_perfect"]
+        use_carla_perfect_center = mode in ["carla_perfect_center", "carla_perfect", "carla_perfect_like_yolop"]
 
         if use_openpilot:
             (ll_segment, distance_to_center, detected_center_lanes, vis_image,
@@ -1910,7 +1936,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
                 reason = "Jumped"
                 if self.capture_broken_imgs:
                     timestamp = int(time.time() * 1000)
-                    img_path = f"/home/ruben/Desktop/lane_detection_labels/broken_perc_curated/jump_{reason}_{timestamp}.png"
+                    img_path = f"~/Desktop/lane_detection_labels/broken_perc_curated/jump_{reason}_{timestamp}.png"
                     logger.info(f"[CAPTURE BROKEN IMG] Saving image (Reason: {reason}) -> {img_path}")
                     os.makedirs(os.path.dirname(img_path), exist_ok=True)
                     if use_semantic_gt:
@@ -1929,7 +1955,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             reason = "Missing/Empty"
             if self.capture_broken_imgs:
                 timestamp = int(time.time() * 1000)
-                img_path = f"/home/ruben/Desktop/lane_detection_labels/broken_perc_curated/jump_{reason}_{timestamp}.png"
+                img_path = f"~/Desktop/lane_detection_labels/broken_perc_curated/jump_{reason}_{timestamp}.png"
                 first_pt = x_centers_normalized[0] if x_centers_normalized else "Empty"
                 logger.info(
                     f"[CAPTURE BROKEN IMG] Saving image (Reason: {reason}, First point: {first_pt}) -> {img_path}")
@@ -1965,15 +1991,68 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         x_normalized = np.array(x_centers_normalized)
         deviated_points = np.sum(np.abs(x_normalized - 0.5) > 0.1)
 
-        v_goal = calculate_v_goal_gt(mean_curvature, abs(distance_to_center), deviated_points, self.appended_states)
-        self.v_goal_buffer.append(v_goal)
-        v_goal = sum(self.v_goal_buffer) / len(self.v_goal_buffer)
+        planner_type = str(getattr(self, "v_goal_planner", "default")).lower()
+        if planner_type == "curves_aware":
+            raw_v_goal = calculate_v_goal_curves_aware(
+                mean_curvature,
+                abs(distance_to_center),
+                deviated_points,
+                x_centers_normalized,
+                self.appended_states,
+            )
+            ema_drop_alpha = 0.80
+        elif planner_type in ("conservative", "0508_extreme_conservative", "extreme_conservative"):
+            from rl_studio.envs.carla.followlane.speed_planning import calculate_v_goal_extreme_conservative
+            raw_v_goal = calculate_v_goal_extreme_conservative(
+                mean_curvature,
+                abs(distance_to_center),
+                deviated_points,
+                speed,
+                ll_segment,
+                da_seg,
+                show_telemetry=getattr(self, "show_telemetry", False),
+                town_name=getattr(self, "current_town", None),
+            )
+            ema_drop_alpha = None
+        elif planner_type in ("yolop_vgoal", "continuous_degree", "angle_degree"):
+            raw_v_goal = calculate_v_goal_angle_degree(mean_curvature, abs(distance_to_center), deviated_points, speed)
+            ema_drop_alpha = None
+        else:
+            # "default", "stepwise_rad" (yaw-invariant + fast-drop asymmetric EMA)
+            raw_v_goal = calculate_v_goal_stepwise_rad(
+                mean_curvature,
+                abs(distance_to_center),
+                deviated_points,
+                self.appended_states,
+                x_centers_normalized=x_centers_normalized,
+                y_normalized=y_normalized,
+            )
+            ema_drop_alpha = 0.45
 
-        v_goal = v_goal * getattr(self, "v_goal_multiplier", 1.0)
+        # Apply multiplier BEFORE smoothing and keep >= 10 km/h (4.17 m/s) so random drops never trigger stall penalties
+        mult = getattr(self, "v_goal_multiplier", 1.0)
+        if mult != 1.0:
+            raw_v_goal = max(4.17, raw_v_goal * mult)
+
+        if ema_drop_alpha is not None:
+            if getattr(self, "v_goal_filtered", None) is None:
+                self.v_goal_filtered = raw_v_goal
+            elif ema_drop_alpha == 0.45 and raw_v_goal < self.v_goal_filtered:
+                ema_cand = ema_drop_alpha * raw_v_goal + (1.0 - ema_drop_alpha) * self.v_goal_filtered
+                self.v_goal_filtered = max(raw_v_goal, max(self.v_goal_filtered - 2.2, ema_cand))
+            else:
+                alpha = ema_drop_alpha if raw_v_goal < self.v_goal_filtered else 0.15
+                self.v_goal_filtered = alpha * raw_v_goal + (1.0 - alpha) * self.v_goal_filtered
+            v_goal = float(self.v_goal_filtered)
+        else:
+            self.v_goal_buffer.append(raw_v_goal)
+            v_goal = sum(self.v_goal_buffer) / len(self.v_goal_buffer)
+
         params["v_goal"] = float(v_goal)
         params["final_curvature"] = final_curvature
 
         # Single reward hook (overridden cleanly by ACC subclass)
+        params["lane_alignment"] = float(alignment)
         reward, done, has_crashed = self._compute_step_reward(
             action, params, gt_center_distance, v_goal
         )
@@ -2010,6 +2089,8 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         if getattr(self, "master_used_drivable_fallback", False):
             states.append(self.used_drivable_fallback)
 
+        # if self.step_count % 10 == 0:
+        # print(f"states => {states}")
         if self.enable_gui:
             hud_base = paths_image.copy() if paths_image is not None else (
                 raw_image.copy() if raw_image is not None else None)
@@ -2029,7 +2110,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
 
         if self.save_every_n_steps > 0 and self.step_count % self.save_every_n_steps == 0:
             timestamp = int(time.time() * 1000)
-            img_path = f"/home/ruben/Desktop/lane_detection_labels/periodic_save/step_{self.step_count}_{timestamp}.png"
+            img_path = f"~/Desktop/lane_detection_labels/periodic_save/step_{self.step_count}_{timestamp}.png"
             os.makedirs(os.path.dirname(img_path), exist_ok=True)
             if use_semantic_gt:
                 if 'seg_image' in locals() and seg_image is not None:
@@ -2668,7 +2749,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         lane_offset = np.dot(waypoint_to_vehicle_np, lane_right_np)
         lane_offset /= np.linalg.norm(lane_right_np)
 
-        # 3. Lane Alignment (Forward/Backward)/home/ruben/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/follow_lane_carla_sac_auto_carla_baselines/20250506-082233/best_model.zip
+        # 3. Lane Alignment (Forward/Backward)~/Desktop/unibotics/src/RL-Studio/rl_studio/checkpoints/follow_lane_carla_sac_auto_carla_baselines/20250506-082233/best_model.zip
         lane_alignment = np.dot(vehicle_forward_np, waypoint_forward_np)
 
         return lane_side, lane_offset, lane_alignment
@@ -2870,27 +2951,13 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         # camera_bp.set_attribute("image_size_y", "600")
         # camera_bp.set_attribute("fov", "90")
 
-        if getattr(self, "use_aligned_yolop_camera", False):
-            cam_transform = carla.Transform(
-                carla.Location(x=0.3, y=0.0, z=2.5),
-                carla.Rotation(pitch=-1.0, yaw=0.0, roll=0.0)
-            )
-            cam_options = {
-                "image_size_x": "1280",
-                "image_size_y": "720",
-                "fov": str(int(self.camera_fov)),
-                "role_name": "alt_camera_manual"
-            }
-        else:
-            cam_transform = carla.Transform(
-                carla.Location(x=-2, y=0, z=3),
-                carla.Rotation(pitch=-3, yaw=0, roll=0.0)
-            )
-            cam_options = {
-                "image_size_x": "640",
-                "image_size_y": "512",
-                "fov": str(int(getattr(self, "legacy_camera_fov", 90))),
-            }
+        cam_transform = self.camera_transform
+        cam_options = {
+            "image_size_x": str(int(self.camera_width)),
+            "image_size_y": str(int(self.camera_height)),
+            "fov": str(int(self.camera_fov)),
+            "role_name": "alt_camera_manual"
+        }
 
         self.front_camera_1_5 = SensorManager(
             self.world,
@@ -2918,14 +2985,11 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
             self.world,
             self.display_manager,
             "SemanticCamera",
-            carla.Transform(
-                carla.Location(x=0.3, y=0.0, z=2.5),
-                carla.Rotation(pitch=-1.0, yaw=0.0, roll=0.0)
-            ),
+            cam_transform,
             self.car,
             {
-                "image_size_x": "1280",
-                "image_size_y": "720",
+                "image_size_x": str(int(self.camera_width)),
+                "image_size_y": str(int(self.camera_height)),
                 "fov": str(int(self.camera_fov)),
             },
             display_pos=[0, 1],
@@ -3531,18 +3595,13 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         num_points = num_points or self.num_points
         self.used_drivable_fallback = 0
 
-        if getattr(self, "use_aligned_yolop_camera", False):
-            h, w = 720, 1280
-            ll_segment = np.zeros((h, w), dtype=np.uint8) if raw_image is None else cv2.cvtColor(cv2.resize(raw_image, (w, h)), cv2.COLOR_BGR2GRAY)
-            trafo_matrix_global_to_camera = get_matrix_global(self.car, self.trafo_matrix_vehicle_to_cam)
-            k_mat = get_intrinsic_matrix(self.camera_fov, w, h)
-            interp_start_y = 720
-        else:
-            h, w = 512, 640
-            ll_segment = np.zeros((h, w), dtype=np.uint8) if raw_image is None else cv2.cvtColor(cv2.resize(raw_image, (w, h)), cv2.COLOR_BGR2GRAY)
-            trafo_matrix_global_to_camera = get_matrix_global(self.car, self.legacy_trafo_matrix_vehicle_to_cam)
-            k_mat = get_intrinsic_matrix(getattr(self, "legacy_camera_fov", 90), w, h)
-            interp_start_y = 640
+        mode = str(getattr(self, "detection_mode", "yolop_v1_clean_optimized")).lower()
+        use_yolop_like = mode == "carla_perfect_like_yolop"
+        h, w = self.camera_height, self.camera_width
+        ll_segment = np.zeros((h, w), dtype=np.uint8) if raw_image is None else cv2.cvtColor(cv2.resize(raw_image, (w, h)), cv2.COLOR_BGR2GRAY)
+        trafo_matrix_global_to_camera = get_matrix_global(self.car, self.trafo_matrix_vehicle_to_cam)
+        k_mat = get_intrinsic_matrix(self.camera_fov, w, h)
+        interp_start_y = h
 
         _, center_distance, alignment = self.get_lane_position(self.car, self.map)
         opposite = alignment < 0.5
@@ -3556,10 +3615,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
                 center_list, trafo_matrix_global_to_camera, k_mat, image_shape=(h, w)
             ).astype(np.int32)
 
-            if getattr(self, "use_aligned_yolop_camera", False):
-                mask = np.array([-w <= pt[0] < 2 * w and 0 <= pt[1] < h for pt in projected_center])
-            else:
-                mask = np.array([0 <= pt[0] < w and 0 <= pt[1] < h for pt in projected_center])
+            mask = np.array([0 <= pt[0] < w and 0 <= pt[1] < h for pt in projected_center])
 
             if np.sum(mask) < 2:
                 interpolated_center = np.full((num_points, 2), NO_DETECTED, dtype=np.float32)
@@ -3567,7 +3623,53 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
                 visible_center = projected_center[mask]
                 first_true_index = int(np.argmax(mask))
                 self.lane_points["center"] = self.lane_points["center"][first_true_index:]
-                interpolated_center = interpolate_lane_points(visible_center, num_points, start_y=interp_start_y)
+                if use_yolop_like:
+                    try:
+                        from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import (
+                            run_yolop_inference,
+                            detect_yolop_lines,
+                        )
+                        if raw_image is not None:
+                            _, ll_seg_out, _, metadata = run_yolop_inference(raw_image)
+                            ll_seg_mask = detect_yolop_lines(raw_image, False, ll_seg_out, metadata)
+                            y_indices = np.where(ll_seg_mask > 0)[0]
+                            if len(y_indices) > 2:
+                                y_min = max(int(h * 0.40), int(y_indices.min()))
+                            else:
+                                y_min = int(h * 0.40)
+                        else:
+                            y_min = int(h * 0.40)
+                    except Exception as e:
+                        logger.warning(f"Failed to extract YOLOP active range: {e}")
+                        y_min = int(h * 0.40)
+
+                    valid_mask = (
+                        (visible_center[:, 0] > 0)
+                        & (visible_center[:, 0] < w)
+                        & (visible_center[:, 1] > 0)
+                        & (visible_center[:, 1] < h)
+                    )
+                    valid_pts = visible_center[valid_mask]
+                    if len(valid_pts) > 1:
+                        sorted_indices = np.argsort(valid_pts[:, 1])
+                        sorted_ys = valid_pts[sorted_indices, 1].astype(np.float32)
+                        sorted_xs = valid_pts[sorted_indices, 0].astype(np.float32)
+
+                        if sorted_ys[-1] < h:
+                            dy_bot = sorted_ys[-1] - sorted_ys[-2]
+                            slope_bot = (sorted_xs[-1] - sorted_xs[-2]) / dy_bot if dy_bot != 0 else 0.0
+                            extrap_x_bot = sorted_xs[-1] + slope_bot * (float(h) - sorted_ys[-1])
+                            sorted_ys = np.append(sorted_ys, float(h))
+                            sorted_xs = np.append(sorted_xs, extrap_x_bot)
+
+                        effective_y_min = max(float(y_min), float(sorted_ys[0]))
+                        target_ys = np.linspace(effective_y_min, float(h), num_points, dtype=np.float32)
+                        interp_xs = np.interp(target_ys, sorted_ys, sorted_xs)
+                        interpolated_center = np.column_stack((interp_xs, target_ys)).astype(np.float32)
+                    else:
+                        interpolated_center = interpolate_lane_points(visible_center, num_points, start_y=interp_start_y)
+                else:
+                    interpolated_center = interpolate_lane_points(visible_center, num_points, start_y=interp_start_y)
 
             if self.lane_points is not None and len(self.lane_points["center"]) < 30:
                 self.lane_points = None
@@ -3579,11 +3681,12 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
 
         paths_image = None
         if self.enable_gui and raw_image is not None:
-            paths_image = raw_image.copy()
+            paths_image = np.ascontiguousarray(raw_image.copy(), dtype=np.uint8)
+            circle_color = (0, 255, 255) if use_yolop_like else (255, 0, 255)
             for pt in interpolated_center:
                 if pt[0] != NO_DETECTED:
-                    cv2.circle(paths_image, (int(pt[0]), int(pt[1])), 5, (255, 0, 255), -1)
-            mode_text = "MODE: CARLA PERFECT CENTER (GT)"
+                    cv2.circle(paths_image, (int(pt[0]), int(pt[1])), 5, circle_color, -1)
+            mode_text = "MODE: CARLA PERFECT LIKE YOLOP (GT)" if use_yolop_like else "MODE: CARLA PERFECT CENTER (GT)"
             (tw, th), _ = cv2.getTextSize(mode_text, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
             cv2.rectangle(paths_image, (15, 15), (25 + tw, 35 + th), (0, 0, 0), -1)
             cv2.putText(paths_image, mode_text, (20, 25 + th), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
@@ -3606,8 +3709,12 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
     def detect_lines(self, raw_image, prev_left_contour=None, prev_right_contour=None, perception_model='yolop',
                      force_drivable_fallback=False):
         # Dynamically set camera parameters for precise geometry and lane reconstruction
-        from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import set_camera_config, CameraConfig, \
-            detect_lanes_yolop_clean_optimized_agent, init_ipm_for_fov
+        from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import (
+            set_camera_config, CameraConfig,
+            detect_lanes_yolop_clean_optimized_agent,
+            detect_lanes_yolop_bev_agent,
+            init_ipm_for_fov,
+        )
 
         # Now using wider FOV, camera configuration should reflect it.
         # It's currently mapped as 140 FOV in the initialization.
@@ -3616,45 +3723,51 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
         else:
             set_camera_config(CameraConfig.OLD_CAM)
 
-        cam_h, cam_w = raw_image.shape[:2]
-        cam_fov = float(self.front_camera_1_5.sensor_options.get("fov", getattr(self, "legacy_camera_fov", 90)))
-        if getattr(self, "use_aligned_yolop_camera", False):
-            init_ipm_for_fov(
-                fov_deg=cam_fov,
-                pitch_deg=-15.0,
-                cam_z=2.5,
-                cam_x=1.5,
-                W=float(cam_w),
-                H=float(cam_h),
-            )
-        else:
-            init_ipm_for_fov(
-                fov_deg=cam_fov,
-                pitch_deg=-3.0,
-                cam_z=3.0,
-                cam_x=-2.0,
-                W=float(cam_w),
-                H=float(cam_h),
-            )
-
+        mode = str(getattr(self, "detection_mode", "yolop_v1_clean_optimized")).lower()
         self.used_drivable_fallback = 0
         da_seg = None
 
-        with torch.no_grad():
-            res = detect_lanes_yolop_clean_optimized_agent(
-                raw_image,
-                reference_point=self.last_detected_point,
-                prev_left_contour=prev_left_contour,
-                prev_right_contour=prev_right_contour,
-                capture_broken_imgs=self.capture_broken_imgs,
-                force_drivable_fallback=force_drivable_fallback
+        if mode == "yolop_bev":
+            cam_h, cam_w = raw_image.shape[:2]
+            cam_fov = float(self.front_camera_1_5.sensor_options.get("fov", self.camera_fov))
+            init_ipm_for_fov(
+                fov_deg=cam_fov,
+                pitch_deg=self.camera_pitch,
+                cam_z=self.camera_z,
+                cam_x=self.camera_x,
+                W=float(cam_w),
+                H=float(cam_h),
             )
-            # Slice the first 13 elements to safely ignore any extra debug returns (index 13, 14, etc.)
-            (ll_segment, distance_to_center, center_lanes, _,
-             raw_detection_image, extended_image, paths_image, points_for_extension, candidates_viz_from_tracker,
-             self.used_drivable_fallback, da_seg, _, _) = res[:13]
-            best_left_raw, best_right_raw = None, None
-            self.used_drivable_fallback = int(bool(self.used_drivable_fallback))
+            with torch.no_grad():
+                res = detect_lanes_yolop_bev_agent(
+                    raw_image,
+                    reference_point=self.last_detected_point,
+                    prev_left_contour=prev_left_contour,
+                    prev_right_contour=prev_right_contour,
+                    capture_broken_imgs=self.capture_broken_imgs,
+                    force_drivable_fallback=force_drivable_fallback
+                )
+                # Slice the first 13 elements to safely ignore any extra debug returns (index 13, 14, etc.)
+                (ll_segment, distance_to_center, center_lanes, _,
+                 raw_detection_image, extended_image, paths_image, points_for_extension, candidates_viz_from_tracker,
+                 self.used_drivable_fallback, da_seg, _, _) = res[:13]
+                best_left_raw, best_right_raw = None, None
+                self.used_drivable_fallback = int(bool(self.used_drivable_fallback))
+        else:
+            with torch.no_grad():
+                res = detect_lanes_yolop_clean_optimized_agent(
+                    raw_image,
+                    reference_point=self.last_detected_point,
+                    prev_left_contour=prev_left_contour,
+                    prev_right_contour=prev_right_contour,
+                    capture_broken_imgs=self.capture_broken_imgs,
+                    force_drivable_fallback=force_drivable_fallback,
+                    center_is_current=self.center_is_current
+                )
+                (ll_segment, distance_to_center, center_lanes, _,
+                 raw_detection_image, extended_image, paths_image, points_for_extension, candidates_viz_from_tracker,
+                 best_left_raw, best_right_raw, self.used_drivable_fallback, da_seg) = res[:13]
+                self.used_drivable_fallback = int(bool(np.any(self.used_drivable_fallback)))
 
         if center_lanes is not None and len(center_lanes) > 0:
             self.last_detected_point = center_lanes[-1]
@@ -3670,6 +3783,7 @@ class FollowLaneStaticWeatherNoTraffic(FollowLaneEnv):
                     mode_text = f"MODE: {num_lines}-LINE(S) PRIORITY"
 
                 # Draw a background box for readability
+                paths_image = np.ascontiguousarray(paths_image, dtype=np.uint8)
                 (tw, th), _ = cv2.getTextSize(mode_text, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
                 cv2.rectangle(paths_image, (15, 15), (25 + tw, 35 + th), (0, 0, 0), -1)
                 cv2.putText(paths_image, mode_text, (20, 25 + th), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)

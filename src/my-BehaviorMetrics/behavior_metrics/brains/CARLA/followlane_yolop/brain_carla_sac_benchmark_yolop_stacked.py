@@ -26,6 +26,7 @@ if rl_studio_path not in sys.path:
 
 from rl_studio.envs.carla.utils.perceptions_benchmark_automatic import detect_lanes_yolop_clean_optimized_agent
 from rl_studio.envs.carla.utils.observation_builder import CarlaObservationBuilder
+from rl_studio.envs.carla.followlane.speed_planning import plan_v_goal
 
 
 class InferenceExecutorValidator(BaseModel):
@@ -158,77 +159,6 @@ def average_curvature_from_centers(center_points):
 #     v_goal = 22.0 - curvature_penalty - deviation_penalty - dist_penalty
 #     v_goal = np.clip(v_goal, 4.0, 22.0)
 #     return v_goal
-
-def calculate_v_goal_gt(mean_curvature, center_distance, deviated_points, appended_states=10):
-    """
-    Ground Truth v_goal calculation from original backup code.
-    Designed for higher speed, larger curvature thresholds, and step-wise penalties.
-    Used for postprocessing_strategy: carla_perfect (gt_vgoal).
-    """
-    dist_error = abs(center_distance) * 10
-    close_error = 0
-
-    mean_curv = max(0, mean_curvature - 1.0) * 10.0
-
-    if deviated_points >= appended_states / 2:
-        mean_curv = max(0, mean_curvature - 1.0) * 30.0
-        close_error = 9
-
-    elif deviated_points >= appended_states / 3:
-        mean_curv = max(0, mean_curvature - 1.0) * 20.0
-        close_error = 6
-
-    elif deviated_points >= appended_states / 4:
-        mean_curv = max(0, mean_curvature - 1.0) * 10.0
-        close_error = 3
-
-    v_goal = max(8, 25.0 - (mean_curv + dist_error))
-    v_goal = max(2, v_goal - close_error)
-
-    return v_goal
-
-def calculate_v_goal(cumulative_angle, center_distance, deviated_points, current_v):
-    """
-    Tuned speed planner configured for:
-    - 90 km/h (25.0 m/s) on straights (angle < 65 degrees)
-    - 30-40 km/h (approx 35 km/h) in slight curves (angle 76 - 83 degrees)
-    - 10 km/h (2.78 m/s) floor in sharp curves (angle >= 91 degrees)
-    """
-    cumulative_angle_deg = np.rad2deg(cumulative_angle)
-
-    curvature_threshold_deg = 65.0
-    effective_angle_deg = max(0.0, cumulative_angle_deg - curvature_threshold_deg)
-    curvature_penalty = 1.02 * effective_angle_deg
-
-    deviation_penalty = 0.0
-    if deviated_points >= 3:
-        deviation_penalty = 2.0 + 1.0 * (deviated_points - 3)
-
-    dist_penalty = abs(center_distance) * 10.0
-
-    v_goal = 25.0 - curvature_penalty - deviation_penalty - dist_penalty
-    v_goal = np.clip(v_goal, 2.78, 25.0)
-
-    return v_goal
-
-def calculate_v_goal_0707(cumulative_angle, center_distance, deviated_points, current_v):
-    """
-    Deprecated conservative speed planner (as of 0707).
-    Triggers early and steep curve slowdowns down to a safe cornering floor of 3.0 m/s.
-    """
-    curvature_threshold = 0.3
-    effective_angle = max(0, cumulative_angle - curvature_threshold)
-    curvature_penalty = 45.0 * effective_angle
-
-    deviation_penalty = 0.0
-    if deviated_points >= 1:
-        deviation_penalty = 5.0 + 1.5 * deviated_points
-
-    dist_penalty = abs(center_distance) * 10.0
-
-    v_goal = 22.0 - curvature_penalty - deviation_penalty - dist_penalty
-    v_goal = np.clip(v_goal, 3.0, 22.0)
-    return v_goal
 
 class Brain:
     def __init__(self, sensors, actuators, handler, config=None):
@@ -369,7 +299,7 @@ class Brain:
         # VGoal Filter Parameters (Configurable to tune braking aggressiveness in curves)
         self.v_goal_sma_len = int(config.get('VGoalSMALen', 3))  # Aligned to size 3 for modern models
         self.v_goal_ema_alpha = float(config.get('VGoalEMAAlpha', 0.25)) # Aligned to 0.25 for modern models
-        self.v_goal_planner = config.get('v_goal_planner', 'yolop_vgoal')
+        self.v_goal_planner = config.get('v_goal_planner', 'default') if config else 'default'
 
         self.appended_states = 10
         self.state_history = deque(maxlen=3)
@@ -670,7 +600,7 @@ class Brain:
         t_gt_ros_end = time.perf_counter()
         t_norm_start = time.perf_counter()
         h_orig, w_orig, _ = image.shape
-        states, x_norm, _ = CarlaObservationBuilder.normalize_centers(detected_centers, w_orig, h_orig, self.appended_states)
+        states, x_norm, y_norm = CarlaObservationBuilder.normalize_centers(detected_centers, w_orig, h_orig, self.appended_states)
         
         if self.sync_telemetry and speed_synced is not None and w_angle_synced is not None:
             speed = speed_synced
@@ -687,39 +617,23 @@ class Brain:
 
         # Exact aligned v_goal calculation from followlane_carla_sb_3.py (training env)
         # Dynamically choose speed planner based on self.v_goal_planner configuration setting
-        if self.v_goal_planner == "gt_vgoal":
-            v_goal_now = calculate_v_goal_gt(mean_k, distance_to_center, dev_pts, self.appended_states)
-        elif self.v_goal_planner == "0707_vgoal":
-            v_goal_now = calculate_v_goal_0707(mean_k, distance_to_center, dev_pts, speed)
-        elif self.v_goal_planner in ("0508_extreme_conservative", "extreme_conservative"):
-            from rl_studio.envs.carla.followlane.speed_planning import calculate_v_goal_extreme_conservative
-            v_goal_now = calculate_v_goal_extreme_conservative(
-                mean_k,
-                distance_to_center,
-                dev_pts,
-                speed,
-                ll_segment=yolop_mask,
-                da_seg=drivable_mask,
-                show_telemetry=False,
-                town_name=self.map.name
-            )
-        else:
-            # Default to yolop_vgoal (our latest, less conservative telemetry-tuned planner)
-            v_goal_now = calculate_v_goal(mean_k, distance_to_center, dev_pts, speed)
-
-        self.v_goal_buffer.append(v_goal_now)
-        v_goal_sma = sum(self.v_goal_buffer) / len(self.v_goal_buffer)
-
-        # Aligned asymmetric EMA low-pass filtering matching training environment precisely
-        if self.v_goal_planner == "default":
-            v_goal = v_goal_sma
-        else:
-            if self.v_goal_filtered is None:
-                self.v_goal_filtered = v_goal_sma
-            else:
-                alpha = 0.85 if v_goal_sma < self.v_goal_filtered else 0.15
-                self.v_goal_filtered = alpha * v_goal_sma + (1 - alpha) * self.v_goal_filtered
-            v_goal = self.v_goal_filtered
+        v_goal, self.v_goal_filtered = plan_v_goal(
+            planner_type=self.v_goal_planner,
+            mean_curvature=mean_k,
+            center_distance=abs(distance_to_center),
+            deviated_points=dev_pts,
+            current_v=speed,
+            appended_states=self.appended_states,
+            x_centers_normalized=x_norm,
+            y_normalized=y_norm,
+            ll_segment=yolop_mask,
+            da_seg=drivable_mask,
+            show_telemetry=False,
+            town_name=self.map.name,
+            v_goal_buffer=self.v_goal_buffer,
+            v_goal_filtered=self.v_goal_filtered,
+            apply_legacy_ema=True,
+        )
 
         # Adapt observation shape dynamically (25/26 for non-stacked models, 75/78/84 for stacked models)
         expected_size = self.sac_agent.observation_space.shape[0]
