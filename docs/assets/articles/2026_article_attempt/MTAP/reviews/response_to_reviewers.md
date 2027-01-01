@@ -246,8 +246,6 @@ Thank you for pointing out these inconsistencies. We resolved all sample-size an
 
 **Response:**
 
-Thank you for this insightful critique. We addressed every part of this comment:
-
 * **Strict Success & all-run analysis:** Across Tables 5, 9, and 10, we separated **Route Completion** from **Strict Success** (requiring zero collisions, zero lane invasions, and zero stagnation; thus, Setup 1 in Town06 with $24.9$ lane invasions/ep. now reports $0.0\%$ Strict Success), computed all trajectory metrics across all episodes (including terminated runs), and added Table 7 (*Survivor Bias in Phase 1*) comparing all-episode against completed-only deviations.
 * **Smoothness & speed-matched precision:** We added Section 4.1.1 (*Control Smoothness and Speed-Matched Precision*) and Table 8 (*Pooled Control Smoothness and Speed-Matched Lateral Deviation across All 360 Phase 1 Runs*, including Pure Pursuit-PID). Across all 360 runs, SAC achieves the lowest RMS steering rate among the DRL policies ($0.0259 \pm 0.0126$, roughly $4\times$ lower than DDPG and $36\%$-$40\%$ lower than TD3/PPO) and lowest RMS throttle/brake rates of all five controllers. In the $[50-70)\text{ km/h}$ speed bin, SAC logs $48,036$ steps (more than PPO or DDPG) at $0.069 \pm 0.063\text{ m}$ lateral error, confirming that its safety advantage is not merely an artifact of slow driving.
 
@@ -325,7 +323,7 @@ We implemented a tuned decoupled Pure Pursuit-PID controller in Section 3.3.8 (*
 
 **Response:**
 
-We removed the raw auto-generated plot titles from Figures 10 and 11 (`combined_Town02_Opt_speeds.png` and `combined_Town02_Opt_position_deviations_with_sign.png`), and released all custom source code, training configurations, routes, seeds, Pure Pursuit-PID controller, and analysis scripts on GitHub (`https://github.com/RoboticsLabURJC/2020-phd-ruben-lucas`) as well as evaluation logs, latency records, trained DRL checkpoints, and fine-tuned YOLOP weights on Hugging Face (`https://huggingface.co/datasets/roboticslaburjc/cav_followlane_benchmark` and `https://huggingface.co/roboticslaburjc/cav_followlane_benchmark/`), documented in the *Availability of Data and Materials* and *Code Availability* sections.
+We removed the raw auto-generated plot titles from Figures 10 and 11 and released all custom source code, training configurations, routes, seeds, Pure Pursuit-PID controller, and analysis scripts on GitHub (`https://github.com/RoboticsLabURJC/2020-phd-ruben-lucas`) as well as evaluation logs, latency records, trained DRL checkpoints, and fine-tuned YOLOP weights on Hugging Face (`https://huggingface.co/datasets/roboticslaburjc/cav_followlane_benchmark` and `https://huggingface.co/roboticslaburjc/cav_followlane_benchmark/`), documented in the *Availability of Data and Materials* and *Code Availability* sections.
 
 ---
 
@@ -359,7 +357,7 @@ Section 4.1 (*Algorithms Benchmark*) now reports exact sample sizes ($N = 24$/to
 
 **Response:**
 
-Sections 3.3.1-3.3.5 and 3.3.7 document the shared 5-layer MLP architecture ($128$ units, ReLU), Adam learning rate ($3 \times 10^{-4}$), $\gamma = 0.99$ (the Stable-Baselines3 default, correcting a reporting typo of $0.9$ in the original draft), identical 72-hour maximum wall-clock budget (with convergence reached in 14-40 hours across algorithms in Table 2), native Stable-Baselines3 v2.4.1 defaults (`train_freq=1`, `gradient_steps=1`, `learning_starts=100`, replay buffer $1 \times 10^6$, minibatch $256$ for off-policy agents vs. 10 epochs / minibatch $1024$ for PPO, with all remaining algorithm-internal settings kept at SB3 v2.4.1 defaults to avoid manual retuning bias), and algorithm-specific parameters selected via preliminary tuning strictly on the training towns (Town01, Town03, and Town04).
+Sections 3.3.1-3.3.5 and 3.3.7 document the shared 5-layer MLP architecture ($128$ units, ReLU), Adam learning rate ($3 \times 10^{-4}$), $\gamma = 0.99$ (the Stable-Baselines3 default, correcting a reporting typo of $0.9$ in the original draft), identical 72-hour maximum wall-clock budget (with convergence reached in 14-40 hours across algorithms in Table 2), native Stable-Baselines3 v2.4.1 defaults (`train_freq=1`, `gradient_steps=1`, `learning_starts=100`, replay buffer $1 \times 10^6$, minibatch $256$ for off-policy agents vs. 10 epochs / minibatch $1024$ for PPO, with all remaining algorithm-internal settings kept at SB3 v2.4.1 defaults to avoid manual retuning bias), and algorithm-specific parameters selected via preliminary tuning.
 
 ---
 
