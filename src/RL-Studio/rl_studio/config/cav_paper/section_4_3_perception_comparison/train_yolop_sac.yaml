@@ -15,7 +15,7 @@
 # ==============================================================================
 
 settings:
-  mode: retraining
+  mode: training
   task: follow_lane_carla
   algorithm: sac
   simulator: carla
