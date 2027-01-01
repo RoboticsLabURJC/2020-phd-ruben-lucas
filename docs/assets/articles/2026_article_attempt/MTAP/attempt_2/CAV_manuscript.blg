@@ -1,4 +1,4 @@
-This is BibTeX, Version 0.99d (TeX Live 2019/Debian)
+This is BibTeX, Version 0.99d (TeX Live 2023/Debian)
 Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
 The top-level auxiliary file: CAV_manuscript.aux
 The style file: sn-mathphys.bst
@@ -25,44 +25,44 @@ Reallocated singl_function (elt_size=4) to 100 items from 50.
 Reallocated singl_function (elt_size=4) to 100 items from 50.
 Reallocated singl_function (elt_size=4) to 100 items from 50.
 Reallocated singl_function (elt_size=4) to 100 items from 50.
-You've used 52 entries,
+You've used 54 entries,
             7480 wiz_defined-function locations,
-            1493 strings with 22185 characters,
-and the built_in function-call counts, 1253141 in all, are:
-= -- 237112
-> -- 2131
-< -- 774
-+ -- 150183
-- -- 763
-* -- 27199
-:= -- 214960
-add.period$ -- 67
-call.type$ -- 52
-change.case$ -- 476
-chr.to.int$ -- 2104
-cite$ -- 52
-duplicate$ -- 2733
-empty$ -- 13875
-format.name$ -- 1781
-if$ -- 325455
+            1510 strings with 22770 characters,
+and the built_in function-call counts, 1245316 in all, are:
+= -- 234638
+> -- 2248
+< -- 839
++ -- 147847
+- -- 787
+* -- 27719
+:= -- 213897
+add.period$ -- 71
+call.type$ -- 54
+change.case$ -- 484
+chr.to.int$ -- 2295
+cite$ -- 54
+duplicate$ -- 2885
+empty$ -- 14554
+format.name$ -- 1849
+if$ -- 323082
 int.to.chr$ -- 1
-int.to.str$ -- 85
+int.to.str$ -- 87
 missing$ -- 0
-newline$ -- 862
-num.names$ -- 263
-pop$ -- 1668
+newline$ -- 900
+num.names$ -- 273
+pop$ -- 1727
 preamble$ -- 1
-purify$ -- 240
+purify$ -- 248
 quote$ -- 0
-skip$ -- 145289
+skip$ -- 143622
 stack$ -- 0
-substring$ -- 117626
-swap$ -- 1465
-text.length$ -- 778
+substring$ -- 117418
+swap$ -- 1566
+text.length$ -- 801
 text.prefix$ -- 0
 top$ -- 0
-type$ -- 2060
+type$ -- 2153
 warning$ -- 0
-while$ -- 1910
+while$ -- 1990
 width$ -- 0
-write$ -- 1176
+write$ -- 1226

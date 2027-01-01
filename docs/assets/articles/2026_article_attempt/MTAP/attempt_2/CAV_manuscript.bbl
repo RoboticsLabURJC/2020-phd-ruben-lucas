@@ -1,6 +1,6 @@
 %% BioMed_Central_Bib_Style_v1.01
 
-\begin{thebibliography}{52}
+\begin{thebibliography}{54}
 % BibTex style file: bmc-mathphys.bst (version 2.1), 2014-07-24
 \ifx \bisbn   \undefined \def \bisbn  #1{ISBN #1}\fi
 \ifx \binits  \undefined \def \binits#1{#1}\fi
@@ -44,6 +44,43 @@
 \csname PreBibitemsHook\endcsname
 
 %%% 1
+\bibitem[\protect\citeauthoryear{Sharshar
+  et~al.}{2023}]{cameracoach2023thermal}
+\begin{bchapter}
+\bauthor{\bsnm{Sharshar}, \binits{A.}},
+\bauthor{\bsnm{Abo~Eitta}, \binits{A.H.}},
+\bauthor{\bsnm{Fayez}, \binits{A.}},
+\bauthor{\bsnm{Khamis}, \binits{M.A.}},
+\bauthor{\bsnm{Zaky}, \binits{A.B.}},
+\bauthor{\bsnm{Gomaa}, \binits{W.}}:
+\bctitle{Camera coach: Activity recognition and assessment using thermal and
+  rgb videos}.
+In: \bbtitle{2023 International Joint Conference on Neural Networks (IJCNN)},
+\bconflocation{Gold Coast, Australia},
+pp. \bfpage{1}--\blpage{8}
+(\byear{2023}).
+\doiurl{10.1109/IJCNN54540.2023.10191379} .
+\burl{https://ieeexplore.ieee.org/document/10191379}
+\end{bchapter}
+\endbibitem
+
+%%% 2
+\bibitem[\protect\citeauthoryear{Zaytoon et~al.}{2024}]{amina2024arabic}
+\begin{barticle}
+\bauthor{\bsnm{Zaytoon}, \binits{M.}},
+\bauthor{\bsnm{Bashar}, \binits{M.}},
+\bauthor{\bsnm{Khamis}, \binits{M.A.}},
+\bauthor{\bsnm{Gomaa}, \binits{W.}}:
+\batitle{Amina: an arabic multi-purpose integral news articles dataset}.
+\bjtitle{Neural Computing and Applications}
+\bvolume{36}(\bissue{35}),
+\bfpage{22149}--\blpage{22169}
+(\byear{2024})
+\doiurl{10.1007/s00521-024-10277-0}
+\end{barticle}
+\endbibitem
+
+%%% 3
 \bibitem[\protect\citeauthoryear{Dosovitskiy
   et~al.}{2017}]{dosovitskiy2017carla}
 \begin{bchapter}
@@ -63,7 +100,26 @@ pp. \bfpage{1}--\blpage{16}.
 \end{bchapter}
 \endbibitem
 
-%%% 2
+%%% 4
+\bibitem[\protect\citeauthoryear{Fern{'{a}}ndez~de Cabo
+  et~al.}{2022}]{cabo2022rlstudio}
+\begin{bchapter}
+\bauthor{\bsnm{Cabo}, \binits{P.}},
+\bauthor{\bsnm{Lucas~Zaragoza}, \binits{R.}},
+\bauthor{\bsnm{Arranz}, \binits{I.}},
+\bauthor{\bsnm{Paniego~Blanco}, \binits{S.}},
+\bauthor{\bsnm{Ca{\~{n}}as~Plaza}, \binits{J.M.}}:
+\bctitle{Rl-studio: A tool for reinforcement learning methods in robotics}.
+In: \bbtitle{RoboCup 2022: Robot World Cup XXV},
+pp. \bfpage{502}--\blpage{513}.
+\bpublisher{Springer},
+\blocation{Cham}
+(\byear{2022}).
+\doiurl{10.1007/978-3-031-21062-4_41}
+\end{bchapter}
+\endbibitem
+
+%%% 5
 \bibitem[\protect\citeauthoryear{Paniego
   et~al.}{2024}]{paniego2024behaviormetrics}
 \begin{barticle}
@@ -79,7 +135,7 @@ pp. \bfpage{1}--\blpage{16}.
 \end{barticle}
 \endbibitem
 
-%%% 3
+%%% 6
 \bibitem[\protect\citeauthoryear{Bouchard et~al.}{2015}]{bouchard2015rulebased}
 \begin{bchapter}
 \bauthor{\bsnm{Bouchard}, \binits{F.}},
@@ -92,7 +148,7 @@ pp. \bfpage{611}--\blpage{616}
 \end{bchapter}
 \endbibitem
 
-%%% 4
+%%% 7
 \bibitem[\protect\citeauthoryear{Bae et~al.}{2020}]{bae2020fsm}
 \begin{bchapter}
 \bauthor{\bsnm{Bae}, \binits{S.-H.}},
@@ -110,7 +166,7 @@ pp. \bfpage{1181}--\blpage{1186}
 \end{bchapter}
 \endbibitem
 
-%%% 5
+%%% 8
 \bibitem[\protect\citeauthoryear{Codevilla et~al.}{2018}]{codevilla2018il}
 \begin{bchapter}
 \bauthor{\bsnm{Codevilla}, \binits{F.}},
@@ -128,7 +184,7 @@ pp. \bfpage{4693}--\blpage{4700}
 \end{bchapter}
 \endbibitem
 
-%%% 6
+%%% 9
 \bibitem[\protect\citeauthoryear{Cheng et~al.}{2023}]{cheng2023pluto}
 \begin{botherref}
 \oauthor{\bsnm{Cheng}, \binits{J.}},
@@ -141,7 +197,7 @@ arXiv preprint arXiv:2310.00960
 \end{botherref}
 \endbibitem
 
-%%% 7
+%%% 10
 \bibitem[\protect\citeauthoryear{Moncalvillo~Gonz{\'a}lez
   et~al.}{2024}]{moncalvillo2024ackermann}
 \begin{bchapter}
@@ -163,7 +219,7 @@ pp. \bfpage{206}--\blpage{219}.
 \end{bchapter}
 \endbibitem
 
-%%% 8
+%%% 11
 \bibitem[\protect\citeauthoryear{Zhao et~al.}{2024}]{zhao2024survey}
 \begin{barticle}
 \bauthor{\bsnm{Zhao}, \binits{R.}},
@@ -182,7 +238,7 @@ pp. \bfpage{206}--\blpage{219}.
 \end{barticle}
 \endbibitem
 
-%%% 9
+%%% 12
 \bibitem[\protect\citeauthoryear{Wu et~al.}{2024}]{wu2024survey}
 \begin{barticle}
 \bauthor{\bsnm{Wu}, \binits{J.}},
@@ -200,7 +256,7 @@ pp. \bfpage{206}--\blpage{219}.
 \end{barticle}
 \endbibitem
 
-%%% 10
+%%% 13
 \bibitem[\protect\citeauthoryear{Lavington
   et~al.}{2024}]{lavington2024torchdriveenv}
 \begin{botherref}
@@ -223,7 +279,7 @@ arXiv preprint arXiv:2405.04491
 \end{botherref}
 \endbibitem
 
-%%% 11
+%%% 14
 \bibitem[\protect\citeauthoryear{Liu et~al.}{2021}]{liu2021rlbenchmark}
 \begin{botherref}
 \oauthor{\bsnm{Liu}, \binits{Y.}},
@@ -236,7 +292,7 @@ arXiv preprint arXiv:2109.10557
 \end{botherref}
 \endbibitem
 
-%%% 12
+%%% 15
 \bibitem[\protect\citeauthoryear{Kiran et~al.}{2022}]{kiran2022deep}
 \begin{barticle}
 \bauthor{\bsnm{Kiran}, \binits{B.R.}},
@@ -255,7 +311,7 @@ arXiv preprint arXiv:2109.10557
 \end{barticle}
 \endbibitem
 
-%%% 13
+%%% 16
 \bibitem[\protect\citeauthoryear{Prasuna and Potturu}{2024}]{prasuna2024deep}
 \begin{barticle}
 \bauthor{\bsnm{Prasuna}, \binits{R.G.}},
@@ -268,7 +324,7 @@ arXiv preprint arXiv:2109.10557
 \end{barticle}
 \endbibitem
 
-%%% 14
+%%% 17
 \bibitem[\protect\citeauthoryear{Singh et~al.}{2025}]{singh2025improvised}
 \begin{barticle}
 \bauthor{\bsnm{Singh}, \binits{K.J.}},
@@ -284,7 +340,7 @@ arXiv preprint arXiv:2109.10557
 \end{barticle}
 \endbibitem
 
-%%% 15
+%%% 18
 \bibitem[\protect\citeauthoryear{Elallid
   et~al.}{2023}]{benelallid2023intersection}
 \begin{bchapter}
@@ -302,7 +358,7 @@ pp. \bfpage{308}--\blpage{313}
 \end{bchapter}
 \endbibitem
 
-%%% 16
+%%% 19
 \bibitem[\protect\citeauthoryear{Shankar et~al.}{2025}]{shankar2025deep}
 \begin{barticle}
 \bauthor{\bsnm{Shankar}, \binits{A.R.}},
@@ -318,7 +374,23 @@ pp. \bfpage{308}--\blpage{313}
 \end{barticle}
 \endbibitem
 
-%%% 17
+%%% 20
+\bibitem[\protect\citeauthoryear{Deepika and
+  Pandove}{2024}]{deepika2024advanced}
+\begin{barticle}
+\bauthor{\bsnm{Deepika}},
+\bauthor{\bsnm{Pandove}, \binits{G.}}:
+\batitle{Advanced modeling and interpretation for accurate intersection traffic
+  time prediction}.
+\bjtitle{International Journal of Intelligent Transportation Systems Research}
+\bvolume{22}(\bissue{3}),
+\bfpage{735}--\blpage{760}
+(\byear{2024})
+\doiurl{10.1007/s13177-024-00428-x}
+\end{barticle}
+\endbibitem
+
+%%% 21
 \bibitem[\protect\citeauthoryear{Spatharis and
   Blekas}{2024}]{Spatharis02012024}
 \begin{barticle}
@@ -335,7 +407,7 @@ pp. \bfpage{308}--\blpage{313}
 \end{barticle}
 \endbibitem
 
-%%% 18
+%%% 22
 \bibitem[\protect\citeauthoryear{Jayawardana et~al.}{2023}]{jayawardana2023}
 \begin{bchapter}
 \bauthor{\bsnm{Jayawardana}, \binits{V.}},
@@ -352,7 +424,7 @@ pp. \bfpage{1}--\blpage{12}
 \end{bchapter}
 \endbibitem
 
-%%% 19
+%%% 23
 \bibitem[\protect\citeauthoryear{Cederle et~al.}{2024}]{cederle2024distributed}
 \begin{botherref}
 \oauthor{\bsnm{Cederle}, \binits{M.}},
@@ -365,7 +437,7 @@ arXiv preprint arXiv:2405.08655
 \end{botherref}
 \endbibitem
 
-%%% 20
+%%% 24
 \bibitem[\protect\citeauthoryear{Wang et~al.}{2022}]{wang2024benchmarking}
 \begin{bchapter}
 \bauthor{\bsnm{Wang}, \binits{J.}},
@@ -383,7 +455,7 @@ pp. \bfpage{26}--\blpage{32}.
 \end{bchapter}
 \endbibitem
 
-%%% 21
+%%% 25
 \bibitem[\protect\citeauthoryear{Liu et~al.}{2024}]{liu2024comparative}
 \begin{botherref}
 \oauthor{\bsnm{Liu}, \binits{T.}},
@@ -397,7 +469,7 @@ IEEE Access
 \end{botherref}
 \endbibitem
 
-%%% 22
+%%% 26
 \bibitem[\protect\citeauthoryear{Chen et~al.}{2023}]{chen2023follownet}
 \begin{botherref}
 \oauthor{\bsnm{Chen}, \binits{X.}},
@@ -416,7 +488,7 @@ Scientific Data
 \end{botherref}
 \endbibitem
 
-%%% 23
+%%% 27
 \bibitem[\protect\citeauthoryear{Marin et~al.}{2025}]{Marin04122025}
 \begin{barticle}
 \bauthor{\bsnm{Marin}, \binits{A.L.}},
@@ -440,7 +512,7 @@ Scientific Data
 \end{barticle}
 \endbibitem
 
-%%% 24
+%%% 28
 \bibitem[\protect\citeauthoryear{Kim et~al.}{2023}]{kim2023empirical}
 \begin{barticle}
 \bauthor{\bsnm{Kim}, \binits{J.}},
@@ -456,7 +528,7 @@ Scientific Data
 \end{barticle}
 \endbibitem
 
-%%% 25
+%%% 29
 \bibitem[\protect\citeauthoryear{Almalioglu et~al.}{2022}]{almalioglu2022}
 \begin{barticle}
 \bauthor{\bsnm{Almalioglu}, \binits{Y.}},
@@ -473,7 +545,7 @@ Scientific Data
 \end{barticle}
 \endbibitem
 
-%%% 26
+%%% 30
 \bibitem[\protect\citeauthoryear{Elallid et~al.}{2025}]{BenElallid02112025}
 \begin{barticle}
 \bauthor{\bsnm{Elallid}, \binits{B.B.}},
@@ -491,7 +563,7 @@ Scientific Data
 \end{barticle}
 \endbibitem
 
-%%% 27
+%%% 31
 \bibitem[\protect\citeauthoryear{Qiao et~al.}{2020}]{qiao2020hierarchical}
 \begin{bchapter}
 \bauthor{\bsnm{Qiao}, \binits{Z.}},
@@ -510,7 +582,7 @@ pp. \bfpage{6084}--\blpage{6089}
 \end{bchapter}
 \endbibitem
 
-%%% 28
+%%% 32
 \bibitem[\protect\citeauthoryear{Geiger et~al.}{2012}]{geiger2012kitti}
 \begin{bchapter}
 \bauthor{\bsnm{Geiger}, \binits{A.}},
@@ -525,7 +597,7 @@ pp. \bfpage{3386}--\blpage{3393}
 \end{bchapter}
 \endbibitem
 
-%%% 29
+%%% 33
 \bibitem[\protect\citeauthoryear{Busch et~al.}{2024}]{busch2023improved}
 \begin{bchapter}
 \bauthor{\bsnm{Busch}, \binits{D.}},
@@ -542,7 +614,7 @@ pp. \bfpage{3982}--\blpage{3988}
 \end{bchapter}
 \endbibitem
 
-%%% 30
+%%% 34
 \bibitem[\protect\citeauthoryear{Unger et~al.}{2023}]{unger2023multicamera}
 \begin{botherref}
 \oauthor{\bsnm{Unger}, \binits{D.}},
@@ -557,7 +629,7 @@ arXiv preprint arXiv:2309.09080
 \end{botherref}
 \endbibitem
 
-%%% 31
+%%% 35
 \bibitem[\protect\citeauthoryear{Wu et~al.}{2022}]{wu2022yolop}
 \begin{barticle}
 \bauthor{\bsnm{Wu}, \binits{D.}},
@@ -576,7 +648,7 @@ arXiv preprint arXiv:2309.09080
 \end{barticle}
 \endbibitem
 
-%%% 32
+%%% 36
 \bibitem[\protect\citeauthoryear{Howard et~al.}{2017}]{howard2017mobilenets}
 \begin{botherref}
 \oauthor{\bsnm{Howard}, \binits{A.G.}},
@@ -593,7 +665,7 @@ arXiv preprint arXiv:1704.04861
 \end{botherref}
 \endbibitem
 
-%%% 33
+%%% 37
 \bibitem[\protect\citeauthoryear{Liu et~al.}{2016}]{liu2016ssd}
 \begin{bchapter}
 \bauthor{\bsnm{Liu}, \binits{W.}},
@@ -610,7 +682,7 @@ pp. \bfpage{16561}--\blpage{16570}
 \end{bchapter}
 \endbibitem
 
-%%% 34
+%%% 38
 \bibitem[\protect\citeauthoryear{Hua et~al.}{2022}]{hua2022exploration}
 \begin{barticle}
 \bauthor{\bsnm{Hua}, \binits{G.}},
@@ -627,7 +699,7 @@ pp. \bfpage{16561}--\blpage{16570}
 \end{barticle}
 \endbibitem
 
-%%% 35
+%%% 39
 \bibitem[\protect\citeauthoryear{Liu et~al.}{2024}]{liu2024highspeed}
 \begin{barticle}
 \bauthor{\bsnm{Liu}, \binits{J.}},
@@ -644,7 +716,7 @@ pp. \bfpage{16561}--\blpage{16570}
 \end{barticle}
 \endbibitem
 
-%%% 36
+%%% 40
 \bibitem[\protect\citeauthoryear{Sabbir}{2025}]{sabbir2025comparative}
 \begin{botherref}
 \oauthor{\bsnm{Sabbir}, \binits{A.I.}}:
@@ -656,7 +728,7 @@ Problems of Information Society,
 \end{botherref}
 \endbibitem
 
-%%% 37
+%%% 41
 \bibitem[\protect\citeauthoryear{Schulman et~al.}{2017}]{schulman2017proximal}
 \begin{botherref}
 \oauthor{\bsnm{Schulman}, \binits{J.}},
@@ -670,7 +742,7 @@ arXiv preprint arXiv:1707.06347
 \end{botherref}
 \endbibitem
 
-%%% 38
+%%% 42
 \bibitem[\protect\citeauthoryear{Lillicrap
   et~al.}{2015}]{lillicrap2015continuous}
 \begin{botherref}
@@ -688,7 +760,7 @@ arXiv preprint arXiv:1509.02971
 \end{botherref}
 \endbibitem
 
-%%% 39
+%%% 43
 \bibitem[\protect\citeauthoryear{Fujimoto
   et~al.}{2018}]{fujimoto2018addressing}
 \begin{botherref}
@@ -701,7 +773,7 @@ arXiv preprint arXiv:1802.09477
 \end{botherref}
 \endbibitem
 
-%%% 40
+%%% 44
 \bibitem[\protect\citeauthoryear{Haarnoja et~al.}{2019}]{haarnoja2019sac}
 \begin{botherref}
 \oauthor{\bsnm{Haarnoja}, \binits{T.}},
@@ -721,7 +793,7 @@ arXiv preprint arXiv:1812.05905
 \end{botherref}
 \endbibitem
 
-%%% 41
+%%% 45
 \bibitem[\protect\citeauthoryear{Evans et~al.}{2023}]{evans2023comparing}
 \begin{barticle}
 \bauthor{\bsnm{Evans}, \binits{B.D.}},
@@ -737,7 +809,7 @@ arXiv preprint arXiv:1812.05905
 \end{barticle}
 \endbibitem
 
-%%% 42
+%%% 46
 \bibitem[\protect\citeauthoryear{Li et~al.}{2025}]{li2025sharpturns}
 \begin{barticle}
 \bauthor{\bsnm{Li}, \binits{T.}},
@@ -753,7 +825,7 @@ arXiv preprint arXiv:1812.05905
 \end{barticle}
 \endbibitem
 
-%%% 43
+%%% 47
 \bibitem[\protect\citeauthoryear{Liu}{2024}]{liu2024evaluation}
 \begin{botherref}
 \oauthor{\bsnm{Liu}, \binits{S.}}:
@@ -766,7 +838,7 @@ Proceedings of the 2023 International Conference on Data Science, Advanced
 \end{botherref}
 \endbibitem
 
-%%% 44
+%%% 48
 \bibitem[\protect\citeauthoryear{Yao et~al.}{2024}]{yao2024performance}
 \begin{botherref}
 \oauthor{\bsnm{Yao}, \binits{X.}},
@@ -780,7 +852,7 @@ arXiv preprint arXiv:2407.02521
 \end{botherref}
 \endbibitem
 
-%%% 45
+%%% 49
 \bibitem[\protect\citeauthoryear{Park et~al.}{2025}]{park2025comparative}
 \begin{barticle}
 \bauthor{\bsnm{Park}, \binits{Y.}},
@@ -797,26 +869,7 @@ arXiv preprint arXiv:2407.02521
 \end{barticle}
 \endbibitem
 
-%%% 46
-\bibitem[\protect\citeauthoryear{Fern{'{a}}ndez~de Cabo
-  et~al.}{2022}]{cabo2022rlstudio}
-\begin{bchapter}
-\bauthor{\bsnm{Cabo}, \binits{P.}},
-\bauthor{\bsnm{Lucas~Zaragoza}, \binits{R.}},
-\bauthor{\bsnm{Arranz}, \binits{I.}},
-\bauthor{\bsnm{Paniego~Blanco}, \binits{S.}},
-\bauthor{\bsnm{Ca{\~{n}}as~Plaza}, \binits{J.M.}}:
-\bctitle{Rl-studio: A tool for reinforcement learning methods in robotics}.
-In: \bbtitle{RoboCup 2022: Robot World Cup XXV},
-pp. \bfpage{502}--\blpage{513}.
-\bpublisher{Springer},
-\blocation{Cham}
-(\byear{2022}).
-\doiurl{10.1007/978-3-031-21062-4_41}
-\end{bchapter}
-\endbibitem
-
-%%% 47
+%%% 50
 \bibitem[\protect\citeauthoryear{Raffin
   et~al.}{2021}]{raffin2021stablebaselines3}
 \begin{barticle}
@@ -834,7 +887,7 @@ pp. \bfpage{502}--\blpage{513}.
 \end{barticle}
 \endbibitem
 
-%%% 48
+%%% 51
 \bibitem[\protect\citeauthoryear{Quigley et~al.}{2009}]{quigley2009ros}
 \begin{bchapter}
 \bauthor{\bsnm{Quigley}, \binits{M.}},
@@ -854,21 +907,7 @@ p. \bfpage{5}
 \end{bchapter}
 \endbibitem
 
-%%% 49
-\bibitem[\protect\citeauthoryear{M{\"u}ller and
-  Kudenko}{2025}]{muller2025improving}
-\begin{bchapter}
-\bauthor{\bsnm{M{\"u}ller}, \binits{H.}},
-\bauthor{\bsnm{Kudenko}, \binits{D.}}:
-\bctitle{Improving the effectiveness of potential-based reward shaping in
-  reinforcement learning}.
-In: \bbtitle{Proceedings of the 24th International Conference on Autonomous
-  Agents and Multiagent Systems (AAMAS)}
-(\byear{2025})
-\end{bchapter}
-\endbibitem
-
-%%% 50
+%%% 52
 \bibitem[\protect\citeauthoryear{Gebele et~al.}{2022}]{gebele2022carlane}
 \begin{botherref}
 \oauthor{\bsnm{Gebele}, \binits{J.}},
@@ -882,7 +921,7 @@ Kaggle
 \end{botherref}
 \endbibitem
 
-%%% 51
+%%% 53
 \bibitem[\protect\citeauthoryear{Philion and Fidler}{2020}]{philion2020lift}
 \begin{bchapter}
 \bauthor{\bsnm{Philion}, \binits{J.}},
@@ -897,7 +936,7 @@ pp. \bfpage{194}--\blpage{210}
 \end{bchapter}
 \endbibitem
 
-%%% 52
+%%% 54
 \bibitem[\protect\citeauthoryear{Li et~al.}{2022}]{li2022bevformer}
 \begin{bchapter}
 \bauthor{\bsnm{Li}, \binits{Z.}},

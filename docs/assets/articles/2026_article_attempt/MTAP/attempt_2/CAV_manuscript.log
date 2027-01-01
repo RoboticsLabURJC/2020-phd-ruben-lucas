@@ -1,18 +1,19 @@
-This is pdfTeX, Version 3.14159265-2.6-1.40.20 (TeX Live 2019/Debian) (preloaded format=pdflatex 2026.1.3)  14 AUG 2026 08:51
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.30)  1 JAN 2027 23:18
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
 **CAV_manuscript.tex
 (./CAV_manuscript.tex
-LaTeX2e <2020-02-02> patch level 2
-L3 programming layer <2020-02-14> (./sn-jnl.cls
+LaTeX2e <2023-11-01> patch level 1
+L3 programming layer <2024-01-22>
+(./sn-jnl.cls
 Document Class: sn-jnl 2019/11/18 v0.1: An authoring template for Springer Jour
 nal articles
 (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls
-Document Class: article 2019/12/20 v1.4l Standard LaTeX document class
+Document Class: article 2023/05/17 v1.4n Standard LaTeX document class
 (/usr/share/texlive/texmf-dist/tex/latex/base/fleqn.clo
 File: fleqn.clo 2016/12/29 v1.2b Standard LaTeX option (flush left equations)
-\mathindent=\dimen134
+\mathindent=\skip48
 Applying: [2015/01/01] Make \[ robust on input line 50.
 LaTeX Info: Redefining \[ on input line 51.
 Already applied: [0000/00/00] Make \[ robust on input line 62.
@@ -21,19 +22,19 @@ LaTeX Info: Redefining \] on input line 75.
 Already applied: [0000/00/00] Make \] robust on input line 83.
 )
 (/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo
-File: size10.clo 2019/12/20 v1.4l Standard LaTeX file (size option)
+File: size10.clo 2023/05/17 v1.4n Standard LaTeX file (size option)
 )
-\c@part=\count167
-\c@section=\count168
-\c@subsection=\count169
-\c@subsubsection=\count170
-\c@paragraph=\count171
-\c@subparagraph=\count172
-\c@figure=\count173
-\c@table=\count174
-\abovecaptionskip=\skip47
-\belowcaptionskip=\skip48
-\bibindent=\dimen135
+\c@part=\count187
+\c@section=\count188
+\c@subsection=\count189
+\c@subsubsection=\count190
+\c@paragraph=\count191
+\c@subparagraph=\count192
+\c@figure=\count193
+\c@table=\count194
+\abovecaptionskip=\skip49
+\belowcaptionskip=\skip50
+\bibindent=\dimen140
 )
 LaTeX Info: Redefining \rm on input line 144.
 LaTeX Info: Redefining \sf on input line 145.
@@ -45,132 +46,147 @@ LaTeX Info: Redefining \sc on input line 150.
 LaTeX Info: Redefining \cal on input line 151.
 LaTeX Info: Redefining \mit on input line 152.
 LaTeX Info: Redefining \textsubscript on input line 210.
-\columnhsize=\skip49
+\columnhsize=\skip51
 
 (/usr/share/texlive/texmf-dist/tex/latex/geometry/geometry.sty
 Package: geometry 2020/01/02 v5.9 Page Geometry
 
 (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty
-Package: keyval 2014/10/28 v1.15 key=value parser (DPC)
-\KV@toks@=\toks14
+Package: keyval 2022/05/29 v1.15 key=value parser (DPC)
+\KV@toks@=\toks17
 )
 (/usr/share/texlive/texmf-dist/tex/generic/iftex/ifvtex.sty
 Package: ifvtex 2019/10/25 v1.7 ifvtex legacy package. Use iftex instead.
 
 (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty
-Package: iftex 2019/11/07 v1.0c TeX engine tests
+Package: iftex 2022/02/03 v1.0f TeX engine tests
 ))
-\Gm@cnth=\count175
-\Gm@cntv=\count176
-\c@Gm@tempcnt=\count177
-\Gm@bindingoffset=\dimen136
-\Gm@wd@mp=\dimen137
-\Gm@odd@mp=\dimen138
-\Gm@even@mp=\dimen139
-\Gm@layoutwidth=\dimen140
-\Gm@layoutheight=\dimen141
-\Gm@layouthoffset=\dimen142
-\Gm@layoutvoffset=\dimen143
-\Gm@dimlist=\toks15
+\Gm@cnth=\count195
+\Gm@cntv=\count196
+\c@Gm@tempcnt=\count197
+\Gm@bindingoffset=\dimen141
+\Gm@wd@mp=\dimen142
+\Gm@odd@mp=\dimen143
+\Gm@even@mp=\dimen144
+\Gm@layoutwidth=\dimen145
+\Gm@layoutheight=\dimen146
+\Gm@layouthoffset=\dimen147
+\Gm@layoutvoffset=\dimen148
+\Gm@dimlist=\toks18
 )
-\artcatbox=\box45
-\aucount=\count178
-\corraucount=\count179
-\punctcount=\count180
-\emailcnt=\count181
-\c@affn=\count182
-\addcount=\count183
-\PacsCount=\count184
-\PacsTmpCnt=\count185
-\FMremarkdim=\dimen144
-\fmremarkbox=\box46
+\artcatbox=\box51
+\aucount=\count198
+\corraucount=\count199
+\punctcount=\count266
+\emailcnt=\count267
+\c@affn=\count268
+\addcount=\count269
+\PacsCount=\count270
+\PacsTmpCnt=\count271
+\FMremarkdim=\dimen149
+\fmremarkbox=\box52
 
 (/usr/share/texlive/texmf-dist/tex/latex/sttools/cuted.sty
-Package: cuted 2012/10/04 v1.5 Mixing onecolumn and twocolumn modes
-\At@ViperColsBreak=\toks16
-\v@aaa=\box47
-\v@ccc=\box48
-\lastskip@a=\skip50
-\lastskip@b=\skip51
-\lastskip@d=\skip52
-\lastbox@a=\box49
-\stripsep=\skip53
-\@viper=\box50
-\viper@penalty=\count186
-\hold@viper=\box51
-\ht@viper=\dimen145
+Package: cuted 2021/10/04 v2.0 Mixing onecolumn and twocolumn modes
+\At@ViperColsBreak=\toks19
+\preCutedStrip=\toks20
+\postCutedStrip=\toks21
+\cuted@@tempbox@a=\box53
+\cuted@@tempbox@c=\box54
+\cuted@@tempbox@var=\box55
+\hold@viper=\box56
+\@viper=\box57
+\cuted@@varbox@a=\box58
+\cuted@@varbox@c=\box59
+\cuted@@tempdim@spread=\dimen150
+\cuted@@tempdim@a=\dimen151
+\cuted@@tempdim@b=\dimen152
+\ht@hold@viper=\dimen153
+\ht@viper=\dimen154
+\var@@pagediscards@ht=\dimen155
+\stripsep=\skip52
+\viper@penalty=\count272
 )
-\firstpagehtcheck=\dimen146
-\labelwidthi=\dimen147
-\labelwidthii=\dimen148
-\labelwidthiii=\dimen149
-\labelwidthiv=\dimen150
-\figwidth=\dimen151
-\figheight=\dimen152
-\sidecapwidth=\dimen153
-\wrapcapline=\dimen154
-\totalwrapline=\dimen155
-\wraptotline=\dimen156
-\figurebox=\box52
-\wrapfigcapbox=\box53
-\figcapbox=\box54
-\capbox=\box55
-\headwidthskip=\skip54
-\tabcapbox=\box56
-\temptbox=\box57
-\tempdime=\dimen157
-\tabhtdime=\dimen158
+\firstpagehtcheck=\dimen156
+\labelwidthi=\dimen157
+\labelwidthii=\dimen158
+\labelwidthiii=\dimen159
+\labelwidthiv=\dimen160
+\figwidth=\dimen161
+\figheight=\dimen162
+\sidecapwidth=\dimen163
+\wrapcapline=\dimen164
+\totalwrapline=\dimen165
+\wraptotline=\dimen166
+\figurebox=\box60
+\wrapfigcapbox=\box61
+\figcapbox=\box62
+\capbox=\box63
+\headwidthskip=\skip53
+\tabcapbox=\box64
+\temptbox=\box65
+\tempdime=\dimen167
+\tabhtdime=\dimen168
 
 (/usr/share/texlive/texmf-dist/tex/latex/graphics/rotating.sty
 Package: rotating 2016/08/11 v2.16d rotated objects in LaTeX
 
 (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphicx.sty
-Package: graphicx 2019/11/30 v1.2a Enhanced LaTeX Graphics (DPC,SPQR)
+Package: graphicx 2021/09/16 v1.2d Enhanced LaTeX Graphics (DPC,SPQR)
 
 (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphics.sty
-Package: graphics 2019/11/30 v1.4a Standard LaTeX Graphics (DPC,SPQR)
+Package: graphics 2022/03/10 v1.4e Standard LaTeX Graphics (DPC,SPQR)
 
 (/usr/share/texlive/texmf-dist/tex/latex/graphics/trig.sty
-Package: trig 2016/01/03 v1.10 sin cos tan (DPC)
+Package: trig 2021/08/11 v1.11 sin cos tan (DPC)
 )
 (/usr/share/texlive/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
 File: graphics.cfg 2016/06/04 v1.11 sample graphics configuration
 )
-Package graphics Info: Driver file: pdftex.def on input line 105.
+Package graphics Info: Driver file: pdftex.def on input line 107.
 
 (/usr/share/texlive/texmf-dist/tex/latex/graphics-def/pdftex.def
-File: pdftex.def 2018/01/08 v1.0l Graphics/color driver for pdftex
+File: pdftex.def 2022/09/22 v1.2b Graphics/color driver for pdftex
 ))
-\Gin@req@height=\dimen159
-\Gin@req@width=\dimen160
+\Gin@req@height=\dimen169
+\Gin@req@width=\dimen170
 )
 (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty
-Package: ifthen 2014/09/29 v1.1c Standard LaTeX ifthen package (DPC)
+Package: ifthen 2022/04/13 v1.1d Standard LaTeX ifthen package (DPC)
 )
-\c@r@tfl@t=\count187
-\rotFPtop=\skip55
-\rotFPbot=\skip56
-\rot@float@box=\box58
-\rot@mess@toks=\toks17
+\c@r@tfl@t=\count273
+\rotFPtop=\skip54
+\rotFPbot=\skip55
+\rot@float@box=\box66
+\rot@mess@toks=\toks22
 )
 (/usr/share/texlive/texmf-dist/tex/latex/threeparttable/threeparttable.sty
 Package: threeparttable 2003/06/13  v 3.0
-\@tempboxb=\box59
+\@tempboxb=\box67
 )
 (/usr/share/texlive/texmf-dist/tex/latex/appendix/appendix.sty
 Package: appendix 2020/02/08 v1.2c extra appendix facilities
-\c@@pps=\count188
-\c@@ppsavesec=\count189
-\c@@ppsaveapp=\count190
+\c@@pps=\count274
+\c@@ppsavesec=\count275
+\c@@ppsaveapp=\count276
 )
 (/usr/share/texlive/texmf-dist/tex/latex/hyperref/hyperref.sty
-Package: hyperref 2020/01/14 v7.00d Hypertext links for LaTeX
+Package: hyperref 2024-01-20 v7.01h Hypertext links for LaTeX
+
+(/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+Package: kvsetkeys 2022-10-05 v1.19 Key value parser (HO)
+)
+(/usr/share/texlive/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+Package: kvdefinekeys 2019-12-19 v1.6 Define keys (HO)
+)
+(/usr/share/texlive/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+Package: pdfescape 2019/12/09 v1.15 Implements pdfTeX's escape features (HO)
 
 (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
-Package: ltxcmds 2019/12/15 v1.24 LaTeX kernel commands for general use (HO)
+Package: ltxcmds 2023-12-04 v1.26 LaTeX kernel commands for general use (HO)
 )
-(/usr/share/texlive/texmf-dist/tex/latex/pdftexcmds/pdftexcmds.sty
-Package: pdftexcmds 2019/11/24 v0.31 Utility functions of pdfTeX for LuaTeX (HO
+(/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+Package: pdftexcmds 2020-06-27 v0.33 Utility functions of pdfTeX for LuaTeX (HO
 )
 
 (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty
@@ -179,60 +195,65 @@ Package: infwarerr 2019/12/03 v1.5 Providing info/warning/error messages (HO)
 Package pdftexcmds Info: \pdf@primitive is available.
 Package pdftexcmds Info: \pdf@ifprimitive is available.
 Package pdftexcmds Info: \pdfdraftmode found.
-)
-(/usr/share/texlive/texmf-dist/tex/generic/kvsetkeys/kvsetkeys.sty
-Package: kvsetkeys 2019/12/15 v1.18 Key value parser (HO)
-)
-(/usr/share/texlive/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
-Package: kvdefinekeys 2019-12-19 v1.6 Define keys (HO)
-)
-(/usr/share/texlive/texmf-dist/tex/generic/pdfescape/pdfescape.sty
-Package: pdfescape 2019/12/09 v1.15 Implements pdfTeX's escape features (HO)
-)
+))
 (/usr/share/texlive/texmf-dist/tex/latex/hycolor/hycolor.sty
 Package: hycolor 2020-01-27 v1.10 Color options for hyperref/bookmark (HO)
-)
-(/usr/share/texlive/texmf-dist/tex/latex/letltxmacro/letltxmacro.sty
-Package: letltxmacro 2019/12/03 v1.6 Let assignment for LaTeX macros (HO)
 )
 (/usr/share/texlive/texmf-dist/tex/latex/auxhook/auxhook.sty
 Package: auxhook 2019-12-17 v1.6 Hooks for auxiliary files (HO)
 )
-(/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty
-Package: kvoptions 2019/11/29 v3.13 Key value format for package options (HO)
+(/usr/share/texlive/texmf-dist/tex/latex/hyperref/nameref.sty
+Package: nameref 2023-11-26 v2.56 Cross-referencing by name of section
+
+(/usr/share/texlive/texmf-dist/tex/latex/refcount/refcount.sty
+Package: refcount 2019/12/15 v3.6 Data extraction from label references (HO)
 )
-\@linkdim=\dimen161
-\Hy@linkcounter=\count191
-\Hy@pagecounter=\count192
+(/usr/share/texlive/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+Package: gettitlestring 2019/12/15 v1.6 Cleanup title references (HO)
+
+(/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+Package: kvoptions 2022-06-15 v3.15 Key value format for package options (HO)
+))
+\c@section@level=\count277
+)
+(/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+Package: etoolbox 2020/10/05 v2.5k e-TeX tools for LaTeX (JAW)
+\etb@tempcnta=\count278
+)
+\@linkdim=\dimen171
+\Hy@linkcounter=\count279
+\Hy@pagecounter=\count280
 
 (/usr/share/texlive/texmf-dist/tex/latex/hyperref/pd1enc.def
-File: pd1enc.def 2020/01/14 v7.00d Hyperref: PDFDocEncoding definition (HO)
+File: pd1enc.def 2024-01-20 v7.01h Hyperref: PDFDocEncoding definition (HO)
 Now handling font encoding PD1 ...
 ... no UTF-8 mapping file for font encoding PD1
 )
 (/usr/share/texlive/texmf-dist/tex/generic/intcalc/intcalc.sty
 Package: intcalc 2019/12/15 v1.3 Expandable calculations with integers (HO)
 )
-(/usr/share/texlive/texmf-dist/tex/generic/etexcmds/etexcmds.sty
-Package: etexcmds 2019/12/15 v1.7 Avoid name clashes with e-TeX commands (HO)
+\Hy@SavedSpaceFactor=\count281
+
+(/usr/share/texlive/texmf-dist/tex/latex/hyperref/puenc.def
+File: puenc.def 2024-01-20 v7.01h Hyperref: PDF Unicode definition (HO)
+Now handling font encoding PU ...
+... no UTF-8 mapping file for font encoding PU
 )
-\Hy@SavedSpaceFactor=\count193
-\pdfmajorversion=\count194
-Package hyperref Info: Hyper figures OFF on input line 4547.
-Package hyperref Info: Link nesting OFF on input line 4552.
-Package hyperref Info: Hyper index ON on input line 4555.
-Package hyperref Info: Plain pages OFF on input line 4562.
-Package hyperref Info: Backreferencing OFF on input line 4567.
+Package hyperref Info: Hyper figures OFF on input line 4179.
+Package hyperref Info: Link nesting OFF on input line 4184.
+Package hyperref Info: Hyper index ON on input line 4187.
+Package hyperref Info: Plain pages OFF on input line 4194.
+Package hyperref Info: Backreferencing OFF on input line 4199.
 Package hyperref Info: Implicit mode ON; LaTeX internals redefined.
-Package hyperref Info: Bookmarks ON on input line 4800.
-\c@Hy@tempcnt=\count195
+Package hyperref Info: Bookmarks ON on input line 4446.
+\c@Hy@tempcnt=\count282
 
 (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty
 \Urlmuskip=\muskip16
 Package: url 2013/09/16  ver 3.4  Verb mode for urls, etc.
 )
-LaTeX Info: Redefining \url on input line 5159.
-\XeTeXLinkMargin=\dimen162
+LaTeX Info: Redefining \url on input line 4784.
+\XeTeXLinkMargin=\dimen172
 
 (/usr/share/texlive/texmf-dist/tex/generic/bitset/bitset.sty
 Package: bitset 2019/12/09 v1.3 Handle bit-vector datatype (HO)
@@ -241,61 +262,61 @@ Package: bitset 2019/12/09 v1.3 Handle bit-vector datatype (HO)
 Package: bigintcalc 2019/12/15 v1.5 Expandable calculations on big integers (HO
 )
 ))
-\Fld@menulength=\count196
-\Field@Width=\dimen163
-\Fld@charsize=\dimen164
-Package hyperref Info: Hyper figures OFF on input line 6430.
-Package hyperref Info: Link nesting OFF on input line 6435.
-Package hyperref Info: Hyper index ON on input line 6438.
-Package hyperref Info: backreferencing OFF on input line 6445.
-Package hyperref Info: Link coloring OFF on input line 6450.
-Package hyperref Info: Link coloring with OCG OFF on input line 6455.
-Package hyperref Info: PDF/A mode OFF on input line 6460.
-LaTeX Info: Redefining \ref on input line 6500.
-LaTeX Info: Redefining \pageref on input line 6504.
+\Fld@menulength=\count283
+\Field@Width=\dimen173
+\Fld@charsize=\dimen174
+Package hyperref Info: Hyper figures OFF on input line 6063.
+Package hyperref Info: Link nesting OFF on input line 6068.
+Package hyperref Info: Hyper index ON on input line 6071.
+Package hyperref Info: backreferencing OFF on input line 6078.
+Package hyperref Info: Link coloring OFF on input line 6083.
+Package hyperref Info: Link coloring with OCG OFF on input line 6088.
+Package hyperref Info: PDF/A mode OFF on input line 6093.
 
-(/usr/share/texlive/texmf-dist/tex/generic/atbegshi/atbegshi.sty
-Package: atbegshi 2019/12/05 v1.19 At begin shipout hook (HO)
+(/usr/share/texlive/texmf-dist/tex/latex/base/atbegshi-ltx.sty
+Package: atbegshi-ltx 2021/01/10 v1.0c Emulation of the original atbegshi
+package with kernel methods
 )
-\Hy@abspage=\count197
-\c@Item=\count198
-\c@Hfootnote=\count199
+\Hy@abspage=\count284
+\c@Item=\count285
+\c@Hfootnote=\count286
 )
 Package hyperref Info: Driver (autodetected): hpdftex.
 
 (/usr/share/texlive/texmf-dist/tex/latex/hyperref/hpdftex.def
-File: hpdftex.def 2020/01/14 v7.00d Hyperref driver for pdfTeX
+File: hpdftex.def 2024-01-20 v7.01h Hyperref driver for pdfTeX
 
-(/usr/share/texlive/texmf-dist/tex/latex/atveryend/atveryend.sty
-Package: atveryend 2019-12-11 v1.11 Hooks at the very end of document (HO)
-Package atveryend Info: \enddocument detected (standard20110627).
+(/usr/share/texlive/texmf-dist/tex/latex/base/atveryend-ltx.sty
+Package: atveryend-ltx 2020/08/19 v1.0a Emulation of the original atveryend pac
+kage
+with kernel methods
 )
-\Fld@listcount=\count266
-\c@bookmark@seq@number=\count267
+\Fld@listcount=\count287
+\c@bookmark@seq@number=\count288
 
 (/usr/share/texlive/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
-Package: rerunfilecheck 2019/12/05 v1.9 Rerun checks for auxiliary files (HO)
+Package: rerunfilecheck 2022-07-10 v1.10 Rerun checks for auxiliary files (HO)
 
 (/usr/share/texlive/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
 Package: uniquecounter 2019/12/15 v1.4 Provide unlimited unique counter (HO)
 )
 Package uniquecounter Info: New unique counter `rerunfilecheck' on input line 2
-86.
+85.
 )
-\Hy@SectionHShift=\skip57
+\Hy@SectionHShift=\skip56
 )
 (/usr/share/texlive/texmf-dist/tex/latex/breakurl/breakurl.sty
 Package: breakurl 2013/04/10 v1.40 Breakable hyperref URLs
 
 (/usr/share/texlive/texmf-dist/tex/latex/xkeyval/xkeyval.sty
-Package: xkeyval 2014/12/03 v2.7a package option processing (HA)
+Package: xkeyval 2022/06/16 v2.9 package option processing (HA)
 
 (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/xkeyval.tex
 (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/xkvutils.tex
-\XKV@toks=\toks18
-\XKV@tempa@toks=\toks19
+\XKV@toks=\toks23
+\XKV@tempa@toks=\toks24
 )
-\XKV@depth=\count268
+\XKV@depth=\count289
 File: xkeyval.tex 2014/12/03 v2.7a key=value parser (HA)
 ))
 (/usr/share/texlive/texmf-dist/tex/generic/iftex/ifpdf.sty
@@ -315,89 +336,99 @@ Package hyperref Info: Option `bookmarksopen' set `true' on input line 1483.
 Package hyperref Info: Option `bookmarksnumbered' set `false' on input line 148
 3.
  (/usr/share/texlive/texmf-dist/tex/latex/wrapfig/wrapfig.sty
-\wrapoverhang=\dimen165
-\WF@size=\dimen166
-\c@WF@wrappedlines=\count269
-\WF@box=\box60
-\WF@everypar=\toks20
+\wrapoverhang=\dimen175
+\WF@size=\dimen176
+\c@WF@wrappedlines=\count290
+\WF@box=\box68
+\WF@everypar=\toks25
 Package: wrapfig 2003/01/31  v 3.6
 )
-\wraplines=\count270
-\@authorfigbox=\box61
-\@authorfigboxdim=\skip58
-\biofigadjskip=\skip59
+\wraplines=\count291
+\@authorfigbox=\box69
+\@authorfigboxdim=\skip57
+\biofigadjskip=\skip58
 
 (/usr/share/texlive/texmf-dist/tex/latex/natbib/natbib.sty
 Package: natbib 2010/09/13 8.31b (PWD, AO)
-\bibhang=\skip60
-\bibsep=\skip61
+\bibhang=\skip59
+\bibsep=\skip60
 LaTeX Info: Redefining \cite on input line 694.
-\c@NAT@ctr=\count271
+\c@NAT@ctr=\count292
 ))
 (/usr/share/texlive/texmf-dist/tex/latex/multirow/multirow.sty
-Package: multirow 2019/05/31 v2.5 Span multiple rows of a table
-\multirow@colwidth=\skip62
-\multirow@cntb=\count272
-\multirow@dima=\skip63
-\bigstrutjot=\dimen167
+Package: multirow 2021/03/15 v2.8 Span multiple rows of a table
+\multirow@colwidth=\skip61
+\multirow@cntb=\count293
+\multirow@dima=\skip62
+\bigstrutjot=\dimen177
 )
 (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty
-Package: amsmath 2020/01/20 v2.17e AMS math features
-\@mathmargin=\skip64
+Package: amsmath 2023/05/13 v2.17o AMS math features
+\@mathmargin=\skip63
 
 For additional information on amsmath, use the `?' option.
 (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty
-Package: amstext 2000/06/29 v2.01 AMS text
+Package: amstext 2021/08/26 v2.01 AMS text
 
 (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty
 File: amsgen.sty 1999/11/30 v2.0 generic functions
-\@emptytoks=\toks21
-\ex@=\dimen168
+\@emptytoks=\toks26
+\ex@=\dimen178
 ))
 (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty
 Package: amsbsy 1999/11/29 v1.2d Bold Symbols
-\pmbraise@=\dimen169
+\pmbraise@=\dimen179
 )
 (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty
-Package: amsopn 2016/03/08 v2.02 operator names
+Package: amsopn 2022/04/08 v2.04 operator names
 )
-\inf@bad=\count273
-LaTeX Info: Redefining \frac on input line 227.
-\uproot@=\count274
-\leftroot@=\count275
-LaTeX Info: Redefining \overline on input line 389.
-\classnum@=\count276
-\DOTSCASE@=\count277
-LaTeX Info: Redefining \ldots on input line 486.
-LaTeX Info: Redefining \dots on input line 489.
-LaTeX Info: Redefining \cdots on input line 610.
-\Mathstrutbox@=\box62
-\strutbox@=\box63
-\big@size=\dimen170
-LaTeX Font Info:    Redeclaring font encoding OML on input line 733.
-LaTeX Font Info:    Redeclaring font encoding OMS on input line 734.
-\macc@depth=\count278
-\c@MaxMatrixCols=\count279
+\inf@bad=\count294
+LaTeX Info: Redefining \frac on input line 234.
+\uproot@=\count295
+\leftroot@=\count296
+LaTeX Info: Redefining \overline on input line 399.
+LaTeX Info: Redefining \colon on input line 410.
+\classnum@=\count297
+\DOTSCASE@=\count298
+LaTeX Info: Redefining \ldots on input line 496.
+LaTeX Info: Redefining \dots on input line 499.
+LaTeX Info: Redefining \cdots on input line 620.
+\Mathstrutbox@=\box70
+\strutbox@=\box71
+LaTeX Info: Redefining \big on input line 722.
+LaTeX Info: Redefining \Big on input line 723.
+LaTeX Info: Redefining \bigg on input line 724.
+LaTeX Info: Redefining \Bigg on input line 725.
+\big@size=\dimen180
+LaTeX Font Info:    Redeclaring font encoding OML on input line 743.
+LaTeX Font Info:    Redeclaring font encoding OMS on input line 744.
+\macc@depth=\count299
+LaTeX Info: Redefining \bmod on input line 905.
+LaTeX Info: Redefining \pmod on input line 910.
+LaTeX Info: Redefining \smash on input line 940.
+LaTeX Info: Redefining \relbar on input line 970.
+LaTeX Info: Redefining \Relbar on input line 971.
+\c@MaxMatrixCols=\count300
 \dotsspace@=\muskip17
-\c@parentequation=\count280
-\dspbrk@lvl=\count281
-\tag@help=\toks22
-\row@=\count282
-\column@=\count283
-\maxfields@=\count284
-\andhelp@=\toks23
-\eqnshift@=\dimen171
-\alignsep@=\dimen172
-\tagshift@=\dimen173
-\tagwidth@=\dimen174
-\totwidth@=\dimen175
-\lineht@=\dimen176
-\@envbody=\toks24
-\multlinegap=\skip65
-\multlinetaggap=\skip66
-\mathdisplay@stack=\toks25
-LaTeX Info: Redefining \[ on input line 2859.
-LaTeX Info: Redefining \] on input line 2860.
+\c@parentequation=\count301
+\dspbrk@lvl=\count302
+\tag@help=\toks27
+\row@=\count303
+\column@=\count304
+\maxfields@=\count305
+\andhelp@=\toks28
+\eqnshift@=\dimen181
+\alignsep@=\dimen182
+\tagshift@=\dimen183
+\tagwidth@=\dimen184
+\totwidth@=\dimen185
+\lineht@=\dimen186
+\@envbody=\toks29
+\multlinegap=\skip64
+\multlinetaggap=\skip65
+\mathdisplay@stack=\toks30
+LaTeX Info: Redefining \[ on input line 2953.
+LaTeX Info: Redefining \] on input line 2954.
 )
 (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amssymb.sty
 Package: amssymb 2013/01/14 v3.01 AMS font symbols
@@ -411,37 +442,39 @@ LaTeX Font Info:    Overwriting math alphabet `\mathfrak' in version `bold'
 (Font)                  U/euf/m/n --> U/euf/b/n on input line 106.
 ))
 (/usr/share/texlive/texmf-dist/tex/latex/amscls/amsthm.sty
-Package: amsthm 2017/10/31 v2.20.4
-\thm@style=\toks26
-\thm@bodyfont=\toks27
-\thm@headfont=\toks28
-\thm@notefont=\toks29
-\thm@headpunct=\toks30
-\thm@preskip=\skip67
-\thm@postskip=\skip68
-\thm@headsep=\skip69
-\dth@everypar=\toks31
+Package: amsthm 2020/05/29 v2.20.6
+\thm@style=\toks31
+\thm@bodyfont=\toks32
+\thm@headfont=\toks33
+\thm@notefont=\toks34
+\thm@headpunct=\toks35
+\thm@preskip=\skip66
+\thm@postskip=\skip67
+\thm@headsep=\skip68
+\dth@everypar=\toks36
 )
 (/usr/share/texlive/texmf-dist/tex/latex/jknapltx/mathrsfs.sty
 Package: mathrsfs 1996/01/01 Math RSFS package v1.0 (jk)
 \symrsfs=\mathgroup6
 )
 (/usr/share/texlive/texmf-dist/tex/latex/xcolor/xcolor.sty
-Package: xcolor 2016/05/11 v2.12 LaTeX color extensions (UK)
+Package: xcolor 2023/11/15 v3.01 LaTeX color extensions (UK)
 
 (/usr/share/texlive/texmf-dist/tex/latex/graphics-cfg/color.cfg
 File: color.cfg 2016/01/02 v1.6 sample color configuration
 )
-Package xcolor Info: Driver file: pdftex.def on input line 225.
-Package xcolor Info: Model `cmy' substituted by `cmy0' on input line 1348.
-Package xcolor Info: Model `hsb' substituted by `rgb' on input line 1352.
-Package xcolor Info: Model `RGB' extended on input line 1364.
-Package xcolor Info: Model `HTML' substituted by `rgb' on input line 1366.
-Package xcolor Info: Model `Hsb' substituted by `hsb' on input line 1367.
-Package xcolor Info: Model `tHsb' substituted by `hsb' on input line 1368.
-Package xcolor Info: Model `HSB' substituted by `hsb' on input line 1369.
-Package xcolor Info: Model `Gray' substituted by `gray' on input line 1370.
-Package xcolor Info: Model `wave' substituted by `hsb' on input line 1371.
+Package xcolor Info: Driver file: pdftex.def on input line 274.
+
+(/usr/share/texlive/texmf-dist/tex/latex/graphics/mathcolor.ltx)
+Package xcolor Info: Model `cmy' substituted by `cmy0' on input line 1350.
+Package xcolor Info: Model `hsb' substituted by `rgb' on input line 1354.
+Package xcolor Info: Model `RGB' extended on input line 1366.
+Package xcolor Info: Model `HTML' substituted by `rgb' on input line 1368.
+Package xcolor Info: Model `Hsb' substituted by `hsb' on input line 1369.
+Package xcolor Info: Model `tHsb' substituted by `hsb' on input line 1370.
+Package xcolor Info: Model `HSB' substituted by `hsb' on input line 1371.
+Package xcolor Info: Model `Gray' substituted by `gray' on input line 1372.
+Package xcolor Info: Model `wave' substituted by `hsb' on input line 1373.
 )
 (/usr/share/texlive/texmf-dist/tex/latex/base/textcomp.sty
 Package: textcomp 2020/02/02 v2.0n Standard LaTeX package
@@ -452,153 +485,139 @@ Package: manyfoot 2019/08/03 v1.11 Many Footnote Levels Package (NCC)
 (/usr/share/texlive/texmf-dist/tex/latex/ncctools/nccfoots.sty
 Package: nccfoots 2005/02/03 v1.2 NCC Footnotes Package (NCC)
 )
-\MFL@columnwidth=\dimen177
+\MFL@columnwidth=\dimen187
 )
 (/usr/share/texlive/texmf-dist/tex/latex/booktabs/booktabs.sty
 Package: booktabs 2020/01/12 v1.61803398 Publication quality tables
-\heavyrulewidth=\dimen178
-\lightrulewidth=\dimen179
-\cmidrulewidth=\dimen180
-\belowrulesep=\dimen181
-\belowbottomsep=\dimen182
-\aboverulesep=\dimen183
-\abovetopsep=\dimen184
-\cmidrulesep=\dimen185
-\cmidrulekern=\dimen186
-\defaultaddspace=\dimen187
-\@cmidla=\count285
-\@cmidlb=\count286
-\@aboverulesep=\dimen188
-\@belowrulesep=\dimen189
-\@thisruleclass=\count287
-\@lastruleclass=\count288
-\@thisrulewidth=\dimen190
+\heavyrulewidth=\dimen188
+\lightrulewidth=\dimen189
+\cmidrulewidth=\dimen190
+\belowrulesep=\dimen191
+\belowbottomsep=\dimen192
+\aboverulesep=\dimen193
+\abovetopsep=\dimen194
+\cmidrulesep=\dimen195
+\cmidrulekern=\dimen196
+\defaultaddspace=\dimen197
+\@cmidla=\count306
+\@cmidlb=\count307
+\@aboverulesep=\dimen198
+\@belowrulesep=\dimen199
+\@thisruleclass=\count308
+\@lastruleclass=\count309
+\@thisrulewidth=\dimen256
 )
 (/usr/share/texlive/texmf-dist/tex/latex/siunitx/siunitx.sty
-(/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty
-Package: expl3 2020-02-14 L3 programming layer (loader) 
+Package: siunitx 2024-01-25 v3.3.10 A comprehensive (SI) units package
+\l__siunitx_number_uncert_offset_int=\count310
+\l__siunitx_number_exponent_fixed_int=\count311
+\l__siunitx_number_min_decimal_int=\count312
+\l__siunitx_number_min_integer_int=\count313
+\l__siunitx_number_round_precision_int=\count314
+\l__siunitx_number_lower_threshold_int=\count315
+\l__siunitx_number_upper_threshold_int=\count316
+\l__siunitx_number_group_first_int=\count317
+\l__siunitx_number_group_size_int=\count318
+\l__siunitx_number_group_minimum_int=\count319
+\l__siunitx_angle_tmp_dim=\dimen257
+\l__siunitx_angle_marker_box=\box72
+\l__siunitx_angle_unit_box=\box73
+\l__siunitx_compound_count_int=\count320
 
-(/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdfmode.def
-File: l3backend-pdfmode.def 2020-02-03 L3 backend support: PDF mode
-\l__kernel_color_stack_int=\count289
-\l__pdf_internal_box=\box64
-))
-(/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
-Package: xparse 2020-02-14 L3 Experimental document command parser
-\l__xparse_current_arg_int=\count290
-\g__xparse_grabber_int=\count291
-\l__xparse_m_args_int=\count292
-\l__xparse_v_nesting_int=\count293
+(/usr/share/texlive/texmf-dist/tex/latex/translations/translations.sty
+Package: translations 2022/02/05 v1.12 internationalization of LaTeX2e packages
+ (CN)
 )
-Package: siunitx 2020/01/15 v2.7u A comprehensive (SI) units package
+\l__siunitx_table_tmp_box=\box74
+\l__siunitx_table_tmp_dim=\dimen258
+\l__siunitx_table_column_width_dim=\dimen259
+\l__siunitx_table_integer_box=\box75
+\l__siunitx_table_decimal_box=\box76
+\l__siunitx_table_uncert_box=\box77
+\l__siunitx_table_before_box=\box78
+\l__siunitx_table_after_box=\box79
+\l__siunitx_table_before_dim=\dimen260
+\l__siunitx_table_carry_dim=\dimen261
+\l__siunitx_unit_tmp_int=\count321
+\l__siunitx_unit_position_int=\count322
+\l__siunitx_unit_total_int=\count323
 
 (/usr/share/texlive/texmf-dist/tex/latex/tools/array.sty
-Package: array 2019/08/31 v2.4l Tabular extension package (FMi)
-\col@sep=\dimen191
-\ar@mcellbox=\box65
-\extrarowheight=\dimen192
-\NC@list=\toks32
-\extratabsurround=\skip70
-\backup@length=\skip71
-\ar@cellbox=\box66
-)
-(/usr/share/texlive/texmf-dist/tex/latex/l3packages/l3keys2e/l3keys2e.sty
-Package: l3keys2e 2020-02-14 LaTeX2e option processing using LaTeX3 keys
-)
-\l__siunitx_tmp_box=\box67
-\l__siunitx_tmp_dim=\dimen193
-\l__siunitx_tmp_int=\count294
-\l__siunitx_number_mantissa_length_int=\count295
-\l__siunitx_number_uncert_length_int=\count296
-\l__siunitx_round_int=\count297
-\l__siunitx_process_decimal_int=\count298
-\l__siunitx_process_uncertainty_int=\count299
-\l__siunitx_process_fixed_int=\count300
-\l__siunitx_process_integer_min_int=\count301
-\l__siunitx_process_precision_int=\count302
-\l__siunitx_group_min_int=\count303
-\l__siunitx_angle_marker_box=\box68
-\l__siunitx_angle_unit_box=\box69
-\l__siunitx_angle_marker_dim=\dimen194
-\l__siunitx_angle_unit_dim=\dimen195
-\l__siunitx_unit_int=\count304
-\l__siunitx_unit_denominator_int=\count305
-\l__siunitx_unit_numerator_int=\count306
-\l__siunitx_unit_prefix_int=\count307
-\l__siunitx_unit_prefix_base_int=\count308
-\l__siunitx_unit_prefix_gram_int=\count309
-\l__siunitx_number_product_int=\count310
-\c__siunitx_one_fill_skip=\skip72
-\l__siunitx_table_unit_align_skip=\skip73
-\l__siunitx_table_exponent_dim=\dimen196
-\l__siunitx_table_integer_dim=\dimen197
-\l__siunitx_table_mantissa_dim=\dimen198
-\l__siunitx_table_marker_dim=\dimen199
-\l__siunitx_table_result_dim=\dimen256
-\l__siunitx_table_uncert_dim=\dimen257
-\l__siunitx_table_fill_pre_dim=\dimen258
-\l__siunitx_table_fill_post_dim=\dimen259
-\l__siunitx_table_fill_mid_dim=\dimen260
-\l__siunitx_table_pre_box=\box70
-\l__siunitx_table_post_box=\box71
-\l__siunitx_table_mantissa_box=\box72
-\l__siunitx_table_result_box=\box73
-\l__siunitx_table_number_align_skip=\skip74
-\l__siunitx_table_text_align_skip=\skip75
-
-(/usr/share/texlive/texmf-dist/tex/latex/translator/translator.sty
-Package: translator 2019-05-31 v1.12a Easy translation of strings in LaTeX
+Package: array 2023/10/16 v2.5g Tabular extension package (FMi)
+\col@sep=\dimen262
+\ar@mcellbox=\box80
+\extrarowheight=\dimen263
+\NC@list=\toks37
+\extratabsurround=\skip69
+\backup@length=\skip70
+\ar@cellbox=\box81
 ))
 (/usr/share/texlive/texmf-dist/tex/latex/float/float.sty
 Package: float 2001/11/08 v1.3d Float enhancements (AL)
-\c@float@type=\count311
-\float@exts=\toks33
-\float@box=\box74
-\@float@everytoks=\toks34
-\@floatcapt=\box75
+\c@float@type=\count324
+\float@exts=\toks38
+\float@box=\box82
+\@float@everytoks=\toks39
+\@floatcapt=\box83
 )
 (/usr/share/texlive/texmf-dist/tex/latex/ragged2e/ragged2e.sty
-Package: ragged2e 2019/07/28 v2.2 ragged2e Package (MS)
-
-(/usr/share/texlive/texmf-dist/tex/latex/ms/everysel.sty
-Package: everysel 2011/10/28 v1.2 EverySelectfont Package (MS)
+Package: ragged2e 2023/06/22 v3.6 ragged2e Package
+\CenteringLeftskip=\skip71
+\RaggedLeftLeftskip=\skip72
+\RaggedRightLeftskip=\skip73
+\CenteringRightskip=\skip74
+\RaggedLeftRightskip=\skip75
+\RaggedRightRightskip=\skip76
+\CenteringParfillskip=\skip77
+\RaggedLeftParfillskip=\skip78
+\RaggedRightParfillskip=\skip79
+\JustifyingParfillskip=\skip80
+\CenteringParindent=\skip81
+\RaggedLeftParindent=\skip82
+\RaggedRightParindent=\skip83
+\JustifyingParindent=\skip84
 )
-\CenteringLeftskip=\skip76
-\RaggedLeftLeftskip=\skip77
-\RaggedRightLeftskip=\skip78
-\CenteringRightskip=\skip79
-\RaggedLeftRightskip=\skip80
-\RaggedRightRightskip=\skip81
-\CenteringParfillskip=\skip82
-\RaggedLeftParfillskip=\skip83
-\RaggedRightParfillskip=\skip84
-\JustifyingParfillskip=\skip85
-\CenteringParindent=\skip86
-\RaggedLeftParindent=\skip87
-\RaggedRightParindent=\skip88
-\JustifyingParindent=\skip89
+(/usr/share/texlive/texmf-dist/tex/latex/tools/tabularx.sty
+Package: tabularx 2023/07/08 v2.11c `tabularx' package (DPC)
+\TX@col@width=\dimen264
+\TX@old@table=\dimen265
+\TX@old@col=\dimen266
+\TX@target=\dimen267
+\TX@delta=\dimen268
+\TX@cols=\count325
+\TX@ftn=\toks40
+)
+Package translations Info: No language package found. I am going to use `englis
+h' as default language. on input line 27.
+
+(/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+File: l3backend-pdftex.def 2024-01-04 L3 backend support: PDF output (pdfTeX)
+\l__color_backend_stack_int=\count326
+\l__pdf_internal_box=\box84
 )
 (./CAV_manuscript.aux)
 \openout1 = `CAV_manuscript.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
-LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 23.
-LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 27.
+LaTeX Font Info:    ... okay on input line 27.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 27.
+LaTeX Font Info:    ... okay on input line 27.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 27.
+LaTeX Font Info:    ... okay on input line 27.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 27.
+LaTeX Font Info:    ... okay on input line 27.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 27.
+LaTeX Font Info:    ... okay on input line 27.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 27.
+LaTeX Font Info:    ... okay on input line 27.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 27.
+LaTeX Font Info:    ... okay on input line 27.
+LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 27.
+LaTeX Font Info:    ... okay on input line 27.
+LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 27.
+LaTeX Font Info:    ... okay on input line 27.
 \footinsA=\insert252
-\c@footnoteA=\count312
+\c@footnoteA=\count327
 
 *geometry* driver: auto-detecting
 *geometry* detected driver: pdftex
@@ -637,17 +656,17 @@ LaTeX Font Info:    ... okay on input line 23.
 
 (/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
 [Loading MPS to PDF converter (version 2006.09.02).]
-\scratchcounter=\count313
-\scratchdimen=\dimen261
-\scratchbox=\box76
-\nofMPsegments=\count314
-\nofMParguments=\count315
-\everyMPshowfont=\toks35
-\MPscratchCnt=\count316
-\MPscratchDim=\dimen262
-\MPnumerator=\count317
-\makeMPintoPDFobject=\count318
-\everyMPtoPDFconversion=\toks36
+\scratchcounter=\count328
+\scratchdimen=\dimen269
+\scratchbox=\box85
+\nofMPsegments=\count329
+\nofMParguments=\count330
+\everyMPshowfont=\toks41
+\MPscratchCnt=\count331
+\MPscratchDim=\dimen270
+\MPnumerator=\count332
+\makeMPintoPDFobject=\count333
+\everyMPtoPDFconversion=\toks42
 ) (/usr/share/texlive/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
 Package: epstopdf-base 2020-01-24 v2.11 Base part for package epstopdf
 Package epstopdf-base Info: Redefining graphics rule for `.eps' on input line 4
@@ -657,136 +676,79 @@ Package epstopdf-base Info: Redefining graphics rule for `.eps' on input line 4
 File: epstopdf-sys.cfg 2010/07/13 v1.3 Configuration of (r)epstopdf for TeX Liv
 e
 ))
-\AtBeginShipoutBox=\box77
-Package hyperref Info: Link coloring ON on input line 23.
-
-(/usr/share/texlive/texmf-dist/tex/latex/hyperref/nameref.sty
-Package: nameref 2019/09/16 v2.46 Cross-referencing by name of section
-
-(/usr/share/texlive/texmf-dist/tex/latex/refcount/refcount.sty
-Package: refcount 2019/12/15 v3.6 Data extraction from label references (HO)
-)
-(/usr/share/texlive/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
-Package: gettitlestring 2019/12/15 v1.6 Cleanup title references (HO)
-)
-\c@section@level=\count319
-)
-LaTeX Info: Redefining \ref on input line 23.
-LaTeX Info: Redefining \pageref on input line 23.
-LaTeX Info: Redefining \nameref on input line 23.
+Package hyperref Info: Link coloring ON on input line 27.
 
 (./CAV_manuscript.out) (./CAV_manuscript.out)
 \@outlinefile=\write3
 \openout3 = `CAV_manuscript.out'.
 
 
-(/usr/share/texlive/texmf-dist/tex/latex/translator/translator-basic-dictionary
--English.dict
-Dictionary: translator-basic-dictionary, Language: English 
+(/usr/share/texlive/texmf-dist/tex/latex/translations/translations-basic-dictio
+nary-english.trsl
+File: translations-basic-dictionary-english.trsl (english translation file `tra
+nslations-basic-dictionary')
 )
-(/usr/share/texlive/texmf-dist/tex/latex/siunitx/siunitx-abbreviations.cfg
-File: siunitx-abbreviations.cfg 2017/11/26 v2.7k siunitx: Abbreviated units
-)
-ABD: EverySelectfont initializing macros
-LaTeX Info: Redefining \selectfont on input line 23.
-LaTeX Font Info:    Calculating math sizes for size <10.03749> on input line 23
-.
-LaTeX Font Info:    Trying to load font information for U+msa on input line 23.
+Package translations Info: loading dictionary `translations-basic-dictionary' f
+or `english'. on input line 27.
+LaTeX Font Info:    Calculating math sizes for size <12.045> on input line 62.
 
+
+LaTeX Font Warning: Font shape `OT1/cmr/bx/n' in size <8.43146> not available
+(Font)              size <8> substituted on input line 62.
+
+
+LaTeX Font Warning: Font shape `OML/cmm/b/it' in size <8.43146> not available
+(Font)              size <8> substituted on input line 62.
+
+
+LaTeX Font Warning: Font shape `OMS/cmsy/b/n' in size <8.43146> not available
+(Font)              size <8> substituted on input line 62.
+
+LaTeX Font Info:    Trying to load font information for U+msa on input line 62.
 
 (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd
 File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 23.
+LaTeX Font Info:    Trying to load font information for U+msb on input line 62.
 
 
 (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 )
-LaTeX Font Info:    Trying to load font information for U+rsfs on input line 23
+LaTeX Font Info:    Trying to load font information for U+rsfs on input line 62
 .
 
 (/usr/share/texlive/texmf-dist/tex/latex/jknapltx/ursfs.fd
 File: ursfs.fd 1998/03/24 rsfs font definition file (jk)
 )
-LaTeX Font Info:    Calculating math sizes for size <12.045> on input line 41.
-
-
-LaTeX Font Warning: Font shape `OT1/cmr/bx/n' in size <8.43146> not available
-(Font)              size <8> substituted on input line 41.
-
-
-LaTeX Font Warning: Font shape `OML/cmm/b/it' in size <8.43146> not available
-(Font)              size <8> substituted on input line 41.
-
-
-LaTeX Font Warning: Font shape `OMS/cmsy/b/n' in size <8.43146> not available
-(Font)              size <8> substituted on input line 41.
-
 
 LaTeX Font Warning: Font shape `U/rsfs/m/n' in size <8.43146> not available
-(Font)              size <8> substituted on input line 41.
+(Font)              size <8> substituted on input line 62.
 
 
 LaTeX Font Warning: Font shape `OT1/cmr/m/n' in size <8.43146> not available
-(Font)              size <8> substituted on input line 41.
+(Font)              size <8> substituted on input line 62.
 
-LaTeX Font Info:    Calculating math sizes for size <11.04124> on input line 41
+LaTeX Font Info:    Calculating math sizes for size <11.04124> on input line 62
 .
 
 LaTeX Font Warning: Font shape `OT1/cmr/bx/n' in size <5.52061> not available
-(Font)              size <6> substituted on input line 41.
+(Font)              size <6> substituted on input line 62.
 
 
 LaTeX Font Warning: Font shape `OML/cmm/b/it' in size <5.52061> not available
-(Font)              size <6> substituted on input line 41.
+(Font)              size <6> substituted on input line 62.
 
 
 LaTeX Font Warning: Font shape `OMS/cmsy/b/n' in size <5.52061> not available
-(Font)              size <6> substituted on input line 41.
+(Font)              size <6> substituted on input line 62.
 
 
 LaTeX Font Warning: Font shape `U/rsfs/m/n' in size <5.52061> not available
-(Font)              size <6> substituted on input line 41.
+(Font)              size <6> substituted on input line 62.
 
-LaTeX Font Info:    Calculating math sizes for size <9.03374> on input line 41.
-
-
-LaTeX Font Warning: Font shape `OT1/cmr/m/n' in size <4.51686> not available
-(Font)              size <5> substituted on input line 41.
-
-
-LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <4.51686> not available
-(Font)              size <5> substituted on input line 41.
-
-
-LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <4.51686> not available
-(Font)              size <5> substituted on input line 41.
-
-
-LaTeX Font Warning: Font shape `OT1/cmss/m/n' in size <4.51686> not available
-(Font)              size <5> substituted on input line 41.
-
-
-LaTeX Font Warning: Font shape `OT1/cmtt/m/n' in size <4.51686> not available
-(Font)              size <5> substituted on input line 41.
-
-
-LaTeX Font Warning: Font shape `U/rsfs/m/n' in size <4.51686> not available
-(Font)              size <5> substituted on input line 41.
-
-
-LaTeX Font Warning: Font shape `OT1/cmr/bx/n' in size <4.51686> not available
-(Font)              size <5> substituted on input line 41.
-
-
-LaTeX Font Warning: Font shape `OML/cmm/b/it' in size <4.51686> not available
-(Font)              size <5> substituted on input line 41.
-
-
-LaTeX Font Warning: Font shape `OMS/cmsy/b/n' in size <4.51686> not available
-(Font)              size <5> substituted on input line 41.
-
+LaTeX Font Info:    Calculating math sizes for size <10.03749> on input line 62
+.
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
@@ -807,82 +769,122 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
  [3]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
  [4]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
  [5]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
  [6]
+Overfull \hbox (5.16324pt too wide) in paragraph at lines 279--279
+ []|\OT1/cmr/bx/n/9 Scenario 
+ []
+
+
+Overfull \hbox (19.0174pt too wide) in paragraph at lines 279--280
+ []|\OT1/cmr/bx/n/9 Middleware| 
+ []
+
+
+Overfull \hbox (3.76714pt too wide) in paragraph at lines 281--282
+ []|\OT1/cmr/m/n/9 Simulator 
+ []
+
+
+Overfull \hbox (3.76714pt too wide) in paragraph at lines 283--284
+ []|\OT1/cmr/m/n/9 Simulator 
+ []
+
+
+Overfull \hbox (3.76714pt too wide) in paragraph at lines 287--288
+ []|\OT1/cmr/m/n/9 Simulator 
+ []
+
+
+Overfull \hbox (2.47937pt too wide) in paragraph at lines 289--289
+ []|\OT1/cmr/bx/n/9 Isolated| 
+ []
+
+
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
  [7]
-<../figures/training_setup_rlstudio.png, id=299, 902.37125pt x 402.50375pt>
-File: ../figures/training_setup_rlstudio.png Graphic file (type png)
-<use ../figures/training_setup_rlstudio.png>
-Package pdftex.def Info: ../figures/training_setup_rlstudio.png  used on input 
-line 124.
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [8
+pdfTeX warning (ext4): destination with the same identifier (name{table.1}) has
+ been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.340     \item
+                \textbf{Ideal Perception Training (Phase~1 \& Phase~2 Baseli...
+]
+<image/training_setup_rlstudio.png, id=343, 902.37125pt x 402.50375pt>
+File: image/training_setup_rlstudio.png Graphic file (type png)
+<use image/training_setup_rlstudio.png>
+Package pdftex.def Info: image/training_setup_rlstudio.png  used on input line 
+361.
 (pdftex.def)             Requested size: 334.79773pt x 149.33554pt.
-<../figures/inference_setup.png, id=301, 869.2475pt x 264.99pt>
-File: ../figures/inference_setup.png Graphic file (type png)
-<use ../figures/inference_setup.png>
-Package pdftex.def Info: ../figures/inference_setup.png  used on input line 131
-.
+<image/inference_setup.png, id=345, 869.2475pt x 264.99pt>
+File: image/inference_setup.png Graphic file (type png)
+<use image/inference_setup.png>
+Package pdftex.def Info: image/inference_setup.png  used on input line 369.
 (pdftex.def)             Requested size: 334.79773pt x 102.06392pt.
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [8]
+ [9
+pdfTeX warning (ext4): destination with the same identifier (name{figure.1}) ha
+s been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.381 \item \textbf
+                   {Steering Action:} A continuous value ranging from -0.5 (...
+ <./image/training_setup_rlstudio.png>]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [9pdfTeX warning (ext4): destination with the same identifier (name{figure.1})
- has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.150     \item \textbf
-                       {Future Waypoints ($\mathbf{w}_{1..10}$):} A sequence...
+ [10
 pdfTeX warning (ext4): destination with the same identifier (name{figure.2}) ha
 s been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.150     \item \textbf
-                       {Future Waypoints ($\mathbf{w}_{1..10}$):} A sequence...
- <../figures/training_setup_rlstudio.png> <../figures/inference_setup.png>]
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.414     \end{enumerate}
+                          <./image/inference_setup.png>]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [10]
-<../figures/image_waypoints.png, id=330, 1685.29625pt x 940.51375pt>
-File: ../figures/image_waypoints.png Graphic file (type png)
-<use ../figures/image_waypoints.png>
-Package pdftex.def Info: ../figures/image_waypoints.png  used on input line 164
-.
+ [11]
+<image/image_waypoints.png, id=373, 1685.29625pt x 940.51375pt>
+File: image/image_waypoints.png Graphic file (type png)
+<use image/image_waypoints.png>
+Package pdftex.def Info: image/image_waypoints.png  used on input line 469.
 (pdftex.def)             Requested size: 334.79773pt x 186.83652pt.
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [11pdfTeX warning (ext4): destination with the same identifier (name{figure.3}
-) has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.177     \item \textbf
-                       {Evaluation Integrity:} Since the goal remains identi...
- <../figures/image_waypoints.png (PNG copy)>]
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [12]
+ [12
+pdfTeX warning (ext4): destination with the same identifier (name{figure.3}) ha
+s been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.490     \item \textbf
+                       {Performance Alignment:} The agent is guided toward t...
+ <./image/image_waypoints.png (PNG copy)>]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
  [13]
-Underfull \hbox (badness 10000) in paragraph at lines 255--256
+Underfull \hbox (badness 1490) in paragraph at lines 575--578
+[]\OT1/cmr/m/it/10 Distance-Weighted Inac-tiv-ity Penalty \OT1/cmr/m/n/10 ($\OM
+L/cmm/m/it/10 P[]$\OT1/cmr/m/n/10 ): While the vehi-cle's speed
+ []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [14]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [15]
+Underfull \hbox (badness 10000) in paragraph at lines 658--661
 []\OT1/cmr/bx/n/10 Exploration strat-egy: \OT1/cmr/m/n/10 DDPG relies on addi-t
 ive Gaus-sian noise
  []
@@ -890,362 +892,400 @@ ive Gaus-sian noise
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [14]
-<../figures/averaged_cum.png, id=356, 867.24pt x 505.89pt>
-File: ../figures/averaged_cum.png Graphic file (type png)
-<use ../figures/averaged_cum.png>
-Package pdftex.def Info: ../figures/averaged_cum.png  used on input line 281.
-(pdftex.def)             Requested size: 334.79773pt x 195.29701pt.
-LaTeX Font Info:    Calculating math sizes for size <8.03> on input line 293.
+ [16]
+<image/averaged_cum.png, id=405, 1316.92pt x 767.86874pt>
+File: image/averaged_cum.png Graphic file (type png)
+<use image/averaged_cum.png>
+Package pdftex.def Info: image/averaged_cum.png  used on input line 699.
+(pdftex.def)             Requested size: 334.79773pt x 195.21223pt.
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [17
+pdfTeX warning (ext4): destination with the same identifier (name{figure.4}) ha
+s been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.712 
+       <./image/averaged_cum.png>]
+LaTeX Font Info:    Calculating math sizes for size <8.03> on input line 717.
 
 
 LaTeX Font Warning: Font shape `OT1/cmr/m/n' in size <4.015> not available
-(Font)              size <5> substituted on input line 293.
+(Font)              size <5> substituted on input line 717.
 
 
 LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <4.015> not available
-(Font)              size <5> substituted on input line 293.
+(Font)              size <5> substituted on input line 717.
 
 
 LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <4.015> not available
-(Font)              size <5> substituted on input line 293.
+(Font)              size <5> substituted on input line 717.
 
 
 LaTeX Font Warning: Font shape `OT1/cmr/bx/n' in size <4.015> not available
-(Font)              size <5> substituted on input line 293.
-
-
-LaTeX Font Warning: Font shape `OT1/cmss/m/n' in size <4.015> not available
-(Font)              size <5> substituted on input line 293.
-
-
-LaTeX Font Warning: Font shape `OT1/cmtt/m/n' in size <4.015> not available
-(Font)              size <5> substituted on input line 293.
+(Font)              size <5> substituted on input line 717.
 
 
 LaTeX Font Warning: Font shape `U/rsfs/m/n' in size <4.015> not available
-(Font)              size <5> substituted on input line 293.
+(Font)              size <5> substituted on input line 717.
 
 
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [15]
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [16pdfTeX warning (ext4): destination with the same identifier (name{figure.4}
-) has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.320     \item \textit
-                       {Lane Invasions}: The average and total number of tim...
-pdfTeX warning (ext4): destination with the same identifier (name{table.1}) has
- been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.320     \item \textit
-                       {Lane Invasions}: The average and total number of tim...
- <../figures/averaged_cum.png>]
-Underfull \hbox (badness 1496) in paragraph at lines 327--328
-[]\OT1/cmr/m/n/10 Furthermore, specif-i-cally dur-ing the vision-based per-cep-
-tion eval-u-a-tion, we
+Overfull \hbox (10.92712pt too wide) in paragraph at lines 713--727
+ [] 
  []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
+ [18
+pdfTeX warning (ext4): destination with the same identifier (name{table.2}) has
+ been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.764 
+      ]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [17]
-<../figures/perception_comparison.png, id=376, 816.04875pt x 1054.94125pt>
-File: ../figures/perception_comparison.png Graphic file (type png)
-<use ../figures/perception_comparison.png>
-Package pdftex.def Info: ../figures/perception_comparison.png  used on input li
-ne 369.
+ [19]
+Underfull \hbox (badness 2744) in paragraph at lines 820--829
+[]\OT1/cmr/m/n/10 Furthermore, dur-ing the vision-based per-cep-tion eval-u-a-t
+ion (Section [][]4.3[][]),
+ []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [20]
+<image/perception_comparison.png, id=448, 816.04875pt x 1054.94125pt>
+File: image/perception_comparison.png Graphic file (type png)
+<use image/perception_comparison.png>
+Package pdftex.def Info: image/perception_comparison.png  used on input line 90
+0.
 (pdftex.def)             Requested size: 334.79773pt x 432.80237pt.
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [18pdfTeX warning (ext4): destination with the same identifier (name{table.2})
- has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.396 \end{table}
-                 ]
+ [21
+pdfTeX warning (ext4): destination with the same identifier (name{table.3}) has
+ been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.915 
+      ]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
-
+ [22
+pdfTeX warning (ext4): destination with the same identifier (name{figure.5}) ha
+s been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.915 
+       <./image/perception_comparison.png>]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [19pdfTeX warning (ext4): destination with the same identifier (name{figure.5}
-) has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.399 
-       <../figures/perception_comparison.png>]
-Overfull \hbox (36.53937pt too wide) in paragraph at lines 407--437
+ [23]
+Overfull \hbox (27.66003pt too wide) in paragraph at lines 996--1032
  [] 
  []
 
-<../figures/lane_invasions_boxplot.png, id=396, 2160.873pt x 777.6252pt>
-File: ../figures/lane_invasions_boxplot.png Graphic file (type png)
-<use ../figures/lane_invasions_boxplot.png>
-Package pdftex.def Info: ../figures/lane_invasions_boxplot.png  used on input l
-ine 441.
+<image/lane_invasions_boxplot.png, id=476, 2160.873pt x 777.6252pt>
+File: image/lane_invasions_boxplot.png Graphic file (type png)
+<use image/lane_invasions_boxplot.png>
+Package pdftex.def Info: image/lane_invasions_boxplot.png  used on input line 1
+036.
 (pdftex.def)             Requested size: 334.79773pt x 120.48318pt.
-<../figures/collisions_boxplot.png, id=397, 2160.873pt x 777.6252pt>
-File: ../figures/collisions_boxplot.png Graphic file (type png)
-<use ../figures/collisions_boxplot.png>
-Package pdftex.def Info: ../figures/collisions_boxplot.png  used on input line 
-448.
+<image/collisions_boxplot.png, id=477, 2160.873pt x 777.6252pt>
+File: image/collisions_boxplot.png Graphic file (type png)
+<use image/collisions_boxplot.png>
+Package pdftex.def Info: image/collisions_boxplot.png  used on input line 1043.
+
 (pdftex.def)             Requested size: 334.79773pt x 120.48318pt.
-<../figures/position_deviation_mean_boxplot.png, id=398, 2160.873pt x 777.6252p
-t>
-File: ../figures/position_deviation_mean_boxplot.png Graphic file (type png)
-<use ../figures/position_deviation_mean_boxplot.png>
-Package pdftex.def Info: ../figures/position_deviation_mean_boxplot.png  used o
-n input line 455.
-(pdftex.def)             Requested size: 334.79773pt x 120.48318pt.
-<../figures/average_speed_boxplot.png, id=399, 2160.1503pt x 777.6252pt>
-File: ../figures/average_speed_boxplot.png Graphic file (type png)
-<use ../figures/average_speed_boxplot.png>
-Package pdftex.def Info: ../figures/average_speed_boxplot.png  used on input li
-ne 462.
+<image/position_deviation_mean_boxplot.png, id=478, 2242.5381pt x 777.6252pt>
+File: image/position_deviation_mean_boxplot.png Graphic file (type png)
+<use image/position_deviation_mean_boxplot.png>
+Package pdftex.def Info: image/position_deviation_mean_boxplot.png  used on inp
+ut line 1050.
+(pdftex.def)             Requested size: 334.79773pt x 116.09293pt.
+<image/average_speed_boxplot.png, id=479, 2160.1503pt x 777.6252pt>
+File: image/average_speed_boxplot.png Graphic file (type png)
+<use image/average_speed_boxplot.png>
+Package pdftex.def Info: image/average_speed_boxplot.png  used on input line 10
+57.
 (pdftex.def)             Requested size: 334.79773pt x 120.51878pt.
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [20pdfTeX warning (ext4): destination with the same identifier (name{table.3})
- has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.468 
-      pdfTeX warning (ext4): destination with the same identifier (name{table.4
-}) has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.468 
-      ]
+ [24
+pdfTeX warning (ext4): destination with the same identifier (name{table.4}) has
+ been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1074 
+       
+pdfTeX warning (ext4): destination with the same identifier (name{figure.6}) ha
+s been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1074 
+        <./image/lane_invasions_boxplot.png>]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [21pdfTeX warning (ext4): destination with the same identifier (name{figure.6}
-) has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.469 I
-       n contrast, the remaining policies experience a non-negligible number...
+ [25
+pdfTeX warning (ext4): destination with the same identifier (name{table.5}) has
+ been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1074 
+       
 pdfTeX warning (ext4): destination with the same identifier (name{figure.7}) ha
 s been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.469 I
-       n contrast, the remaining policies experience a non-negligible number...
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1074 
+       
 pdfTeX warning (ext4): destination with the same identifier (name{figure.8}) ha
 s been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.469 I
-       n contrast, the remaining policies experience a non-negligible number...
- <../figures/lane_invasions_boxplot.png> <../figures/collisions_boxplot.png> <.
-./figures/position_deviation_mean_boxplot.png>]
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [22pdfTeX warning (ext4): destination with the same identifier (name{figure.9}
-) has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.475 N
-       evertheless, PPO, DDPG, and TD3 occasionally exhibit slightly lower d...
- <../figures/average_speed_boxplot.png>]
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [23]
-<../figures/combined_Town02_Opt_speeds.png, id=434, 722.7pt x 361.35pt>
-File: ../figures/combined_Town02_Opt_speeds.png Graphic file (type png)
-<use ../figures/combined_Town02_Opt_speeds.png>
-Package pdftex.def Info: ../figures/combined_Town02_Opt_speeds.png  used on inp
-ut line 492.
-(pdftex.def)             Requested size: 334.79773pt x 167.39745pt.
-<../figures/combined_Town02_Opt_position_deviations_with_sign.png, id=435, 722.
-7pt x 361.35pt>
-File: ../figures/combined_Town02_Opt_position_deviations_with_sign.png Graphic 
-file (type png)
-<use ../figures/combined_Town02_Opt_position_deviations_with_sign.png>
-Package pdftex.def Info: ../figures/combined_Town02_Opt_position_deviations_wit
-h_sign.png  used on input line 499.
-(pdftex.def)             Requested size: 334.79773pt x 167.39745pt.
-<../figures/Town10HD_cw_speeds_by_waypoint_lineplot.png, id=436, 1011.78pt x 43
-3.62pt>
-File: ../figures/Town10HD_cw_speeds_by_waypoint_lineplot.png Graphic file (type
- png)
-<use ../figures/Town10HD_cw_speeds_by_waypoint_lineplot.png>
-Package pdftex.def Info: ../figures/Town10HD_cw_speeds_by_waypoint_lineplot.png
-  used on input line 506.
-(pdftex.def)             Requested size: 334.79773pt x 143.48541pt.
-LaTeX Font Info:    Trying to load font information for OMS+cmr on input line 5
-14.
-
-(/usr/share/texlive/texmf-dist/tex/latex/base/omscmr.fd
-File: omscmr.fd 2019/12/16 v2.5j Standard LaTeX font definitions
-)
-LaTeX Font Info:    Font shape `OMS/cmr/bx/n' in size <10.03749> not available
-(Font)              Font shape `OMS/cmsy/b/n' tried instead on input line 514.
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [24pdfTeX warning (ext4): destination with the same identifier (name{figure.10
-}) has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.516     \item
-                \textit{A (Initial Position Variety)}: Exposing the agent to...
-pdfTeX warning (ext4): destination with the same identifier (name{figure.11}) h
-as been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.516     \item
-                \textit{A (Initial Position Variety)}: Exposing the agent to...
- <../figures/combined_Town02_Opt_speeds.png> <../figures/combined_Town02_Opt_po
-sition_deviations_with_sign.png>]
-Overfull \hbox (18.13307pt too wide) in paragraph at lines 534--570
- [] 
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1074 
+        <./image/collisions_boxplot.png> <./image/position_deviation_mean_boxpl
+ot.png>]
+Overfull \hbox (1.83401pt too wide) in paragraph at lines 1127--1127
+ []|$\OT1/cmr/m/n/9 [\OMS/cmsy/m/n/9 ^^@\OT1/cmr/m/n/9 144\OML/cmm/m/it/9 :\OT1
+/cmr/m/n/9 1\OML/cmm/m/it/9 ;  \OMS/cmsy/m/n/9 ^^@\OT1/cmr/m/n/9 14\OML/cmm/m/i
+t/9 :\OT1/cmr/m/n/9 6]$| 
  []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [25pdfTeX warning (ext4): destination with the same identifier (name{figure.12
-}) has been already used, duplicate ignored
 
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.574 \subsubsection
-                    {Initial Position Variety (A)} <../figures/Town10HD_cw_spee
-ds_by_waypoint_lineplot.png>]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [26pdfTeX warning (ext4): destination with the same identifier (name{table.5})
- has been already used, duplicate ignored
+ [26
+pdfTeX warning (ext4): destination with the same identifier (name{figure.9}) ha
+s been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1142 
+        <./image/average_speed_boxplot.png>]
+Overfull \hbox (1.07924pt too wide) in alignment at lines 1156--1168
+[] [] [] [] [] [] [] 
+ []
 
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.580 \subsubsection
-                    {Complex Town Geometry Exposure (C)}]
-<../figures/ablation_lane_invasions_boxplot_refined.png, id=459, 1991.44pt x 79
-5.97375pt>
-File: ../figures/ablation_lane_invasions_boxplot_refined.png Graphic file (type
- png)
-<use ../figures/ablation_lane_invasions_boxplot_refined.png>
-Package pdftex.def Info: ../figures/ablation_lane_invasions_boxplot_refined.png
-  used on input line 591.
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [27
+pdfTeX warning (ext4): destination with the same identifier (name{table.6}) has
+ been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1187 
+       ]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [28
+pdfTeX warning (ext4): destination with the same identifier (name{table.7}) has
+ been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1217 
+       ]
+<image/combined_Town02_Opt_speeds.png, id=531, 722.7pt x 361.35pt>
+File: image/combined_Town02_Opt_speeds.png Graphic file (type png)
+<use image/combined_Town02_Opt_speeds.png>
+Package pdftex.def Info: image/combined_Town02_Opt_speeds.png  used on input li
+ne 1230.
+(pdftex.def)             Requested size: 334.79773pt x 167.39745pt.
+<image/combined_Town02_Opt_position_deviations_with_sign.png, id=532, 722.7pt x
+ 361.35pt>
+File: image/combined_Town02_Opt_position_deviations_with_sign.png Graphic file 
+(type png)
+<use image/combined_Town02_Opt_position_deviations_with_sign.png>
+Package pdftex.def Info: image/combined_Town02_Opt_position_deviations_with_sig
+n.png  used on input line 1237.
+(pdftex.def)             Requested size: 334.79773pt x 167.39745pt.
+<image/Town10HD_cw_speeds_by_waypoint_lineplot.png, id=533, 1011.78pt x 433.62p
+t>
+File: image/Town10HD_cw_speeds_by_waypoint_lineplot.png Graphic file (type png)
+
+<use image/Town10HD_cw_speeds_by_waypoint_lineplot.png>
+Package pdftex.def Info: image/Town10HD_cw_speeds_by_waypoint_lineplot.png  use
+d on input line 1244.
+(pdftex.def)             Requested size: 334.79773pt x 143.48541pt.
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [29
+pdfTeX warning (ext4): destination with the same identifier (name{figure.10}) h
+as been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1296 \end{table}
+                   <./image/combined_Town02_Opt_speeds.png>]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [30
+pdfTeX warning (ext4): destination with the same identifier (name{figure.11}) h
+as been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1310 
+       
+pdfTeX warning (ext4): destination with the same identifier (name{figure.12}) h
+as been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1310 
+        <./image/combined_Town02_Opt_position_deviations_with_sign.png> <./imag
+e/Town10HD_cw_speeds_by_waypoint_lineplot.png>]
+LaTeX Font Info:    Trying to load font information for OMS+cmr on input line 1
+326.
+
+(/usr/share/texlive/texmf-dist/tex/latex/base/omscmr.fd
+File: omscmr.fd 2023/04/13 v2.5m Standard LaTeX font definitions
+)
+LaTeX Font Info:    Font shape `OMS/cmr/bx/n' in size <10.03749> not available
+(Font)              Font shape `OMS/cmsy/b/n' tried instead on input line 1326.
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [31
+pdfTeX warning (ext4): destination with the same identifier (name{table.8}) has
+ been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1329     \item \textit
+                        {A (Initial Position Variety)}: Exposing the agent t...
+]
+Overfull \hbox (2.6434pt too wide) in alignment at lines 1348--1378
+[] [] [] [] [] [] [] 
+ []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [32
+pdfTeX warning (ext4): destination with the same identifier (name{table.9}) has
+ been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1388 
+       ]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [33]
+<image/ablation_lane_invasions_boxplot_refined.png, id=567, 1991.44pt x 795.973
+75pt>
+File: image/ablation_lane_invasions_boxplot_refined.png Graphic file (type png)
+
+<use image/ablation_lane_invasions_boxplot_refined.png>
+Package pdftex.def Info: image/ablation_lane_invasions_boxplot_refined.png  use
+d on input line 1444.
 (pdftex.def)             Requested size: 334.79773pt x 133.8077pt.
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [27pdfTeX warning (ext4): destination with the same identifier (name{figure.13
-}) has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.599 
-       <../figures/ablation_lane_invasions_boxplot_refined.png (PNG copy)>]
-Overfull \hbox (20.6415pt too wide) in paragraph at lines 604--628
- [] 
+ [34
+pdfTeX warning (ext4): destination with the same identifier (name{figure.13}) h
+as been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1457 
+        <./image/ablation_lane_invasions_boxplot_refined.png (PNG copy)>]
+Overfull \hbox (38.42313pt too wide) in alignment at lines 1480--1504
+[] [] [] [] [] [] [] [] 
  []
 
-<../figures/perception_position_deviation_mean_boxplot.png, id=465, 2160.1503pt
- x 778.3479pt>
-File: ../figures/perception_position_deviation_mean_boxplot.png Graphic file (t
-ype png)
-<use ../figures/perception_position_deviation_mean_boxplot.png>
-Package pdftex.def Info: ../figures/perception_position_deviation_mean_boxplot.
-png  used on input line 632.
+<image/perception_position_deviation_mean_boxplot.png, id=578, 2213.6301pt x 77
+8.3479pt>
+File: image/perception_position_deviation_mean_boxplot.png Graphic file (type p
+ng)
+<use image/perception_position_deviation_mean_boxplot.png>
+Package pdftex.def Info: image/perception_position_deviation_mean_boxplot.png  
+used on input line 1509.
+(pdftex.def)             Requested size: 334.79773pt x 117.72102pt.
+<image/perception_average_speed_boxplot.png, id=579, 2160.1503pt x 778.3479pt>
+File: image/perception_average_speed_boxplot.png Graphic file (type png)
+<use image/perception_average_speed_boxplot.png>
+Package pdftex.def Info: image/perception_average_speed_boxplot.png  used on in
+put line 1517.
 (pdftex.def)             Requested size: 334.79773pt x 120.6308pt.
-<../figures/perception_average_speed_boxplot.png, id=466, 2160.1503pt x 778.347
-9pt>
-File: ../figures/perception_average_speed_boxplot.png Graphic file (type png)
-<use ../figures/perception_average_speed_boxplot.png>
-Package pdftex.def Info: ../figures/perception_average_speed_boxplot.png  used 
-on input line 639.
-(pdftex.def)             Requested size: 334.79773pt x 120.6308pt.
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [28pdfTeX warning (ext4): destination with the same identifier (name{table.6})
- has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.645 
-      pdfTeX warning (ext4): destination with the same identifier (name{figure.
-14}) has been already used, duplicate ignored
-
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.645 
-       <../figures/perception_position_deviation_mean_boxplot.png>]
-Underfull \hbox (badness 4242) in paragraph at lines 648--649
-[]\OT1/cmr/bx/n/10 Curvature and Fore-sight Con-straints: \OT1/cmr/m/n/10 In si
-m-pler envi-ron-ments like
- []
-
-
+ [35
+pdfTeX warning (ext4): destination with the same identifier (name{table.10}) ha
+s been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1528 
+       ]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [29pdfTeX warning (ext4): destination with the same identifier (name{figure.15
-}) has been already used, duplicate ignored
+ [36
+pdfTeX warning (ext4): destination with the same identifier (name{figure.14}) h
+as been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1549 \end{enumerate}
+                      
+pdfTeX warning (ext4): destination with the same identifier (name{figure.15}) h
+as been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.1549 \end{enumerate}
+                       <./image/perception_position_deviation_mean_boxplot.png>
+ <./image/perception_average_speed_boxplot.png>]
+LaTeX Font Info:    Font shape `OT1/cmtt/bx/n' in size <10.03749> not available
 
-\AtBegShi@Output ...ipout \box \AtBeginShipoutBox 
-                                                  \fi \fi 
-l.655 
-       <../figures/perception_average_speed_boxplot.png>]
-Underfull \vbox (badness 10000) has occurred while \output is active []
+(Font)              Font shape `OT1/cmtt/m/n' tried instead on input line 1567.
 
- [30]
+
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [31]
+ [37]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [38]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [39]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [40]
 (./CAV_manuscript.bbl
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [32]
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [41]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [33]
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [34]
-Underfull \hbox (badness 1365) in paragraph at lines 422--442
+ [42]
+Underfull \hbox (badness 1365) in paragraph at lines 494--514
 \OT1/cmr/m/n/10 G.: Fol-low the leader: a deep rein-force-ment learn-ing frame-
 work for safe
  []
 
 
-Underfull \hbox (badness 1742) in paragraph at lines 422--442
+Underfull \hbox (badness 1742) in paragraph at lines 494--514
 \OT1/cmr/m/n/10 and effi-cient autonomous car-following. Jour-nal of Intel-li-g
 ent Trans-porta-
  []
@@ -1256,65 +1296,77 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [35]
+ [43]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [36])
-Package atveryend Info: Empty hook `BeforeClearDocument' on input line 716.
+ [44]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [37]
-Package atveryend Info: Empty hook `AfterLastShipout' on input line 716.
+ [45])
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
+ [46]
 (./CAV_manuscript.aux)
-Package atveryend Info: Executing hook `AtVeryEndDocument' on input line 716.
-Package atveryend Info: Executing hook `AtEndAfterFileList' on input line 716.
-Package rerunfilecheck Info: File `CAV_manuscript.out' has not changed.
-(rerunfilecheck)             Checksum: FA8D3E7657965BD5F4A9CAACE53C2CAB;2667.
+ ***********
+LaTeX2e <2023-11-01> patch level 1
+L3 programming layer <2024-01-22>
+ ***********
 
 
 LaTeX Font Warning: Size substitutions with differences
-(Font)              up to 3.24345pt have occurred.
+(Font)              up to 0.985pt have occurred.
 
-Package atveryend Info: Empty hook `AtVeryVeryEnd' on input line 716.
+Package rerunfilecheck Info: File `CAV_manuscript.out' has not changed.
+(rerunfilecheck)             Checksum: 2C7FAB99A8256457944C5ACC94B09A64;8506.
  ) 
 Here is how much of TeX's memory you used:
- 12499 strings out of 483107
- 223892 string characters out of 5964631
- 478353 words of memory out of 5000000
- 27059 multiletter control sequences out of 15000+600000
- 561314 words of font info for 144 fonts, out of 8000000 for 9000
+ 17171 strings out of 476106
+ 326645 string characters out of 5793932
+ 1949975 words of memory out of 5000000
+ 38725 multiletter control sequences out of 15000+600000
+ 581453 words of font info for 132 fonts, out of 8000000 for 9000
  69 hyphenation exceptions out of 8191
- 46i,14n,40p,2405b,1147s stack positions out of 5000i,500n,10000p,200000b,80000s
- </home/ruben/.texlive2019/texmf-var/fonts/pk/ljfour/jknappen/ec/tcrm1000.600
-pk></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbsy10.pfb></
-usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/sh
-are/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/te
-xlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx7.pfb></usr/share/texlive/t
-exmf-dist/fonts/type1/public/amsfonts/cm/cmbx8.pfb></usr/share/texlive/texmf-di
-st/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-dist/font
-s/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/fonts/type
-1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/publ
-ic/amsfonts/cm/cmmi7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsf
-onts/cm/cmmi9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm
-/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.
-pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></u
-sr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/share
-/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive
-/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-d
-ist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/font
-s/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type
-1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/publi
-c/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsf
-onts/cm/cmti8.pfb>
-Output written on CAV_manuscript.pdf (37 pages, 3966421 bytes).
+ 90i,16n,93p,1419b,1169s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ </home/rubenzaragoza/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/tcrm
+1000.600pk></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbsy1
+0.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb>
+</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/
+share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx7.pfb></usr/share/t
+exlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx8.pfb></usr/share/texlive/
+texmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-d
+ist/fonts/type1/public/amsfonts/cm/cmbxti10.pfb></usr/share/texlive/texmf-dist/
+fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/fonts/
+type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/
+public/amsfonts/cm/cmmi7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/
+amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfont
+s/cm/cmmi9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cm
+r10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb
+></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/
+share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/share/te
+xlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr6.pfb></usr/share/texlive/te
+xmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist
+/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/t
+ype1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/pub
+lic/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/am
+sfonts/cm/cmsy6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/
+cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy
+8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb><
+/usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/s
+hare/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti8.pfb></usr/share/te
+xlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti9.pfb></usr/share/texlive/t
+exmf-dist/fonts/type1/public/amsfonts/cm/cmtt10.pfb></usr/share/texlive/texmf-d
+ist/fonts/type1/public/amsfonts/cm/cmtt8.pfb></usr/share/texlive/texmf-dist/fon
+ts/type1/public/amsfonts/symbols/msbm10.pfb>
+Output written on CAV_manuscript.pdf (46 pages, 4537491 bytes).
 PDF statistics:
- 671 PDF objects out of 1000 (max. 8388607)
- 576 compressed objects within 6 object streams
- 168 named destinations out of 1000 (max. 500000)
- 340 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 873 PDF objects out of 1000 (max. 8388607)
+ 727 compressed objects within 8 object streams
+ 195 named destinations out of 1000 (max. 500000)
+ 380 words of extra memory for PDF output out of 10000 (max. 10000000)
 
