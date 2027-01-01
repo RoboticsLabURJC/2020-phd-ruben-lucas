@@ -1,12 +1,12 @@
 # Fdb version 3
-["bibtex CAV_diff"] 1798727411 "CAV_diff.aux" "CAV_diff.bbl" "CAV_diff" 1798727411
+["bibtex CAV_diff"] 1798802205 "CAV_diff.aux" "CAV_diff.bbl" "CAV_diff" 1798802295
   "./sn-mathphys.bst" 1791127909 64141 2560fd4f8e8321a304f732d035eb1b51 ""
-  "CAV_diff.aux" 1798727297 27219 4d70ee550693cc7df7b15c9f35057ab2 "pdflatex"
+  "CAV_diff.aux" 1798802269 27318 84e1d7c835c9df8cbe229193405c5b21 "pdflatex"
   "references.bib" 1798053888 20135 f6605194da0df286af1f7f4724f69917 ""
   (generated)
-  "CAV_diff.bbl"
   "CAV_diff.blg"
-["pdflatex"] 1798727411 "CAV_diff.tex" "CAV_diff.pdf" "CAV_diff" 1798727411
+  "CAV_diff.bbl"
+["pdflatex"] 1798802295 "CAV_diff.tex" "CAV_diff.pdf" "CAV_diff" 1798802295
   "/etc/texmf/web2c/texmf.cnf" 1767445885 475 c0e671620eb5563b2130f56340a5fde8 ""
   "/home/ruben/.texlive2019/texmf-var/fonts/pk/ljfour/jknappen/ec/tcrm1000.600pk" 1786122268 11524 65ea90335696c40c48cde6a1575bb573 ""
   "/usr/share/texlive/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
@@ -191,10 +191,10 @@
   "/usr/share/texmf/web2c/texmf.cnf" 1581979058 38841 ce3692aa899bb693b90b87eaa5d4d84e ""
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1767455970 165012 f177baa1c39a3ebd62c3096a43521a0d ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1767455977 4877880 9c98da403b7df65cd5e0954a92e3d987 ""
-  "CAV_diff.aux" 1798727297 27219 4d70ee550693cc7df7b15c9f35057ab2 "pdflatex"
-  "CAV_diff.bbl" 1798727411 31091 0844724a74083b030aa67dae45b976d4 "bibtex CAV_diff"
-  "CAV_diff.out" 1798727297 3259 203bbd431791497a4357a0a9b6db6654 "pdflatex"
-  "CAV_diff.tex" 1798727411 201327 daaf969d95be4d76a1b68a4fcd0b62d2 ""
+  "CAV_diff.aux" 1798802269 27318 84e1d7c835c9df8cbe229193405c5b21 "pdflatex"
+  "CAV_diff.bbl" 1798802205 31091 0844724a74083b030aa67dae45b976d4 "bibtex CAV_diff"
+  "CAV_diff.out" 1798802269 3264 235d0d23e444df3e1a4c299d5e682967 "pdflatex"
+  "CAV_diff.tex" 1798802295 204617 54f94837d2725c402cf30c95da0804ff ""
   "`figures/average_speed_boxplot.png'" 0 -1 0 ""
   "`figures/perception_comparison.png'" 0 -1 0 ""
   "figures/Town10HD_cw_speeds_by_waypoint_lineplot.png" 0 -1 0 ""
@@ -214,7 +214,7 @@
   "figures/training_setup_rlstudio.png" 0 -1 0 ""
   "sn-jnl.cls" 1791127909 55955 9ffe8c18852ce1a0831203326cf3ad0f ""
   (generated)
+  "CAV_diff.out"
   "CAV_diff.aux"
   "CAV_diff.pdf"
-  "CAV_diff.out"
   "CAV_diff.log"

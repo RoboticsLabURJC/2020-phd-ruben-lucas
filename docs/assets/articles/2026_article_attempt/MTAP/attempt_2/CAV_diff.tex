@@ -1,7 +1,7 @@
 \documentclass[sn-mathphys,Numbered]{sn-jnl}
 %DIF LATEXDIFF DIFFERENCE FILE
 %DIF DEL ../attempt_1/CAV_manuscript.tex   Wed Dec 16 19:27:49 2026
-%DIF ADD /tmp/attempt2_clean.tex           Thu Dec 31 15:30:08 2026
+%DIF ADD /tmp/attempt2_clean.tex           Fri Jan  1 12:18:12 2027
 
 \newif\ifanonymous
 \anonymousfalse  % Set to \anonymousfalse to compile with author details
@@ -165,7 +165,7 @@ constrained }\DIFaddend Level 4 \DIFdelbegin \DIFdel{autonomy (full self-driving
 }%DIFDELCMD < 
 
 %DIFDELCMD < %%%
-\DIFdel{Establishing truly autonomous vehicles is expected to profoundly reshape transportation. Instead of individual vehicle ownership, we may see fleets of shared autonomous taxis offering safer, more efficient, and more accessible mobility . This shift has the potential to reduce traffic congestion, improve road safety, lower emissions, and expand mobility to people with disabilities or the elderly. However, for this transformation to fully take hold, it is essential to solve key technological hurdles, including decision-making under uncertainty. Addressing these challenges is vital for executing typical tactical maneuvers and operational
+\DIFdel{Establishing truly autonomous vehicles is expected to profoundly reshape transportation. Instead of individual vehicle ownership, we may see fleets of shared autonomous taxis offering safer, more efficient, and more accessible mobility. This shift has the potential to reduce traffic congestion, improve road safety, lower emissions, and expand mobility to people with disabilities or the elderly. However, for this transformation to fully take hold, it is essential to solve key technological hurdles, including decision-making under uncertainty. Addressing these challenges is vital for executing typical tactical maneuvers and operational
 driving tasks, such as autoparking, }\DIFdelend \DIFaddbegin \DIFadd{operations, scaling autonomous mobility depends on solving foundational tactical and operational
 maneuvers (such as }\DIFaddend lane following, cruise control, highway merging, and overtaking\DIFaddbegin \DIFadd{) under noisy sensory feedback}\DIFaddend .
 
@@ -253,7 +253,7 @@ autonomous vehicle algorithms increasingly relies on advanced simulation environ
 GAZEBO, and LGSVL, this study employs the CARLA simulator \citep{dosovitskiy2017carla}, which has also emerged as the
 primary platform for prestigious industry benchmarks like the CARLA Autonomous Driving Leaderboard. CARLA's realistic
 vehicle dynamics, support for stochastic environmental agents, and diverse weather conditions, coupled with full access
-to simulator ground truth, provide the most robust environment for developing and evaluating complex DRL-based control
+to simulator ground truth, provide \DIFdelbegin \DIFdel{the most robust }\DIFdelend \DIFaddbegin \DIFadd{a well-established }\DIFaddend environment for developing and evaluating complex DRL-based control
 policies.
 
 Within this environment, \DIFdelbegin \DIFdel{we implement our }\DIFdelend \DIFaddbegin \DIFadd{the }\DIFaddend training and evaluation pipelines \DIFdelbegin \DIFdel{using the standardized }\DIFdelend \DIFaddbegin \DIFadd{leverage the open-source }\DIFaddend RL-Studio
@@ -438,7 +438,7 @@ During these evaluation runs, the architecture shifts to a ROS-based (Robot Oper
 \citep{quigley2009ros}\footnote{\url{https://www.ros.org/}} communication bridge. The control policy is executed within
 an active ROS node, where camera frames, localized waypoints, and kinematic states are published and subscribed to
 dynamically. This ROS bridge injects realistic, asynchronous message-passing latencies and scheduling jitter into the
-control loop. Incorporating these communication characteristics helps bridge the sim-to-real gap \DIFdelbegin \DIFdel{, validating that the trained control policies remain robust when deployed on actual distributed hardware topologies}\DIFdelend \DIFaddbegin \DIFadd{by
+control loop. Incorporating these communication characteristics \DIFdelbegin \DIFdel{helps bridge the }\DIFdelend \DIFaddbegin \DIFadd{reduces the software-level }\DIFaddend sim-to-real gap \DIFdelbegin \DIFdel{, validating that the trained control policies remain robust when deployed on actual distributed hardware topologies}\DIFdelend \DIFaddbegin \DIFadd{by
 emulating distributed software communication constraints prior to physical hardware deployment}\DIFaddend .
 
 \subsection{Problem Formulation and Setup}
@@ -471,7 +471,7 @@ configurations:
 Conversely, the \textbf{Inference Setup} (illustrated in Figure~\ref{fig:states_actions_inference}) represents the
 modular, decoupled control architecture deployed for real-time \DIFdelbegin \DIFdel{testing}\DIFdelend \DIFaddbegin \DIFadd{evaluation}\DIFaddend . During inference, the learned policy weights
 are frozen within the \textit{AgentPolicyNetwork}, and the system operates asynchronously over the ROS communication
-bridge to \DIFdelbegin \DIFdel{simulate actual }\DIFdelend \DIFaddbegin \DIFadd{emulate distributed }\DIFaddend hardware constraints. \DIFdelbegin \DIFdel{Rather than relying on a single, fixed configuration, the system utilizes a }\DIFdelend \DIFaddbegin \DIFadd{Mirroring the training configurations, the }\DIFaddend real-time
+bridge to \DIFdelbegin \DIFdel{simulate actual hardware constraints. Rather than relying on a single, fixed configuration, the system utilizes a }\DIFdelend \DIFaddbegin \DIFadd{emulate distributed software communication constraints. Mirroring the training configurations, the }\DIFaddend real-time
 \DIFdelbegin \textbf{\DIFdel{Perception Stage}} %DIFAUXCMD
 \DIFdel{which, depending on the active evaluation phase, either queries noise-free coordinates (Phase 1, Ground-Truth) or processes }\DIFdelend \DIFaddbegin \DIFadd{perception stage supplies either exact ground-truth image waypoints (to evaluate ideal control limits) or waypoints
 extracted online from }\DIFaddend raw camera frames \DIFdelbegin \DIFdel{through our custom }\DIFdelend \DIFaddbegin \DIFadd{via the }\DIFaddend fine-tuned YOLOP \DIFdelbegin \DIFdel{vision network (Phase 2, Deep Learning perception) to dynamically compute the local 2D coordinates of the lane centerlane waypoints}\DIFdelend \DIFaddbegin \DIFadd{pipeline (to evaluate closed-loop robustness under
@@ -669,7 +669,7 @@ The individual reward and penalty components are defined as:
 
     \item \DIFaddbegin \textit{\DIFadd{Maximum Episode Length}}\DIFadd{: To bound rollout duration and ensure frequent exposure to randomized
     starting positions, training episodes are truncated (without applying the $-20$ failure penalty) after 600 steps
-    in the Phase~1 algorithm and ablation benchmarks and 400 steps in Phase~2 vision-based
+    in the Phase~1 algorithm and ablation benchmarks and 300 steps in Phase~2 vision-based
     training.
 }
 
@@ -921,7 +921,7 @@ during evaluation on the unseen towns (Town02, Town06, Town10HD).
 In both Phase~1 (Table~\ref{tab:algorithms_benchmark_results}) and Phase~2
 (Section~\ref{sec:perception_comparison}, Table~\ref{tab:perception_comparison}), Pure Pursuit-PID receives the exact
 same 10 normalized 2D image-plane waypoints $(u, v)$ ($1280 \times 720$, $\text{FOV}_h = 110^\circ$) and target speed
-planner ($v_{\text{goal}}$) as the DRL agents, ensuring 100\% input parity across all controllers and phases while
+planner ($v_{\text{goal}}$) as the DRL agents, ensuring identical per-step sensor inputs across all controllers and phases while
 keeping all gains, wheelbase, and lookahead bounds fixed. To convert those 2D observations into the controller's
 steering reference, Pure Pursuit-PID back-projects $(u, v)$ to vehicle-local 3D road coordinates via a precomputed
 flat-ground camera-to-road homography ($\mathbf{H}_{\text{cam}\to\text{road}} =
@@ -1055,12 +1055,12 @@ The benchmark results highlight several critical outcomes:
 \begin{itemize}
     \item \textbf{Drivable Area Performance \DIFaddbegin \DIFadd{in CARLA}\DIFaddend :} The fine-tuned model successfully adapted to
     CARLA's \DIFaddbegin \DIFadd{synthetic }\DIFaddend road structures, pushing the Drivable Area IoU from \DIFdelbegin \DIFdel{a poor }\DIFdelend 30.40\% to
-    an outstanding 94.44\% globally.
+    \DIFdelbegin \DIFdel{an outstanding }\DIFdelend 94.44\% globally.
     \item \textbf{Lane Line Performance:} While the baseline model was virtually blind to CARLA's customized lane
     marking styles (scoring 1.14\%), the fine-tuned model successfully recovered this behavior, scoring 31.28\%
     globally. Note that while 31.28\% may appear low in standard object detection, it is a \DIFdelbegin \DIFdel{highly }\DIFdelend competitive metric for
     Lane Line IoU. Because lane lines are extremely thin structures (often only a few pixels wide), even imperceptible
-    sub-pixel shifts cause severe intersection penalties, making structurally perfect lines score numerically low.
+    sub-pixel shifts cause severe intersection penalties, making \DIFdelbegin \DIFdel{structurally perfect }\DIFdelend \DIFaddbegin \DIFadd{well-aligned }\DIFaddend lines score numerically low.
     \item \textbf{\DIFdelbegin \DIFdel{Real-World Robustness}\DIFdelend \DIFaddbegin \DIFadd{Cross-Domain TuLane Performance}\DIFaddend :} \DIFdelbegin \DIFdel{The fine-tuning pipeline successfully prevented catastrophic forgetting of real-world features. The fine-tuned model actually improved real-world }\DIFdelend \DIFaddbegin \DIFadd{Because the TuLane benchmark provides }\DIFaddend lane-line
     \DIFdelbegin \DIFdel{segmentation accuracy on the TuLane dataset by +8.20\% (jumping }\DIFdelend \DIFaddbegin \DIFadd{annotations only (without drivable-area ground truth), 3-class Global mIoU is undefined on TuLane and omitted from
     Table~\ref{tab:perception_benchmark}. On the annotated lane-line class, fine-tuning preserved cross-domain
@@ -1120,11 +1120,11 @@ f_x = \frac{W}{2 \cdot \tan(\text{FOV}_h / 2)} = \frac{1280}{2 \cdot \tan(55^\ci
 }\end{itemize}
 \DIFaddend 
 
-To evaluate the real-world viability and feasibility of \DIFdelbegin \DIFdel{our }\DIFdelend \DIFaddbegin \DIFadd{the }\DIFaddend decoupled vision-based control framework, \DIFdelbegin \DIFdel{we conducted }\DIFdelend a
+To evaluate the \DIFdelbegin \DIFdel{real-world viability and feasibility of our }\DIFdelend \DIFaddbegin \DIFadd{real-time computational feasibility of the }\DIFaddend decoupled vision-based control framework \DIFdelbegin \DIFdel{, we conducted }\DIFdelend \DIFaddbegin \DIFadd{on consumer GPU hardware, }\DIFaddend a
 rigorous computational latency benchmark \DIFdelbegin \DIFdel{of }\DIFdelend \DIFaddbegin \DIFadd{was conducted on }\DIFaddend the perception and coordinate-extraction pipeline. All training, inference,
 and evaluation runs were executed on a desktop computer with an Alienware Aurora R10 Lunar Light configuration,
 featuring an AMD Ryzen 7 5800X CPU, 16GB of DDR4 RAM, an NVIDIA GeForce RTX 3060 Ti GPU, and a 1TB SSD. The execution
-times were \DIFdelbegin \DIFdel{averaged over 100 }\DIFdelend \DIFaddbegin \DIFadd{measured over 395 }\DIFaddend consecutive frames during active CARLA simulation runs on this hardware. The
+times were \DIFdelbegin \DIFdel{averaged over 100 consecutive frames during active CARLA simulation }\DIFdelend \DIFaddbegin \DIFadd{measured across all $N = 21{,}744$ post-warmup frames of the 90 Phase~2 }\texttt{\DIFadd{yolop\_sac}} \DIFadd{evaluation }\DIFaddend runs on this hardware. The
 breakdown of the average processing times across the different pipeline stages is presented in Table
 \ref{tab:computational_complexity}.
 
@@ -1145,12 +1145,12 @@ breakdown of the average processing times across the different pipeline stages i
 \DIFdelFL{Multi-Task YOLOPv2 Inference }%DIFDELCMD < & %%%
 \DIFdelFL{15.7 }%DIFDELCMD < \\
 %DIFDELCMD < %%%
-\DIFdelFL{Lane Marking Post-Processing }\DIFdelendFL (\DIFdelbeginFL \textit{\DIFdelFL{LinesPost}}%DIFAUXCMD
+\DIFdelFL{Lane Marking Post-Processing (}\textit{\DIFdelFL{LinesPost}}%DIFAUXCMD
 \DIFdelFL{) }%DIFDELCMD < & %%%
 \DIFdelFL{9.2 }%DIFDELCMD < \\
 %DIFDELCMD < %%%
-\DIFdelFL{Drivable Area Post-Processing (}\textit{\DIFdelFL{DrivablePost}}%DIFAUXCMD
-\DIFdelendFL \DIFaddbeginFL \DIFaddFL{$N = 395$ frames}\DIFaddendFL )\DIFdelbeginFL %DIFDELCMD < & %%%
+\DIFdelFL{Drivable Area Post-Processing }\DIFdelendFL (\DIFdelbeginFL \textit{\DIFdelFL{DrivablePost}}%DIFAUXCMD
+\DIFdelendFL \DIFaddbeginFL \DIFaddFL{$N = 21{,}744$ frames across 90 }\texttt{\DIFaddFL{yolop\_sac}} \DIFaddFL{runs}\DIFaddendFL )\DIFdelbeginFL %DIFDELCMD < & %%%
 \DIFdelFL{8.9 }%DIFDELCMD < \\
 %DIFDELCMD < %%%
 \DIFdelFL{Centerlane \& Boundary Coordinate Extraction }%DIFDELCMD < & %%%
@@ -1179,14 +1179,14 @@ breakdown of the average processing times across the different pipeline stages i
 \toprule
 \textbf{Pipeline Component} & \textbf{Mean (ms)} & \textbf{Median (ms)} & \textbf{P95 (ms)} & \textbf{P99 (ms)} \\
 \midrule
-Multi-Task YOLOP Inference & 14.21 & 13.65 & 17.63 & 25.11 \\
-Lane Marking Post-Processing (\textit{LinesPost}) & 8.03 & 7.79 & 10.51 & 11.21 \\
-Drivable Area Post-Processing (\textit{DrivablePost}) & 7.32 & 7.12 & 9.04 & 9.66 \\
-Centerlane \& Boundary Coordinate Extraction & 15.41 & 15.38 & 18.61 & 20.43 \\
-SAC Policy Inference & 0.98 & 0.93 & 1.30 & 1.67 \\
-ROS Communication \& State Normalization & 0.69 & 0.66 & 0.88 & 1.01 \\
+Multi-Task YOLOP Inference & 14.41 & 13.98 & 18.22 & 21.49 \\
+Lane Marking Post-Processing (\textit{LinesPost}) & 2.26 & 1.73 & 5.70 & 7.84 \\
+Drivable Area Post-Processing (\textit{DrivablePost}) & 1.53 & 1.23 & 3.28 & 6.35 \\
+Centerlane \& Boundary Coordinate Extraction & 32.10 & 32.30 & 46.77 & 53.74 \\
+SAC Policy Inference & 2.70 & 1.79 & 7.28 & 10.41 \\
+ROS Communication \& State Normalization & 0.98 & 0.85 & 1.60 & 3.19 \\
 \midrule
-\textbf{Total Perception-Action Latency} & \textbf{46.82} & \textbf{46.31} & \textbf{54.38} & \textbf{57.00} \\
+\textbf{Total Perception-Action Latency} & \textbf{53.98} & \textbf{53.73} & \textbf{70.53} & \textbf{78.95} \\
 \bottomrule
 \end{tabularx}
 }
@@ -1196,20 +1196,22 @@ The benchmark results demonstrate that the entire perception-to-action cycle tak
 \textbf{\DIFdelbegin \DIFdel{\mbox{%DIFAUXCMD
 \SI{88.0}{ms}}\hspace{0pt}%DIFAUXCMD
 }\DIFdelend \DIFaddbegin \DIFadd{\mbox{%DIFAUXCMD
-\SI{46.82}{ms}}\hspace{0pt}%DIFAUXCMD
+\SI{53.98}{ms}}\hspace{0pt}%DIFAUXCMD
 }\DIFaddend } per frame \DIFdelbegin \DIFdel{. Since our }\DIFdelend \DIFaddbegin \DIFadd{(median \mbox{%DIFAUXCMD
-\SI{46.31}{ms}}\hspace{0pt}%DIFAUXCMD
+\SI{53.73}{ms}}\hspace{0pt}%DIFAUXCMD
 ). Since the }\DIFaddend control loop operates at \DIFdelbegin \DIFdel{a frequency of }\DIFdelend \SI{10}{FPS} with a fixed
 time-step $\Delta t = \SI{100}{ms}$, \DIFdelbegin \DIFdel{this total processing latency fits }\DIFdelend \DIFaddbegin \DIFadd{the processing latency remains }\DIFaddend comfortably within the \DIFdelbegin \DIFdel{real-time computational step budget. This ensures that the agent can execute }\DIFdelend \DIFaddbegin \DIFadd{\mbox{%DIFAUXCMD
 \SI{100}{ms} }\hspace{0pt}%DIFAUXCMD
 frame interval
 across all measured percentiles, including the 95th (\mbox{%DIFAUXCMD
-\SI{54.38}{ms}}\hspace{0pt}%DIFAUXCMD
+\SI{70.53}{ms}}\hspace{0pt}%DIFAUXCMD
 ) and 99th (\mbox{%DIFAUXCMD
-\SI{57.00}{ms}}\hspace{0pt}%DIFAUXCMD
-), with zero
-deadline overruns observed. Overall, these results confirm that the pipeline executes }\DIFaddend continuous control actions \DIFdelbegin \DIFdel{dynamically without incurring }\DIFdelend \DIFaddbegin \DIFadd{in real
-time with substantial headroom and minimal risk of }\DIFaddend control lag or sensor desynchronization.
+\SI{78.95}{ms}}\hspace{0pt}%DIFAUXCMD
+). These results
+confirm that the pipeline executes }\DIFaddend continuous control actions \DIFdelbegin \DIFdel{dynamically without incurring }\DIFdelend \DIFaddbegin \DIFadd{in real time at \mbox{%DIFAUXCMD
+\SI{10}{Hz} }\hspace{0pt}%DIFAUXCMD
+on the tested workstation with
+substantial headroom and minimal risk of }\DIFaddend control lag or sensor desynchronization.
 
 \section{Results and Discussion}
 
@@ -1617,7 +1619,7 @@ runs}\DIFaddend .
 
 \DIFaddbegin \begin{table}[htbp]
 \centering
-\caption{\DIFaddFL{Survivor Bias in Phase~1: All-Episode vs.\ Completed-Only Deviation (\si{cm}, $N = 24$).}}
+\caption{\DIFaddFL{Survivor Bias in Phase~1: All-Episode vs.\ Completed-Only Deviation ($N = 24$).}}
 \label{tab:survivor_bias}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -1715,7 +1717,7 @@ across all episodes and \mbox{%DIFAUXCMD
 on completed runs vs.\ \mbox{%DIFAUXCMD
 \SI{7.4}{cm} }\hspace{0pt}%DIFAUXCMD
 for SAC }\DIFaddend in Town02). This is explained and
-    justified by the 95th and 99th percentile metrics (P95, P99). While PPO tracks perfectly on straightforward road
+    justified by the 95th and 99th percentile metrics (P95, P99). While PPO tracks \DIFdelbegin \DIFdel{perfectly }\DIFdelend \DIFaddbegin \DIFadd{very tightly }\DIFaddend on straightforward road
     profiles, it suffers from heavy tracking overshoot and high-magnitude tracking outliers in curved segments,
     pushing its P99 deviation to \DIFdelbegin \DIFdel{a massive \mbox{%DIFAUXCMD
 \SI{1.085}{\meter} }\hspace{0pt}%DIFAUXCMD
@@ -1773,7 +1775,6 @@ on completed runs) }\DIFaddend compared to
     \caption{Speed over distance lineplot for Town 10HD clockwise.}
     \label{fig:Town10HDcwspeedsbywaypointlineplot}
 \end{figure}
-
 \DIFaddbegin \subsubsection{\DIFadd{Control Smoothness and Speed-Matched Precision}}
 \label{sec:smoothness_speed_matched}
 
@@ -1796,31 +1797,29 @@ to
 \label{tab:smoothness_speed_matched}
 \scriptsize
 \setlength{\tabcolsep}{2pt}
-{\color{red}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
 \toprule
 \multicolumn{5}{@{}l@{}}{\textbf{(a) Control Smoothness Metrics}} \\
 \midrule
-\textbf{Controller} & \stk{\textbf{RMS Steer}}{\textbf{Rate}} & \stk{\textbf{Mean $|\Delta\text{steer}|/\Delta t$}}{\textbf{(\si{s^{-1}})}} & \stk{\textbf{RMS Throttle}}{\textbf{Rate}} & \stk{\textbf{RMS Brake}}{\textbf{Rate}} \\
+\textbf{\DIFaddFL{Controller}} & \textbf{\DIFaddFL{RMS Steer Rate}} & \textbf{\DIFaddFL{Mean $|\Delta\text{steer}|/\Delta t$ (\si{s^{-1}})}} & \textbf{\DIFaddFL{RMS Throttle Rate}} & \textbf{\DIFaddFL{RMS Brake Rate}} \\
 \midrule
-DDPG & 0.1007$\pm$0.0977 & 0.8804$\pm$1.2870 & 0.1948$\pm$0.1019 & 0.1234$\pm$0.0686 \\
-PPO  & 0.0431$\pm$0.0328 & 0.3982$\pm$0.2937 & 0.0690$\pm$0.0363 & 0.0508$\pm$0.0234 \\
-SAC  & 0.0259$\pm$0.0126 & 0.2475$\pm$0.0932 & \textbf{0.0563$\pm$0.0296} & \textbf{0.0307$\pm$0.0137} \\
-TD3  & 0.0405$\pm$0.0304 & 0.3189$\pm$0.1949 & 0.1449$\pm$0.0641 & 0.0833$\pm$0.0500 \\
-PID  & \textbf{0.0251$\pm$0.0090} & \textbf{0.1774$\pm$0.0546} & 0.0907$\pm$0.0198 & 0.0794$\pm$0.0146 \\
+\DIFaddFL{DDPG }& \DIFaddFL{0.1007$\pm$0.0977 }& \DIFaddFL{0.8804$\pm$1.2870 }& \DIFaddFL{0.1948$\pm$0.1019 }& \DIFaddFL{0.1234$\pm$0.0686 }\\
+\DIFaddFL{PPO  }& \DIFaddFL{0.0431$\pm$0.0328 }& \DIFaddFL{0.3982$\pm$0.2937 }& \DIFaddFL{0.0690$\pm$0.0363 }& \DIFaddFL{0.0508$\pm$0.0234 }\\
+\DIFaddFL{SAC  }& \DIFaddFL{0.0259$\pm$0.0126 }& \DIFaddFL{0.2475$\pm$0.0932 }& \textbf{\DIFaddFL{0.0563$\pm$0.0296}} & \textbf{\DIFaddFL{0.0307$\pm$0.0137}} \\
+\DIFaddFL{TD3  }& \DIFaddFL{0.0405$\pm$0.0304 }& \DIFaddFL{0.3189$\pm$0.1949 }& \DIFaddFL{0.1449$\pm$0.0641 }& \DIFaddFL{0.0833$\pm$0.0500 }\\
+\DIFaddFL{PID  }& \textbf{\DIFaddFL{0.0251$\pm$0.0090}} & \textbf{\DIFaddFL{0.1774$\pm$0.0546}} & \DIFaddFL{0.0907$\pm$0.0198 }& \DIFaddFL{0.0794$\pm$0.0146 }\\
 \midrule
 \multicolumn{5}{@{}l@{}}{\textbf{(b) Speed-Matched Mean Lateral Deviation (\si{\meter}) across Speed Bins (\si{km/h})}} \\
 \midrule
-\textbf{Controller} & \textbf{$[10\text{--}30)$} & \textbf{$[30\text{--}50)$} & \textbf{$[50\text{--}70)$} & \textbf{$[70\text{--}90]$} \\
+\textbf{\DIFaddFL{Controller}} & \textbf{\DIFaddFL{$[10\text{--}30)$}} & \textbf{\DIFaddFL{$[30\text{--}50)$}} & \textbf{\DIFaddFL{$[50\text{--}70)$}} & \textbf{\DIFaddFL{$[70\text{--}90]$}} \\
 \midrule
-DDPG & 0.096$\pm$0.347 & 0.111$\pm$0.210 & 0.077$\pm$0.100 & 0.046$\pm$0.046 \\
-PPO  & \textbf{0.062$\pm$0.230} & \textbf{0.094$\pm$0.152} & 0.064$\pm$0.054 & 0.040$\pm$0.031 \\
-SAC  & 0.069$\pm$0.086 & 0.101$\pm$0.111 & 0.069$\pm$0.063 & 0.040$\pm$0.025 \\
-TD3  & 0.091$\pm$0.341 & 0.101$\pm$0.269 & 0.090$\pm$0.080 & 0.061$\pm$0.052 \\
-PID  & 0.078$\pm$0.112 & 0.112$\pm$0.123 & \textbf{0.040$\pm$0.042} & \textbf{0.038$\pm$0.040} \\
+\DIFaddFL{DDPG }& \DIFaddFL{0.096$\pm$0.347 }& \DIFaddFL{0.111$\pm$0.210 }& \DIFaddFL{0.077$\pm$0.100 }& \DIFaddFL{0.046$\pm$0.046 }\\
+\DIFaddFL{PPO  }& \textbf{\DIFaddFL{0.062$\pm$0.230}} & \textbf{\DIFaddFL{0.094$\pm$0.152}} & \DIFaddFL{0.064$\pm$0.054 }& \DIFaddFL{0.040$\pm$0.031 }\\
+\DIFaddFL{SAC  }& \DIFaddFL{0.069$\pm$0.086 }& \DIFaddFL{0.101$\pm$0.111 }& \DIFaddFL{0.069$\pm$0.063 }& \DIFaddFL{0.040$\pm$0.025 }\\
+\DIFaddFL{TD3  }& \DIFaddFL{0.091$\pm$0.341 }& \DIFaddFL{0.101$\pm$0.269 }& \DIFaddFL{0.090$\pm$0.080 }& \DIFaddFL{0.061$\pm$0.052 }\\
+\DIFaddFL{PID  }& \DIFaddFL{0.078$\pm$0.112 }& \DIFaddFL{0.112$\pm$0.123 }& \textbf{\DIFaddFL{0.040$\pm$0.042}} & \textbf{\DIFaddFL{0.038$\pm$0.040}} \\
 \bottomrule
 \end{tabular*}
-}
 \end{table}
 
 \DIFadd{Across all 360 Phase~1 runs, SAC achieves the smoothest overall actuation among the DRL policies,
@@ -1832,23 +1831,24 @@ geometric lookahead, but exhibits noticeably rougher longitudinal actuation ($0.
 rates).
 }
 
-\DIFadd{Across the four speed bins, SAC consistently delivers the tightest variance in both cornering and
-high-speed straightaways. In the lower and intermediate speed brackets ($[10\text{--}30)$ and $[30\text{--}50)\text{
-km/h}$), where sharp turns and curve transitions occur, PPO attains slightly lower mean errors ($0.062\text{ m}$ and
-$0.094\text{ m}$), but SAC achieves the lowest standard deviation of any controller ($0.086\text{ m}$ and $0.111\text{
-m}$, compared to $0.230\text{ m}$ and $0.152\text{ m}$ for PPO and over $0.34\text{ m}$ for DDPG and TD3 in
-$[10\text{--}30)\text{ km/h}$), avoiding the curve-overshoot outliers that reduce PPO's Town02 strict success to
-$50.0\%$. At highway cruising speeds ($[70\text{--}90]\text{ km/h}$), SAC holds lateral error to $0.040 \pm
-0.025\text{ m}$, matching PPO ($0.040\text{ m}$) and nearly matching PID ($0.038\text{ m}$) while recording the lowest
-standard deviation of all five controllers, and outperforming both DDPG ($0.046\text{ m}$) and TD3 ($0.061\text{ m}$).
-Although Pure Pursuit-PID achieves the lowest mean error in $[50\text{--}70)$ and $[70\text{--}90]\text{ km/h}$, it
-spends far fewer steps in those brackets ($7{,}007$ vs.\ SAC's $48{,}036$ in $[50\text{--}70)\text{ km/h}$, and
-$5{,}044$ vs.\ SAC's $87{,}730$ in $[70\text{--}90]\text{ km/h}$), reflecting its more conservative speed profile on
-curved routes. SAC therefore sustains high speeds on straights and maintains tight, low-variance centering at
-equal speeds, slowing down only when approaching sharp curves.
+\DIFadd{When breaking down lateral tracking error by speed, a few clear behavioral patterns emerge:
 }
 
-\DIFaddend \subsection{Variety Contribution}
+\begin{itemize}
+    \item \textbf{\DIFadd{Handling tight corners and low speeds ($[10\text{--}30)$ and $[30\text{--}50)\text{ km/h}$):}} \DIFadd{In these tricky zones where sharp turns happen, PPO squeezes out a slightly lower mean error. But look closely at the standard deviation: SAC is far more stable ($0.086\text{ m}$ and $0.111\text{ m}$, compared to PPO's $0.230\text{ m}$ and over $0.34\text{ m}$ for DDPG and TD3). That massive drop in variance is precisely what saves SAC from the wild curve-overshoots that tank PPO's Town02 success rate down to $50.0\%$.
+    }
+
+    \item \textbf{\DIFadd{Cruising on the highway ($[70\text{--}90]\text{ km/h}$):}} \DIFadd{Once the car opens up on straights, SAC holds its line tightly at $0.040 \pm 0.025\text{ m}$, matching PPO and nearly matching PID while posting the tightest consistency across all five controllers.
+    }
+
+    \item \textbf{\DIFadd{Why PID's mid-range numbers look deceiving ($[50\text{--}70)\text{ km/h}$):}} \DIFadd{At first glance, PID looks like the winner for mean error in the mid-to-high speed brackets. However, a closer look at the data shows it spent a tiny fraction of the time there ($7{,}007$ steps for PID versus $48{,}036$ for SAC). PID simply crawls through curves more cautiously rather than actively mastering them at speed.
+}\end{itemize}
+
+\DIFadd{In short: SAC drives fast on straight roads, keeps the steering steady and smooth, 
+and stays tightly centered so it only slows down when it hits a really sharp turn
+}\DIFaddend 
+
+\subsection{Variety Contribution}
 \label{sec:ablation_study}
 
 To evaluate how training-set variety contributes to overall performance, \DIFdelbegin \DIFdel{we benchmark }\DIFdelend \DIFaddbegin \DIFadd{the ablation study benchmarks }\DIFaddend the individual contribution of
@@ -1869,33 +1869,42 @@ quantifies }\DIFaddend its relative importance to overall control safety and gen
     (between \SI{0}{km/h} and \SI{90}{km/h}).
 \end{itemize}
 
-\DIFaddbegin \paragraph{\DIFadd{Factor Interactions and Ablation Scope}}
-\DIFadd{Because the ablation follows a one-factor-at-a-time (leave-one-out) design across $N=10$ evaluation runs
-per configuration, it measures the individual effect of removing one component at a time rather than multi-factor
-interactions. In practice, track geometry and starting-state diversity work together: for example, }\textit{\DIFadd{Initial
-Position Variety (A)}} \DIFadd{and }\textit{\DIFadd{Abrupt Curve Exposure (D)}} \DIFadd{reinforce each other whenever an episode starts near or
-inside a sharp $90^\circ$ corner, generating recovery states that neither factor produces independently. Similarly,
-}\textit{\DIFadd{Turn Balance (B)}} \DIFadd{interacts with complex loop topologies (}\textit{\DIFadd{Feature C}}\DIFadd{) by preventing directional steering
-bias during sustained curvature. Evaluating a full $2^5$ factorial grid across multiple seeds remains computationally
-prohibitive in synchronous CARLA simulation, so multi-factor interaction analysis is left to future work.
+\DIFdelbegin \DIFdel{To evaluate the relative importance of each feature, we executed five separate, ablated training setups, where exactly one variable is removed at a time:
+}%DIFDELCMD < \begin{itemize}
+\begin{itemize}%DIFAUXCMD
+%DIFDELCMD <     \item %%%
+\item %DIFAUXCMD
+\textit{\DIFdel{Training Setup 1 (Ablated A)}}%DIFAUXCMD
+\DIFdel{: Active variables = }\textbf{\DIFdel{\{B, C, D, E\}}} %DIFAUXCMD
+\DIFdel{(Initial Position Variety is removed).
+    }%DIFDELCMD < \item %%%
+\item %DIFAUXCMD
+\textit{\DIFdel{Training Setup 2 (Ablated B)}}%DIFAUXCMD
+\DIFdel{: Active variables = }\textbf{\DIFdel{\{A, C, D, E\}}} %DIFAUXCMD
+\DIFdel{(Turn Balance is removed).
+    }%DIFDELCMD < \item %%%
+\item %DIFAUXCMD
+\textit{\DIFdel{Training Setup 3 (Ablated C)}}%DIFAUXCMD
+\DIFdel{: Active variables = }\textbf{\DIFdel{\{A, B, D, E\}}} %DIFAUXCMD
+\DIFdel{(Complex Town Geometries is removed).
+    }%DIFDELCMD < \item %%%
+\item %DIFAUXCMD
+\textit{\DIFdel{Training Setup 4 (Ablated D)}}%DIFAUXCMD
+\DIFdel{: Active variables = }\textbf{\DIFdel{\{A, B, C, E\}}} %DIFAUXCMD
+\DIFdel{(Abrupt Curve Exposure is removed).
+    }%DIFDELCMD < \item %%%
+\item %DIFAUXCMD
+\textit{\DIFdel{Training Setup 5 (Ablated E)}}%DIFAUXCMD
+\DIFdel{: Active variables = }\textbf{\DIFdel{\{A, B, C, D\}}} %DIFAUXCMD
+\DIFdel{(Initial Speed Randomization is removed) .
 }
+\end{itemize}%DIFAUXCMD
+%DIFDELCMD < \end{itemize}
+%DIFDELCMD < 
 
-\DIFaddend To evaluate the relative importance of each feature, \DIFdelbegin \DIFdel{we executed five separate , }\DIFdelend \DIFaddbegin \DIFadd{five separate }\DIFaddend ablated training setups \DIFdelbegin \DIFdel{, where }\DIFdelend \DIFaddbegin \DIFadd{were executed, removing }\DIFaddend exactly
-one variable \DIFdelbegin \DIFdel{is removed }\DIFdelend at a time:
-\begin{itemize}
-    \item \textit{Training Setup 1 (Ablated A)}: Active variables = \textbf{\{B, C, D, E\}} (Initial Position Variety is
-    removed).
-    \item \textit{Training Setup 2 (Ablated B)}: Active variables = \textbf{\{A, C, D, E\}} (Turn Balance is removed).
-    \item \textit{Training Setup 3 (Ablated C)}: Active variables = \textbf{\{A, B, D, E\}} (Complex Town Geometries is
-    removed).
-    \item \textit{Training Setup 4 (Ablated D)}: Active variables = \textbf{\{A, B, C, E\}} (Abrupt Curve Exposure is
-    removed).
-    \item \textit{Training Setup 5 (Ablated E)}: Active variables = \textbf{\{A, B, C, D\}} (Initial Speed Randomization
-    is removed).
-\end{itemize}
-
-The quantitative comparative results of these training setups across the three evaluation towns are presented in Table
-\ref{tab:ablation_benchmark_results}.
+%DIFDELCMD < %%%
+\DIFdel{The quantitative comparative results of these training setups }\DIFdelend \DIFaddbegin \DIFadd{Five leave-one-out configurations (}\textit{\DIFadd{Setup~1}} \DIFadd{through }\textit{\DIFadd{Setup~5}}\DIFadd{) omit features A through E, respectively;
+Table~\ref{tab:ablation_benchmark_results} reports their quantitative results }\DIFaddend across the three \DIFdelbegin \DIFdel{evaluation townsare presented in Table \ref{tab:ablation_benchmark_results}}\DIFdelend \DIFaddbegin \DIFadd{unseen towns}\DIFaddend .
 
 \begin{table}[htbp]
 \centering
@@ -2187,8 +2196,10 @@ capable of handling similar continuous high-curvature loops during inference.
 
 \subsubsection{Abrupt Curve Exposure (D)}
 Removing the inclusion of the town with sharp curves (Training Setup 4, which excluded Town01's sharp 90-degree curves)
-significantly hampered the agent's ability to cope with abrupt, sharp 90-degree turns found in Town02 (\DIFdelbegin \DIFdel{success rate dropped to 22.2}\DIFdelend \DIFaddbegin \DIFadd{route
-completion dropped to 20.0}\DIFaddend \% in Town02). Furthermore, this ablation led to failures in facing a short sequence of
+\DIFdelbegin \DIFdel{significantly hampered }\DIFdelend \DIFaddbegin \DIFadd{caused, alongside Initial Position Variety (A), one of the two most severe degradations, significantly hampering
+}\DIFaddend the agent's ability to cope with abrupt, sharp 90-degree turns found in Town02 (\DIFdelbegin \DIFdel{success rate dropped to
+22.2\% in }\DIFdelend \DIFaddbegin \DIFadd{route completion dropped to
+20.0\% in both }\DIFaddend Town02 \DIFaddbegin \DIFadd{and Town06}\DIFaddend ). Furthermore, this ablation led to failures in facing a short sequence of
 sharp curves encountered in some executions within Town06, demonstrating that exposure to 90-degree grids is highly
 necessary to prevent catastrophic steering failures during rapid transition maneuvers.
 
@@ -2200,7 +2211,18 @@ encountered during training, this ablated agent slightly underperformed relative
 while speed randomization aids generalization across the speed domain, the policy learned to manage speed effectively
 even when starting from rest.
 
-\begin{figure}[htbp]
+\DIFaddbegin \paragraph{\DIFadd{Factor Interactions and Ablation Scope}}
+\DIFadd{Because this leave-one-out design evaluates $N=10$ runs per single-factor removal, it isolates main
+effects rather than multi-factor interactions. In practice, track geometry and starting-state diversity work together:
+for example, }\textit{\DIFadd{Initial Position Variety (A)}} \DIFadd{and }\textit{\DIFadd{Abrupt Curve Exposure (D)}} \DIFadd{reinforce each other whenever
+an episode starts near or inside a sharp $90^\circ$ corner, generating recovery states that neither factor produces
+independently. Similarly, }\textit{\DIFadd{Turn Balance (B)}} \DIFadd{interacts with complex loop topologies (}\textit{\DIFadd{Feature C}}\DIFadd{) by
+preventing directional steering bias during sustained curvature. Evaluating a full $2^5$ factorial grid across multiple
+seeds remains computationally prohibitive in synchronous CARLA simulation, so multi-factor interaction analysis is left
+to future work.
+}
+
+\DIFaddend \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.9\textwidth]{figures/ablation_lane_invasions_boxplot_refined.png}
     \caption{Boxplots of lane invasions for the ablation study experiments.}
@@ -2240,7 +2262,7 @@ of perception noise.
 
 \DIFaddend \begin{table}[htbp]
 \centering
-\caption{Performance Comparison: Ideal \DIFdelbeginFL \DIFdelFL{Ground-Truth }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{Perception }\DIFaddendFL (\DIFdelbeginFL \DIFdelFL{gt\_sac}\DIFdelendFL \DIFaddbeginFL \texttt{\DIFaddFL{gt\_sac}}\DIFaddFL{, }\texttt{\DIFaddFL{gt\_pid}}\DIFaddendFL ) vs.\DIFdelbeginFL \DIFdelFL{Vision-Based }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{\ Estimated }\DIFaddendFL Perception (\DIFdelbeginFL \DIFdelFL{yolop\_sac}\DIFdelendFL \DIFaddbeginFL \texttt{\DIFaddFL{yolop\_sac}}\DIFaddFL{, }\texttt{\DIFaddFL{yolop\_pid}}\DIFaddFL{) ($\text{Mean} \pm \text{SD}$ over $N = 30$ episodes per town}\DIFaddendFL )\DIFaddbeginFL \DIFaddFL{.}\DIFaddendFL }
+\caption{Performance Comparison: Ideal \DIFdelbeginFL \DIFdelFL{Ground-Truth }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{Perception }\DIFaddendFL (\DIFdelbeginFL \DIFdelFL{gt\_sac}\DIFdelendFL \DIFaddbeginFL \texttt{\DIFaddFL{gt\_sac}}\DIFaddFL{, }\texttt{\DIFaddFL{gt\_pid}}\DIFaddendFL ) vs.\DIFdelbeginFL \DIFdelFL{Vision-Based }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{\ Estimated }\DIFaddendFL Perception (\DIFdelbeginFL \DIFdelFL{yolop\_sac}\DIFdelendFL \DIFaddbeginFL \texttt{\DIFaddFL{yolop\_sac}}\DIFaddFL{, }\texttt{\DIFaddFL{yolop\_pid}}\DIFaddendFL ) \DIFaddbeginFL \DIFaddFL{($\text{Mean} \pm \text{SD}$ over $N = 30$ episodes per town).}\DIFaddendFL }
 \label{tab:perception_comparison}
 \DIFdelbeginFL %DIFDELCMD < \footnotesize
 %DIFDELCMD < \setlength{\tabcolsep}{4.5pt}
@@ -2418,11 +2440,12 @@ The empirical findings confirm that the vision-based closed-loop controller succ
 environments. The \DIFdelbegin \DIFdel{yolop\_sac agent achieved an outstanding }\DIFdelend \DIFaddbegin \texttt{\DIFadd{yolop\_sac}} \DIFadd{agent achieved 100.0\% route completion (90/90) with zero collisions and }\DIFaddend 97.8\% \DIFdelbegin \DIFdel{success rate }\DIFdelend \DIFaddbegin \DIFadd{strict
 success (88/90) }\DIFaddend across all 90 runs\DIFdelbegin \DIFdel{, with an incredibly safe record: exactly }\DIFdelend \DIFaddbegin \DIFadd{: }\DIFaddend 100.0\% \DIFaddbegin \DIFadd{strict }\DIFaddend success in Town02 and Town10HD, and \DIFaddbegin \DIFadd{100.0\% route
 completion with }\DIFaddend 93.3\% \DIFdelbegin \DIFdel{success in the highly complex, }\DIFdelend \DIFaddbegin \DIFadd{strict success (28/30) in the }\DIFaddend unseen Town06 turnaround loop environment. Across all evaluation cities, the agent \DIFdelbegin \DIFdel{averaged only 0.022 }\DIFdelend \DIFaddbegin \DIFadd{recorded 0.00 }\DIFaddend collisions and only \DIFdelbegin \DIFdel{0.100 }\DIFdelend \DIFaddbegin \DIFadd{0.044 }\DIFaddend lane invasions per
-episode \DIFaddbegin \DIFadd{(0.13 $\pm$ 0.57 in Town06)}\DIFaddend , representing near-perfect closed-loop control under realistic perception noise.
+episode \DIFdelbegin \DIFdel{, representing near-perfect }\DIFdelend \DIFaddbegin \DIFadd{(0.13 $\pm$ 0.57 in Town06), representing collision-free }\DIFaddend closed-loop control \DIFaddbegin \DIFadd{with minimal lane departures }\DIFaddend under realistic perception noise.
 
 However, the transition from perfect state information to realistic vision-only perception introduces a clear trade-off
 between \DIFdelbegin \DIFdel{speed }\DIFdelend \DIFaddbegin \DIFadd{peak velocity }\DIFaddend and control stability. When evaluating speed, the yolop\_sac agent \DIFdelbegin \DIFdel{behaves }\DIFdelend \DIFaddbegin \DIFadd{caps its peak
-straightaway velocity much }\DIFaddend more conservatively than the ideal gt\_sac baseline \DIFdelbegin \DIFdel{, representing a minor reduction in velocity across the evaluated environments.This speed reduction }\DIFdelend \DIFaddbegin \DIFadd{(\mbox{%DIFAUXCMD
+straightaway velocity much }\DIFaddend more conservatively than the ideal gt\_sac baseline \DIFdelbegin \DIFdel{, representing a minor reduction in velocity across the evaluated environments.
+This speed reduction }\DIFdelend \DIFaddbegin \DIFadd{(\mbox{%DIFAUXCMD
 \SI{43.44}{km/h}}\hspace{0pt}%DIFAUXCMD
 --\mbox{%DIFAUXCMD
 \SI{45.29}{km/h} }\hspace{0pt}%DIFAUXCMD
@@ -2446,19 +2469,24 @@ vs.\ \mbox{%DIFAUXCMD
 vs.\
 \mbox{%DIFAUXCMD
 \SI{45.21}{km/h}}\hspace{0pt}%DIFAUXCMD
-). Because ground-truth centerlines extend cleanly to the far lookahead horizon without dropout, the
-far-zone curvature term ($v_{\text{far}}$ in Eq.~}\eqref{eq:v_goal}\DIFadd{) detects upcoming sharp bends earlier and initiates
-prolonged pre-curve deceleration well before the apex, lowering the time-weighted average speed while preserving
-100.0\% zero-invasion safety. Conversely, YOLOP's shorter effective detection horizon delays braking until closer to the
-bend, while frame-to-frame mask jitter on straights caps its peak speed around \mbox{%DIFAUXCMD
-\SI{45.29}{km/h}}\hspace{0pt}%DIFAUXCMD
-.
+), accompanied by substantial run-to-run speed variance ($\pm\SI{13.0}{km/h}$ vs.\ $\pm\SI{1.4}{km/h}$
+for yolop\_sac). Because gt\_pid consumes the exact same ground-truth waypoints and $v_{\text{goal}}$ yet averages
+\mbox{%DIFAUXCMD
+\SI{42.0}{km/h}}\hspace{0pt}%DIFAUXCMD
+, this difference reflects gt\_sac's learned policy-level braking behavior: accelerating to high
+straightaway peaks (\mbox{%DIFAUXCMD
+\SI{83.9}{km/h}}\hspace{0pt}%DIFAUXCMD
+) and decelerating sharply ahead of dense bends while preserving 100.0\%
+zero-invasion safety, whereas yolop\_sac cruises more steadily across the route while capping its peak speed around
+\mbox{%DIFAUXCMD
+\SI{45.3}{km/h} }\hspace{0pt}%DIFAUXCMD
+to absorb frame-to-frame mask jitter.
 This peak-speed moderation }\DIFaddend is driven by two key environmental and control factors:
 \begin{enumerate}
-    \item \textbf{Curvature and Foresight Constraints:} In simpler environments like Town10HD, even though the layout
-    consists of straights and gentle curves, the curves are visualized by the front-facing camera early. This visual
-    information triggers the agent's safe curvature deceleration reward component sooner, leading to \DIFdelbegin \DIFdel{lower }\DIFdelend \DIFaddbegin \DIFadd{smoother }\DIFaddend speed
-    profiles.
+    \item \textbf{Curvature and \DIFdelbegin \DIFdel{Foresight Constraints}\DIFdelend \DIFaddbegin \DIFadd{Lookahead Dynamics}\DIFaddend :} \DIFdelbegin \DIFdel{In simpler environments like Town10HD, even though the layout consists of straights and gentle curves, the curves are visualized by the front-facing camera early. This visual information triggers the agent's safe curvature deceleration reward component sooner, leading to lower speed profiles}\DIFdelend \DIFaddbegin \DIFadd{On dense-curve layouts such as Town02, clean far-horizon
+    waypoints allow }\texttt{\DIFadd{gt\_sac}} \DIFadd{to accelerate aggressively on straights before applying prolonged braking into
+    upcoming sharp bends, whereas }\texttt{\DIFadd{yolop\_sac}} \DIFadd{operates with a noisier effective lookahead and adopts a
+    steadier, lower-peak speed profile across both straights and turns}\DIFaddend .
     \item \textbf{Perception-Noise Dampening:} The agent was trained using realistic YOLOP perception, exposing it to
     momentary frame-level noise caused by sharp tree shadows, varying asphalt textures, and lighting transitions.
     Because these visual perturbations momentarily disturb the post-processed lane centerlane point calculations, the
@@ -2471,8 +2499,8 @@ This peak-speed moderation }\DIFaddend is driven by two key environmental and co
 \SI{19.10}{km/h} }\hspace{0pt}%DIFAUXCMD
 on more complex circuits like }\DIFdelend \DIFaddbegin \DIFadd{averaging \mbox{%DIFAUXCMD
 \SI{24.13}{km/h} }\hspace{0pt}%DIFAUXCMD
-on the more complex
-    }\DIFaddend Town06 \DIFaddbegin \DIFadd{circuit}\DIFaddend ), the agent ensures that sudden, transient steering fluctuations caused by noisy coordinates do not
+on the
+    }\DIFaddend Town06 \DIFaddbegin \DIFadd{turnaround circuit}\DIFaddend ), the agent ensures that sudden, transient steering fluctuations caused by noisy coordinates do not
     result in catastrophic, unrecoverable lateral deviations or lane departures.
 \end{enumerate}
 
@@ -2515,11 +2543,11 @@ globally, well within standard highway lanes) }\DIFdelend \DIFaddbegin \DIFadd{)
 , and \mbox{%DIFAUXCMD
 \SI{11.4}{cm}}\hspace{0pt}%DIFAUXCMD
 , respectively) while incurring only two localized
-lane-invasion episodes on the complex Town06 turnaround loop}\DIFaddend . This demonstrates
+lane-invasion episodes on the Town06 turnaround loop}\DIFaddend . This demonstrates
 that \DIFdelbegin \DIFdel{our }\DIFdelend \DIFaddbegin \DIFadd{the }\DIFaddend continuous DRL policy effectively acts as a low-pass filter, absorbing and smoothing out high-frequency
 coordinate noise.
 
-Despite these localized perturbations, the trained SAC agent demonstrates remarkable resilience. Because the policy was
+Despite these localized perturbations, the trained SAC agent demonstrates \DIFdelbegin \DIFdel{remarkable }\DIFdelend \DIFaddbegin \DIFadd{strong }\DIFaddend resilience. Because the policy was
 trained on high-variety scenarios, it successfully manages to filter and navigate through transient perception noise.
 The agent achieves \DIFdelbegin \DIFdel{highly successful }\DIFdelend \DIFaddbegin \DIFadd{reliable }\DIFaddend driving, negotiating \DIFdelbegin \DIFdel{complex }\DIFdelend curves smoothly, avoiding \DIFdelbegin \DIFdel{contiguous lane invasions}\DIFdelend \DIFaddbegin \DIFadd{collisions
 entirely}\DIFaddend , and reaching peak velocities of up to \DIFdelbegin \DIFdel{\mbox{%DIFAUXCMD
@@ -2536,8 +2564,8 @@ also reports the tuned Pure Pursuit-PID controller on the same intersection-free
 Under estimated perception, }\texttt{\DIFadd{yolop\_pid}} \DIFadd{degrades substantially: overall route completion falls to 55.6\%
 (50/90) and strict success to 45.6\% (41/90), dropping to 0.0\% strict success in sharp-curve Town02 (3.3\% route
 completion, 1/30; 1.5 collisions/ep.) and falling to 46.7\% strict success in Town06 (70.0\% completion) and 90.0\% in
-Town10HD (93.3\% completion). Because fixed-gain Pure Pursuit tracks a single lookahead target directly without
-moderating its peak velocity (still reaching \mbox{%DIFAUXCMD
+Town10HD (93.3\% completion). Because fixed-gain Pure Pursuit operates on unfiltered single-frame waypoints and tracks a single lookahead target
+directly without moderating its peak velocity (still reaching \mbox{%DIFAUXCMD
 \SI{81.0}{km/h}}\hspace{0pt}%DIFAUXCMD
 --\mbox{%DIFAUXCMD
 \SI{85.6}{km/h}}\hspace{0pt}%DIFAUXCMD
@@ -2550,15 +2578,19 @@ filter transient perception errors, maintaining 100.0\% route completion (90/90)
 \subsection{\DIFadd{Limitations and Scope}}
 \label{sec:limitations}
 
-\DIFadd{Three boundaries frame the scope of these results. First, all closed-loop experiments are performed in
-obstacle-free CARLA simulation without dynamic traffic or physical vehicle tests, deliberately isolating core continuous
-lane-keeping stability from multi-agent collision avoidance. Second, while Town02, Town06, and Town10HD are completely
-unseen during training and checkpoint selection, they evaluate generalization across matching urban and highway road
-archetypes (90-degree grids, turnaround loops, and multi-lane avenues) rather than extreme out-of-distribution rural or
-off-road terrain. Third, a single front-facing camera without map priors or multi-camera BEV fusion cannot
-reliably traverse completely unmarked junctions (such as the crossroads pruned in Phase~2) or severe night and
-heavy-rain occlusions.
-}
+\DIFadd{Three boundaries frame the scope of these results:
+}\begin{itemize}
+    \item \textbf{\DIFadd{Simulation-Only, Obstacle-Free Scope:}} \DIFadd{All closed-loop experiments are performed in
+    obstacle-free CARLA simulation without dynamic traffic or physical vehicle tests, deliberately isolating core
+    continuous lane-keeping stability from multi-agent collision avoidance.
+    }\item \textbf{\DIFadd{Road-Archetype Generalization:}} \DIFadd{While Town02, Town06, and Town10HD are completely
+    unseen during training and checkpoint selection, they evaluate generalization across matching urban and highway road
+    archetypes (90-degree grids, turnaround loops, and multi-lane avenues) rather than extreme out-of-distribution rural
+    or off-road terrain.
+    }\item \textbf{\DIFadd{Single-Camera Perception Limits:}} \DIFadd{A single front-facing camera without map priors or
+    multi-camera BEV fusion cannot reliably traverse completely unmarked junctions (such as the crossroads pruned in
+    Phase~2) or severe night and heavy-rain occlusions.
+}\end{itemize}
 
 \DIFaddend \section{Conclusions}
 \label{sec:conclusions}
@@ -2573,7 +2605,7 @@ camera images isolates and quantifies the specific impact of visual uncertainty 
 The empirical findings \DIFdelbegin \DIFdel{validate both the algorithmic choices and the robustness of the trained policies}\DIFdelend \DIFaddbegin \DIFadd{address the three research questions as follows}\DIFaddend :
 
 \begin{itemize}
-    \item \textbf{Algorithmic Superiority and Stability (RQ1):} \DIFdelbegin \DIFdel{The maximum-entropy SAC algorithm consistently demonstrated the
+    \item \textbf{Algorithmic \DIFdelbegin \DIFdel{Superiority }\DIFdelend \DIFaddbegin \DIFadd{Comparison }\DIFaddend and Stability (RQ1):} \DIFdelbegin \DIFdel{The maximum-entropy SAC algorithm consistently demonstrated the
     most robust and superior performance, completely eliminating collisions and }\DIFdelend \DIFaddbegin \DIFadd{Maximum-entropy SAC consistently outperformed the
     competing DRL algorithms, achieving 100.0\% route completion and 100.0\% strict
     success with zero collisions or }\DIFaddend lane invasions across all \DIFdelbegin \DIFdel{evaluation runs}\DIFdelend \DIFaddbegin \DIFadd{unseen circuits}\DIFaddend . PPO and TD3 \DIFdelbegin \DIFdel{emerged as highly competitive intermediate-tier policies, exhibiting a clear }\DIFdelend \DIFaddbegin \DIFadd{formed an intermediate tier
@@ -2596,7 +2628,7 @@ The empirical findings \DIFdelbegin \DIFdel{validate both the algorithmic choice
     vision-based SAC policy (}\texttt{\DIFadd{yolop\_sac}}\DIFadd{) avoids collisions entirely, maintaining }\DIFaddend 100.0\% \DIFdelbegin \DIFdel{in Town02 and Town10HD, and 93.3\% in }\DIFdelend \DIFaddbegin \DIFadd{route completion
     and 97.8\% strict success across all unseen towns. To absorb transient detection jitter,
     }\texttt{\DIFadd{yolop\_sac}} \DIFadd{conservatively caps its peak straightaway speed while maintaining tight lane centering,
-    incurring only isolated lane invasions on the complex }\DIFaddend Town06 \DIFdelbegin \DIFdel{) under realistic perception constraints. However, as expected,
+    incurring only isolated lane invasions on the }\DIFaddend Town06 \DIFdelbegin \DIFdel{) under realistic perception constraints. However, as expected,
     perception noise has a measurable negative impact on control decisions: 
     }%DIFDELCMD < \begin{itemize}
 \begin{itemize}%DIFAUXCMD

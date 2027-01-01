@@ -26,12 +26,12 @@
 \BOOKMARK [2][]{subsection.4.1}{Algorithms Benchmark}{section.4}% 26
 \BOOKMARK [3][]{subsubsection.4.1.1}{blueControl Smoothness and Speed-Matched Precision}{subsection.4.1}% 27
 \BOOKMARK [2][]{subsection.4.2}{Variety Contribution}{section.4}% 28
-\BOOKMARK [3][]{section*.3}{blueFactor Interactions and Ablation Scope}{subsection.4.2}% 29
-\BOOKMARK [3][]{subsubsection.4.2.1}{Initial Position Variety \(A\)}{subsection.4.2}% 30
-\BOOKMARK [3][]{subsubsection.4.2.2}{Balanced Turn Distribution \(B\)}{subsection.4.2}% 31
-\BOOKMARK [3][]{subsubsection.4.2.3}{Complex Town Geometry Exposure \(C\)}{subsection.4.2}% 32
-\BOOKMARK [3][]{subsubsection.4.2.4}{Abrupt Curve Exposure \(D\)}{subsection.4.2}% 33
-\BOOKMARK [3][]{subsubsection.4.2.5}{Initial Speed Randomization \(E\)}{subsection.4.2}% 34
+\BOOKMARK [3][]{subsubsection.4.2.1}{Initial Position Variety \(A\)}{subsection.4.2}% 29
+\BOOKMARK [3][]{subsubsection.4.2.2}{Balanced Turn Distribution \(B\)}{subsection.4.2}% 30
+\BOOKMARK [3][]{subsubsection.4.2.3}{Complex Town Geometry Exposure \(C\)}{subsection.4.2}% 31
+\BOOKMARK [3][]{subsubsection.4.2.4}{Abrupt Curve Exposure \(D\)}{subsection.4.2}% 32
+\BOOKMARK [3][]{subsubsection.4.2.5}{Initial Speed Randomization \(E\)}{subsection.4.2}% 33
+\BOOKMARK [4][]{section*.3}{blueFactor Interactions and Ablation Scope}{subsubsection.4.2.5}% 34
 \BOOKMARK [2][]{subsection.4.3}{Impact of redDL-based Lane blueEstimated Perception vs. redGround-Truth blueIdeal Perception}{section.4}% 35
 \BOOKMARK [3][]{subsubsection.4.3.1}{Control Stability and Perception-Performance Correlation}{subsection.4.3}% 36
 \BOOKMARK [2][]{subsection.4.4}{blueLimitations and Scope}{section.4}% 37

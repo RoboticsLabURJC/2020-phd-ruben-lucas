@@ -458,13 +458,13 @@ We clarified the exact run counts and denominators ($N = 10$ per configuration p
 
 **Response:**
 
-We optimized the evaluation pipeline and expanded Table 4 (*Computational Execution Time Breakdown of the Perception-Action Pipeline*, formerly Table 3) in Section 3.5 to report Mean, Median, P95, and P99 latencies across $N = 395$ consecutive frames for the complete perception-to-action loop, including SAC policy inference (0.98 ms) and ROS communication and state normalization overhead (0.69 ms). Total average cycle latency dropped from 88.0 ms to 46.82 ms (median: 46.31 ms, P95: 54.38 ms, P99: 57.00 ms). Across all measured percentiles, the loop completes comfortably within the 100 ms control step budget with zero deadline overruns observed.
+We optimized the evaluation pipeline and expanded Table 4 (*Computational Execution Time Breakdown of the Perception-Action Pipeline*, formerly Table 3) in Section 3.5 to report Mean, Median, P95, and P99 latencies across $N = 21{,}744$ post-warmup frames from all 90 Phase 2 `yolop_sac` evaluation runs for the complete perception-to-action loop, including SAC policy inference (2.70 ms) and ROS communication and state normalization overhead (0.98 ms). Total average cycle latency dropped from 88.0 ms to 53.98 ms (median: 53.73 ms, P95: 70.53 ms, P99: 78.95 ms). Across the 21,744 evaluated frames, 99.89% complete comfortably within the 100 ms control step budget, with only 23 isolated frames (0.11%) exceeding 100 ms.
 
 Specifically, we applied three runtime optimizations that leave the segmentation masks, extracted waypoints, and policy outputs mathematically unchanged:
 
 - **Eliminated per-frame GPU cache flushes:** Removed unnecessary per-frame `torch.cuda.empty_cache()` calls inside the control loop to prevent GPU synchronization stalls.
 - **Disabled evaluation-mode debug overhead:** Skipped per-frame debug overlays, intermediate image copies, and non-essential ground-truth error queries during evaluation.
-- **Localized lane-component extraction:** Restricted lane-segment searches to each component's local region rather than repeatedly scanning the full image, cutting coordinate extraction mean latency from 45.9 ms to 15.41 ms (median 15.38 ms, P99 20.43 ms).
+- **Localized lane-component extraction:** Restricted lane-segment searches to each component's local region rather than repeatedly scanning the full image, cutting coordinate extraction mean latency from 45.9 ms to 32.10 ms (median 32.30 ms, P99 53.74 ms).
 
 ---
 
@@ -512,7 +512,7 @@ We revised the Abstract, Section 4.3 (*Impact of Estimated Perception vs. Ideal 
 
 **Response:**
 
-We added explicit episode counts ($N = 24$, $N = 10$, and $N = 30$ per town) and all-episode $\text{Mean} \pm \text{SD}$ metrics to Table 5 (*Algorithms Benchmark*, formerly Table 4), Table 9 (*Ablation Study*, formerly Table 5, reporting `20.0%` route completion over $N = 10$ for Setup 4 in Town02), and Table 10 (*Perception Comparison*, formerly Table 6, with exact episode counts such as $90/90$, $88/90$, $50/90$, and $41/90$ reported in Section 4.3), added Table 7 (*Survivor Bias in Phase 1*) comparing all-episode against completed-only lateral deviations, expanded the Section 3.5 (*Estimated Lane Perception from Camera Image Processing*) discussion of Table 3's CARLA and TuLane segmentation results (formerly Table 2), and expanded Table 4 (formerly Table 3) to report Mean, Median, P95, and P99 latencies across $N = 395$ evaluated frames, alongside a complete explanation of all Phase 2 `gt_sac`, `yolop_sac`, `gt_pid`, and `yolop_pid` metrics in Section 4.3 and Table 10.
+We added explicit episode counts ($N = 24$, $N = 10$, and $N = 30$ per town) and all-episode $\text{Mean} \pm \text{SD}$ metrics to Table 5 (*Algorithms Benchmark*, formerly Table 4), Table 9 (*Ablation Study*, formerly Table 5, reporting `20.0%` route completion over $N = 10$ for Setup 4 in Town02), and Table 10 (*Perception Comparison*, formerly Table 6, with exact episode counts such as $90/90$, $88/90$, $50/90$, and $41/90$ reported in Section 4.3), added Table 7 (*Survivor Bias in Phase 1*) comparing all-episode against completed-only lateral deviations, expanded the Section 3.5 (*Estimated Lane Perception from Camera Image Processing*) discussion of Table 3's CARLA and TuLane segmentation results (formerly Table 2), and expanded Table 4 (formerly Table 3) to report Mean, Median, P95, and P99 latencies across $N = 21{,}744$ evaluated frames (90 Phase 2 `yolop_sac` runs), alongside a complete explanation of all Phase 2 `gt_sac`, `yolop_sac`, `gt_pid`, and `yolop_pid` metrics in Section 4.3 and Table 10.
 
 ---
 
