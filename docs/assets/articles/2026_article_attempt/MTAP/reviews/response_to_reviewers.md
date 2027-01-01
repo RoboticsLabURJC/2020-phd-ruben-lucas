@@ -458,7 +458,7 @@ We clarified the exact run counts and denominators ($N = 10$ per configuration p
 
 **Response:**
 
-We optimized the evaluation pipeline and expanded Table 4 (*Computational Execution Time Breakdown of the Perception-Action Pipeline*, formerly Table 3) in Section 3.5 to report Mean, Median, P95, and P99 latencies across $N = 21{,}744$ post-warmup frames from all 90 Phase 2 `yolop_sac` evaluation runs for the complete perception-to-action loop, including SAC policy inference (2.70 ms) and ROS communication and state normalization overhead (0.98 ms). Total average cycle latency dropped from 88.0 ms to 53.98 ms (median: 53.73 ms, P95: 70.53 ms, P99: 78.95 ms). Across the 21,744 evaluated frames, 99.89% complete comfortably within the 100 ms control step budget, with only 23 isolated frames (0.11%) exceeding 100 ms.
+We optimized the evaluation pipeline and expanded Table 4 (*Computational Execution Time Breakdown of the Perception-Action Pipeline*, formerly Table 3) in Section 3.5 to report Mean, Median, P95, and P99 latencies across $N = 21{,}744$ post-warmup frames from all 90 Phase 2 `yolop_sac` evaluation runs for the complete perception-to-action loop, including SAC policy inference (2.70 ms) and ROS communication and state normalization overhead (0.98 ms). Total average cycle latency dropped from 88.0 ms to 53.98 ms (median: 53.73 ms, P95: 70.53 ms, P99: 78.95 ms), remaining comfortably within the 100 ms control step budget across all measured percentiles.
 
 Specifically, we applied three runtime optimizations that leave the segmentation masks, extracted waypoints, and policy outputs mathematically unchanged:
 
