@@ -357,7 +357,7 @@ Section 4.1 (*Algorithms Benchmark*) now reports exact sample sizes ($N = 24$/to
 
 **Response:**
 
-Sections 3.3.1-3.3.5 and 3.3.7 document the shared 5-layer MLP architecture ($128$ units, ReLU), Adam learning rate ($3 \times 10^{-4}$), $\gamma = 0.99$ (the Stable-Baselines3 default, correcting a reporting typo of $0.9$ in the original draft), identical 72-hour maximum wall-clock budget (with convergence reached in 14-40 hours across algorithms in Table 2), native Stable-Baselines3 v2.4.1 defaults (`train_freq=1`, `gradient_steps=1`, `learning_starts=100`, replay buffer $1 \times 10^6$, minibatch $256$ for off-policy agents vs. 10 epochs / minibatch $1024$ for PPO, with all remaining algorithm-internal settings kept at SB3 v2.4.1 defaults to avoid manual retuning bias), and algorithm-specific parameters selected via preliminary tuning.
+Sections 3.3.1-3.3.5 and 3.3.7 document the shared 5-layer MLP architecture ($128$ units, ReLU), Adam learning rate ($3 \times 10^{-4}$), $\gamma = 0.99$ (the Stable-Baselines3 default, correcting a reporting typo of $0.9$ in the original draft), identical 72-hour maximum wall-clock budget (with convergence reached in 14-40 hours across algorithms in Table 2), native Stable-Baselines3 v2.4.1 defaults (`train_freq=1`, `gradient_steps=1`, `learning_starts=100`, replay buffer $1 \times 10^6$, minibatch $256$ for off-policy agents vs. 10 epochs / minibatch $1024$ for PPO, with all remaining algorithm-internal settings kept at SB3 v2.4.1 defaults to avoid manual retuning bias), and algorithm-specific parameters selected via preliminary tuning strictly on the training towns (Town01, Town03, and Town04).
 
 ---
 
@@ -456,7 +456,7 @@ We clarified the exact run counts and denominators ($N = 10$ per configuration p
 
 **Response:**
 
-We optimized the evaluation pipeline and expanded Table 4 (*Computational Execution Time Breakdown of the Perception-Action Pipeline*, formerly Table 3) in Section 3.5 to report Mean, Median, P95, and P99 latencies across $N = 21{,}744$ post-warmup frames from all 90 Phase 2 `yolop_sac` evaluation runs for the complete perception-to-action loop, including SAC policy inference (2.70 ms) and ROS communication and state normalization overhead (0.98 ms). Total average cycle latency dropped from 88.0 ms to 53.98 ms (median: 53.73 ms, P95: 70.53 ms, P99: 78.95 ms), remaining comfortably within the 100 ms control step budget across all measured percentiles.
+We optimized the evaluation pipeline and expanded Table 4 (*Computational Execution Time Breakdown of the Perception-Action Pipeline*, formerly Table 3) in Section 3.5 to report Mean, Median, P95, and P99 latencies across $N = 21{,}744$ post-warmup frames from all 90 Phase 2 `yolop_sac` evaluation runs for the complete perception-to-action loop, including SAC policy inference (2.70 ms) and ROS communication and state normalization overhead (0.98 ms). Total average cycle latency dropped from 88.0 ms to 53.98 ms (median: 53.73 ms, P95: 70.53 ms, P99: 78.95 ms), remaining comfortably within the 100 ms frame interval across all measured percentiles.
 
 Specifically, we applied three runtime optimizations that leave the segmentation masks, extracted waypoints, and policy outputs mathematically unchanged:
 
